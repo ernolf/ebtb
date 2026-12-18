@@ -55,7 +55,7 @@ list_installed_sapi(){
         for pv in $(p_sort ${!SAPI_A2[@]}); do
             pkg="libapache2-mod-php$pv"
             Y; echo "$(pf)$pkg"; N
-            local -n ext_array=${pkg//[.-]/_}
+            local -n ext_array=${pkg//[.:-]/_}
             fullpath=${ext_array[0]}
             unset -n ext_array
             o3; fO; printf %s "  \`-apache2handler$(O) $fullpath"; N
@@ -190,7 +190,7 @@ list_installed(){
         fi
         Y; printf %s "$pkg"; o $c2; GRAY; echo "${pkgs_by_dpkg[i]}" | ${X[gawk]} -F'/' '{printf "%-'$((c3-c2+2))'s%s\n", $2, $4}'; N
 # --> included modules
-        local -n ext_array=${pkg//[.-]/_}
+        local -n ext_array=${pkg//[.:-]/_}
         if (( ${#ext_array[@]} )); then
             if [ "${sapi%:*}" = 'apache2' ]; then
                 fullpath=${ext_array[0]}
