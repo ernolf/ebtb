@@ -83,7 +83,9 @@ p_sort(){
 # printf sorted and remove duplicates
 p_sort_trim(){
     (( $# )) || return 0
-    if [[ "$(trim "$@")" ]]; then
+    # not trim: it hands the text to sed_, which reads it as a file once it names one, as a single path does
+    local s="$*"
+    if [[ ${s//[[:space:]]/} ]]; then
         p_sort "$@"
     fi
 }
