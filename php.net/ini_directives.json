@@ -1,0 +1,2294 @@
+{
+ "SMTP": {
+  "default": "localhost",
+  "changelog": ""
+ },
+ "allow_url_fopen": {
+  "default": "1",
+  "changelog": ""
+ },
+ "allow_url_include": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 7.4.0"
+ },
+ "apc.coredump_unmap": {
+  "default": "0",
+  "changelog": ""
+ },
+ "apc.enable_cli": {
+  "default": "0",
+  "changelog": ""
+ },
+ "apc.enabled": {
+  "default": "1",
+  "changelog": ""
+ },
+ "apc.entries_hint": {
+  "default": "512 apc.shm_size",
+  "changelog": "Prior to APCu 5.1.25, the default was 4096"
+ },
+ "apc.gc_ttl": {
+  "default": "3600",
+  "changelog": ""
+ },
+ "apc.mmap_file_mask": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "apc.preload_path": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "apc.serializer": {
+  "default": "php",
+  "changelog": "Prior to APCu 5.1.15, the default was default"
+ },
+ "apc.shm_segments": {
+  "default": "1",
+  "changelog": ""
+ },
+ "apc.shm_size": {
+  "default": "32M",
+  "changelog": ""
+ },
+ "apc.slam_defense": {
+  "default": "0",
+  "changelog": ""
+ },
+ "apc.ttl": {
+  "default": "0",
+  "changelog": ""
+ },
+ "apc.use_request_time": {
+  "default": "0",
+  "changelog": "Prior to APCu 5.1.19, the default was 1"
+ },
+ "arg_separator.input": {
+  "default": "&",
+  "changelog": ""
+ },
+ "arg_separator.output": {
+  "default": "&",
+  "changelog": ""
+ },
+ "assert.active": {
+  "default": "1",
+  "changelog": "Deprecated as of PHP 8.3.0"
+ },
+ "assert.bail": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 8.3.0"
+ },
+ "assert.callback": {
+  "default": "NULL",
+  "changelog": "Deprecated as of PHP 8.3.0"
+ },
+ "assert.exception": {
+  "default": "1",
+  "changelog": "Prior to PHP 8.0.0, defaults to 0. Deprecated as of PHP 8.3.0"
+ },
+ "assert.quiet_eval": {
+  "default": "0",
+  "changelog": "Removed as of PHP 8.0.0"
+ },
+ "assert.warning": {
+  "default": "1",
+  "changelog": "Deprecated as of PHP 8.3.0"
+ },
+ "auto_append_file": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "auto_detect_line_endings": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 8.1.0"
+ },
+ "auto_globals_jit": {
+  "default": "1",
+  "changelog": ""
+ },
+ "auto_prepend_file": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "bcmath.scale": {
+  "default": "0",
+  "changelog": ""
+ },
+ "browscap": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "cgi.check_shebang_line": {
+  "default": "1",
+  "changelog": ""
+ },
+ "cgi.discard_path": {
+  "default": "0",
+  "changelog": ""
+ },
+ "cgi.fix_pathinfo": {
+  "default": "1",
+  "changelog": ""
+ },
+ "cgi.force_redirect": {
+  "default": "1",
+  "changelog": ""
+ },
+ "cgi.nph": {
+  "default": "0",
+  "changelog": ""
+ },
+ "cgi.redirect_status_env": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "cgi.rfc2616_headers": {
+  "default": "0",
+  "changelog": ""
+ },
+ "child_terminate": {
+  "default": "0",
+  "changelog": ""
+ },
+ "cli.pager": {
+  "default": "",
+  "changelog": ""
+ },
+ "cli.prompt": {
+  "default": "\\\\b \\\\>",
+  "changelog": ""
+ },
+ "cli_server.color": {
+  "default": "0",
+  "changelog": ""
+ },
+ "com.allow_dcom": {
+  "default": "0",
+  "changelog": ""
+ },
+ "com.autoregister_casesensitive": {
+  "default": "1",
+  "changelog": ""
+ },
+ "com.autoregister_typelib": {
+  "default": "0",
+  "changelog": ""
+ },
+ "com.autoregister_verbose": {
+  "default": "0",
+  "changelog": ""
+ },
+ "com.code_page": {
+  "default": "",
+  "changelog": ""
+ },
+ "com.dotnet_version": {
+  "default": "",
+  "changelog": "As of PHP 8.0.0"
+ },
+ "com.typelib_file": {
+  "default": "",
+  "changelog": ""
+ },
+ "curl.cainfo": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "date.default_latitude": {
+  "default": "31.7667",
+  "changelog": ""
+ },
+ "date.default_longitude": {
+  "default": "35.2333",
+  "changelog": ""
+ },
+ "date.sunrise_zenith": {
+  "default": "90.833333",
+  "changelog": "Prior to PHP 8.0.0, the default was 90.583333"
+ },
+ "date.sunset_zenith": {
+  "default": "90.833333",
+  "changelog": "Prior to PHP 8.0.0, the default was 90.583333"
+ },
+ "date.timezone": {
+  "default": "UTC",
+  "changelog": "Prior to PHP 8.2.0, the default was (an empty string). As of PHP 8.2.0, setting this to an empty string emits an E_WARNING, and an invalid value is rejected: ini_set returns false and the previous value is kept"
+ },
+ "dba.default_handler": {
+  "default": "DBA_DEFAULT",
+  "changelog": ""
+ },
+ "default_charset": {
+  "default": "UTF-8",
+  "changelog": ""
+ },
+ "default_mimetype": {
+  "default": "text/html",
+  "changelog": ""
+ },
+ "default_socket_timeout": {
+  "default": "60",
+  "changelog": ""
+ },
+ "disable_classes": {
+  "default": "",
+  "changelog": "Removed as of PHP 8.5.0"
+ },
+ "disable_functions": {
+  "default": "",
+  "changelog": ""
+ },
+ "display_errors": {
+  "default": "1",
+  "changelog": ""
+ },
+ "display_startup_errors": {
+  "default": "1",
+  "changelog": "Prior to PHP 8.0.0, the default value was 0"
+ },
+ "doc_root": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "docref_ext": {
+  "default": "",
+  "changelog": ""
+ },
+ "docref_root": {
+  "default": "",
+  "changelog": ""
+ },
+ "enable_dl": {
+  "default": "1",
+  "changelog": "This deprecated feature will certainly be removed in the future"
+ },
+ "enable_post_data_reading": {
+  "default": "1",
+  "changelog": ""
+ },
+ "engine": {
+  "default": "1",
+  "changelog": ""
+ },
+ "error_append_string": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "error_log": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "error_log_mode": {
+  "default": "0o644",
+  "changelog": "Available as of PHP 8.2.0"
+ },
+ "error_prepend_string": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "error_reporting": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "exif.decode_jis_intel": {
+  "default": "JIS",
+  "changelog": ""
+ },
+ "exif.decode_jis_motorola": {
+  "default": "JIS",
+  "changelog": ""
+ },
+ "exif.decode_unicode_intel": {
+  "default": "UCS-2LE",
+  "changelog": ""
+ },
+ "exif.decode_unicode_motorola": {
+  "default": "UCS-2BE",
+  "changelog": ""
+ },
+ "exif.encode_jis": {
+  "default": "",
+  "changelog": ""
+ },
+ "exif.encode_unicode": {
+  "default": "ISO-8859-15",
+  "changelog": ""
+ },
+ "exit_on_timeout": {
+  "default": "",
+  "changelog": ""
+ },
+ "expect.logfile": {
+  "default": "",
+  "changelog": ""
+ },
+ "expect.loguser": {
+  "default": "1",
+  "changelog": ""
+ },
+ "expect.match_max": {
+  "default": "",
+  "changelog": ""
+ },
+ "expect.timeout": {
+  "default": "10",
+  "changelog": ""
+ },
+ "expose_php": {
+  "default": "1",
+  "changelog": ""
+ },
+ "extension": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "extension_dir": {
+  "default": "/path/to/php",
+  "changelog": ""
+ },
+ "fastcgi.impersonate": {
+  "default": "0",
+  "changelog": ""
+ },
+ "fastcgi.logging": {
+  "default": "1",
+  "changelog": ""
+ },
+ "fatal_error_backtraces": {
+  "default": "1",
+  "changelog": "Available as of PHP 8.5.0"
+ },
+ "ffi.enable": {
+  "default": "preload",
+  "changelog": ""
+ },
+ "ffi.preload": {
+  "default": "",
+  "changelog": ""
+ },
+ "fiber.stack_size": {
+  "default": "",
+  "changelog": "Available as of PHP 8.1.0"
+ },
+ "file_uploads": {
+  "default": "1",
+  "changelog": ""
+ },
+ "filter.default": {
+  "default": "unsafe_raw",
+  "changelog": "Deprecated as of PHP 8.1.0"
+ },
+ "filter.default_flags": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "from": {
+  "default": "",
+  "changelog": ""
+ },
+ "gd.jpeg_ignore_warning": {
+  "default": "1",
+  "changelog": ""
+ },
+ "geoip.custom_directory": {
+  "default": "",
+  "changelog": ""
+ },
+ "hard_timeout": {
+  "default": "2",
+  "changelog": "Available as of PHP 7.1.0"
+ },
+ "highlight.comment": {
+  "default": "#FF8000",
+  "changelog": ""
+ },
+ "highlight.default": {
+  "default": "#0000BB",
+  "changelog": ""
+ },
+ "highlight.html": {
+  "default": "#000000",
+  "changelog": ""
+ },
+ "highlight.keyword": {
+  "default": "#007700",
+  "changelog": ""
+ },
+ "highlight.string": {
+  "default": "#DD0000",
+  "changelog": ""
+ },
+ "html_errors": {
+  "default": "1",
+  "changelog": ""
+ },
+ "ibase.allow_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "ibase.dateformat": {
+  "default": "%Y-%m-%d",
+  "changelog": ""
+ },
+ "ibase.default_charset": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "ibase.default_db": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "ibase.default_password": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "ibase.default_user": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "ibase.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "ibase.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "ibase.timeformat": {
+  "default": "%H:%M:%S",
+  "changelog": ""
+ },
+ "ibase.timestampformat": {
+  "default": "%Y-%m-%d %H:%M:%S",
+  "changelog": ""
+ },
+ "ibm_db2.binmode": {
+  "default": "1",
+  "changelog": ""
+ },
+ "ibm_db2.i5_all_pconnect": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.6.5"
+ },
+ "ibm_db2.i5_allow_commit": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.4.9"
+ },
+ "ibm_db2.i5_blank_userid": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_char_trim": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 2.1.0"
+ },
+ "ibm_db2.i5_dbcs_alloc": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.5.0"
+ },
+ "ibm_db2.i5_guard_profile": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_ignore_userid": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.8.0"
+ },
+ "ibm_db2.i5_job_sort": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.8.4"
+ },
+ "ibm_db2.i5_log_verbose": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_max_pconnect": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_override_ccsid": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_servermode_subsystem": {
+  "default": "NULL",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.i5_sys_naming": {
+  "default": "0",
+  "changelog": "Available as of ibm_db2 1.9.7"
+ },
+ "ibm_db2.instance_name": {
+  "default": "NULL",
+  "changelog": "Available as of ibm_db2 1.0.2"
+ },
+ "iconv.input_encoding": {
+  "default": "",
+  "changelog": "Deprecated in PHP 5.6.0"
+ },
+ "iconv.internal_encoding": {
+  "default": "",
+  "changelog": "Deprecated in PHP 5.6.0"
+ },
+ "iconv.output_encoding": {
+  "default": "",
+  "changelog": "Deprecated in PHP 5.6.0"
+ },
+ "igbinary.compact_strings": {
+  "default": "1",
+  "changelog": ""
+ },
+ "ignore_repeated_errors": {
+  "default": "0",
+  "changelog": ""
+ },
+ "ignore_repeated_source": {
+  "default": "0",
+  "changelog": ""
+ },
+ "ignore_user_abort": {
+  "default": "0",
+  "changelog": ""
+ },
+ "imagick.locale_fix": {
+  "default": "false",
+  "changelog": "Available since Imagick 2.1.0"
+ },
+ "imagick.progress_monitor": {
+  "default": "false",
+  "changelog": "Available since Imagick 2.2.2"
+ },
+ "imagick.skip_version_check": {
+  "default": "false",
+  "changelog": "Available since Imagick 3.3.0"
+ },
+ "imap.enable_insecure_rsh": {
+  "default": "0",
+  "changelog": "Available as of PHP 7.1.25, 7.2.13 and 7.3.0. Formerly, it was implicitly enabled"
+ },
+ "implicit_flush": {
+  "default": "0",
+  "changelog": ""
+ },
+ "include_path": {
+  "default": ".:/path/to/php/pear",
+  "changelog": ""
+ },
+ "input_encoding": {
+  "default": "",
+  "changelog": ""
+ },
+ "internal_encoding": {
+  "default": "",
+  "changelog": ""
+ },
+ "intl.default_locale": {
+  "default": "",
+  "changelog": ""
+ },
+ "intl.error_level": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 8.5.0"
+ },
+ "intl.use_exceptions": {
+  "default": "0",
+  "changelog": "Available since PECL 3.0.0a1"
+ },
+ "last_modified": {
+  "default": "0",
+  "changelog": ""
+ },
+ "ldap.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "log_errors": {
+  "default": "0",
+  "changelog": ""
+ },
+ "log_errors_max_len": {
+  "default": "1024",
+  "changelog": "Had no effect as of PHP 8.0.0, removed as of PHP 8.1.0"
+ },
+ "mail.add_x_header": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mail.force_extra_parameters": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mail.log": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mail.mixed_lf_and_crlf": {
+  "default": "0",
+  "changelog": "Added in PHP 8.2.4"
+ },
+ "mailparse.def_charset": {
+  "default": "us-ascii",
+  "changelog": ""
+ },
+ "max_execution_time": {
+  "default": "30",
+  "changelog": ""
+ },
+ "max_file_uploads": {
+  "default": "20",
+  "changelog": ""
+ },
+ "max_input_nesting_level": {
+  "default": "64",
+  "changelog": ""
+ },
+ "max_input_time": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "max_input_vars": {
+  "default": "1000",
+  "changelog": ""
+ },
+ "max_memory_limit": {
+  "default": "-1",
+  "changelog": "Available as of PHP 8.5.0"
+ },
+ "mbstring.detect_order": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mbstring.encoding_translation": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mbstring.func_overload": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 7.2.0; removed as of PHP 8.0.0"
+ },
+ "mbstring.http_input": {
+  "default": "pass",
+  "changelog": "Deprecated"
+ },
+ "mbstring.http_output": {
+  "default": "pass",
+  "changelog": "Deprecated"
+ },
+ "mbstring.http_output_conv_mimetypes": {
+  "default": "^(text/|application/xhtml\\+xml)",
+  "changelog": ""
+ },
+ "mbstring.internal_encoding": {
+  "default": "NULL",
+  "changelog": "Deprecated"
+ },
+ "mbstring.language": {
+  "default": "neutral",
+  "changelog": ""
+ },
+ "mbstring.regex_retry_limit": {
+  "default": "1000000",
+  "changelog": "Available as of PHP 7.4.0"
+ },
+ "mbstring.regex_stack_limit": {
+  "default": "100000",
+  "changelog": "Available as of PHP 7.3.5"
+ },
+ "mbstring.strict_detection": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mbstring.substitute_character": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mcrypt.algorithms_dir": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mcrypt.modes_dir": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "memcache.allow_failover": {
+  "default": "1",
+  "changelog": "Available since memcache 2.0.2"
+ },
+ "memcache.chunk_size": {
+  "default": "8192",
+  "changelog": "Available since memcache 2.0.2"
+ },
+ "memcache.compress_threshold": {
+  "default": "20000",
+  "changelog": "Supported since memcache 3.0.3"
+ },
+ "memcache.default_port": {
+  "default": "11211",
+  "changelog": "Available since memcache 2.0.2"
+ },
+ "memcache.hash_function": {
+  "default": "crc32",
+  "changelog": "Available since memcache 2.2.0"
+ },
+ "memcache.hash_strategy": {
+  "default": "standard",
+  "changelog": "Available since memcache 2.2.0"
+ },
+ "memcache.lock_timeout": {
+  "default": "15",
+  "changelog": "Supported since memcache 3.0.4"
+ },
+ "memcache.max_failover_attempts": {
+  "default": "20",
+  "changelog": "Available since memcache 2.1.0"
+ },
+ "memcache.protocol": {
+  "default": "ascii",
+  "changelog": "Supported since memcache 3.0.0"
+ },
+ "memcache.redundancy": {
+  "default": "1",
+  "changelog": "Supported since memcache 3.0.0"
+ },
+ "memcache.session_redundancy": {
+  "default": "2",
+  "changelog": "Supported since memcache 3.0.0"
+ },
+ "memcached.compression_factor": {
+  "default": "1.3",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.compression_threshold": {
+  "default": "2000",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.compression_type": {
+  "default": "fastlz",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.default_binary_protocol": {
+  "default": "Off",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.default_connect_timeout": {
+  "default": "0",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.default_consistent_hash": {
+  "default": "Off",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.serializer": {
+  "default": "igbinary",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.sess_binary": {
+  "default": "Off",
+  "changelog": "Available as of memcached 2.0.0. Replaced by memcached.sess_binary_protocol as of memcached 3.0.0"
+ },
+ "memcached.sess_binary_protocol": {
+  "default": "On",
+  "changelog": "Available as of memcached 3.0.0. Replace memcached.sess_binary"
+ },
+ "memcached.sess_connect_timeout": {
+  "default": "1000",
+  "changelog": "Available as of memcached 2.2.0"
+ },
+ "memcached.sess_consistent_hash": {
+  "default": "On",
+  "changelog": "Available as of memcached 2.1.0. Default value is On as of memcached 3.0.0"
+ },
+ "memcached.sess_consistent_hash_type": {
+  "default": "ketama",
+  "changelog": "Available as of memcached 3.1.0"
+ },
+ "memcached.sess_lock_expire": {
+  "default": "0",
+  "changelog": "Available as of memcached 2.2.0"
+ },
+ "memcached.sess_lock_retries": {
+  "default": "5",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.sess_lock_wait": {
+  "default": "150000",
+  "changelog": "Available as of memcached 0.1.0. Removed as of memcached 3.0.0"
+ },
+ "memcached.sess_lock_wait_max": {
+  "default": "150",
+  "changelog": "Available as of memcached 3.0.0. Default value 150 as of memcached 3.1.0 (previously 2000)"
+ },
+ "memcached.sess_lock_wait_min": {
+  "default": "150",
+  "changelog": "Available as of memcached 3.0.0. Default value 150 as of memcached 3.1.0 (previously 1000)"
+ },
+ "memcached.sess_locking": {
+  "default": "On",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.sess_number_of_replicas": {
+  "default": "0",
+  "changelog": "Available as of memcached 2.1.0"
+ },
+ "memcached.sess_persistent": {
+  "default": "Off",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.sess_prefix": {
+  "default": "memc.sess.key",
+  "changelog": "Available as of memcached 0.1.0"
+ },
+ "memcached.sess_randomize_replica_read": {
+  "default": "Off",
+  "changelog": "Available as of memcached 2.1.0"
+ },
+ "memcached.sess_remove_failed": {
+  "default": "On",
+  "changelog": "Available as of memcached 2.1.0. Replaced by memcached.sess_remove_failed_servers as of memcached 3.0.0"
+ },
+ "memcached.sess_remove_failed_servers": {
+  "default": "Off",
+  "changelog": "Available as of memcached 3.0.0. Replace memcached.sess_remove_failed"
+ },
+ "memcached.sess_sasl_password": {
+  "default": "NULL",
+  "changelog": "Available as of memcached 2.2.0"
+ },
+ "memcached.sess_sasl_username": {
+  "default": "NULL",
+  "changelog": "Available as of memcached 2.2.0"
+ },
+ "memcached.sess_server_failure_limit": {
+  "default": "0",
+  "changelog": "Available as of memcached 3.0.0"
+ },
+ "memcached.store_retry_count": {
+  "default": "0",
+  "changelog": "Available as of memcached 2.2.0. Default value 0 as of memcached 3.2.0 (previously 2)"
+ },
+ "memcached.use_sasl": {
+  "default": "Off",
+  "changelog": "Available as of memcached 2.2.0. Removed as of memcached 3.0.0"
+ },
+ "memory_hard_limit_percent": {
+  "default": "NULL",
+  "changelog": "Available as of PHP 8.5.12, 8.4.27, 8.3.36 and 8.2.35"
+ },
+ "memory_limit": {
+  "default": "128M",
+  "changelog": ""
+ },
+ "mongodb.debug": {
+  "default": "",
+  "changelog": ""
+ },
+ "mysql.allow_local_infile": {
+  "default": "1",
+  "changelog": ""
+ },
+ "mysql.allow_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "mysql.connect_timeout": {
+  "default": "60",
+  "changelog": ""
+ },
+ "mysql.default_host": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysql.default_password": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysql.default_port": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysql.default_socket": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysql.default_user": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysql.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "mysql.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "mysql.trace_mode": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mysqli.allow_local_infile": {
+  "default": "0",
+  "changelog": "Before PHP 7.2.16 and 7.3.3 the default was 1"
+ },
+ "mysqli.allow_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "mysqli.default_host": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysqli.default_port": {
+  "default": "3306",
+  "changelog": ""
+ },
+ "mysqli.default_pw": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysqli.default_socket": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysqli.default_user": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "mysqli.local_infile_directory": {
+  "default": "",
+  "changelog": "Available as of PHP 8.1.0"
+ },
+ "mysqli.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "mysqli.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "mysqli.reconnect": {
+  "default": "0",
+  "changelog": "Removed as of PHP 8.2.0"
+ },
+ "mysqli.rollback_on_cached_plink": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mysqlnd.collect_memory_statistics": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mysqlnd.collect_statistics": {
+  "default": "1",
+  "changelog": ""
+ },
+ "mysqlnd.debug": {
+  "default": "",
+  "changelog": ""
+ },
+ "mysqlnd.fetch_data_copy": {
+  "default": "0",
+  "changelog": "Removed as of PHP 8.1.0"
+ },
+ "mysqlnd.log_mask": {
+  "default": "0",
+  "changelog": ""
+ },
+ "mysqlnd.mempool_default_size": {
+  "default": "16000",
+  "changelog": ""
+ },
+ "mysqlnd.net_cmd_buffer_size": {
+  "default": "4096",
+  "changelog": ""
+ },
+ "mysqlnd.net_read_buffer_size": {
+  "default": "32768",
+  "changelog": ""
+ },
+ "mysqlnd.net_read_timeout": {
+  "default": "86400",
+  "changelog": "Before PHP 7.2.0 the default value was 31536000 and the changeability was INI_SYSTEM"
+ },
+ "mysqlnd.sha256_server_public_key": {
+  "default": "",
+  "changelog": ""
+ },
+ "mysqlnd.trace_alloc": {
+  "default": "",
+  "changelog": ""
+ },
+ "oci8.connection_class": {
+  "default": "",
+  "changelog": ""
+ },
+ "oci8.default_prefetch": {
+  "default": "100",
+  "changelog": ""
+ },
+ "oci8.events": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "oci8.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "oci8.old_oci_close_semantics": {
+  "default": "Off",
+  "changelog": "Deprecated as of PHP 8.1.0"
+ },
+ "oci8.persistent_timeout": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "oci8.ping_interval": {
+  "default": "60",
+  "changelog": ""
+ },
+ "oci8.prefetch_lob_size": {
+  "default": "0",
+  "changelog": "Available since PECL OCI8 3.2"
+ },
+ "oci8.privileged_connect": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "oci8.statement_cache_size": {
+  "default": "20",
+  "changelog": ""
+ },
+ "odbc.allow_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "odbc.check_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "odbc.default_cursortype": {
+  "default": "3",
+  "changelog": ""
+ },
+ "odbc.defaultbinmode": {
+  "default": "1",
+  "changelog": ""
+ },
+ "odbc.defaultlrl": {
+  "default": "4096",
+  "changelog": ""
+ },
+ "odbc.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "odbc.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "opcache.blacklist_filename": {
+  "default": "",
+  "changelog": ""
+ },
+ "opcache.cache_id": {
+  "default": "",
+  "changelog": "Windows only. Available as of PHP 7.4.0"
+ },
+ "opcache.consistency_checks": {
+  "default": "0",
+  "changelog": "Disabled as of 8.1.18 and 8.2.5. Removed as of PHP 8.3.0"
+ },
+ "opcache.dups_fix": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.enable": {
+  "default": "1",
+  "changelog": ""
+ },
+ "opcache.enable_cli": {
+  "default": "0",
+  "changelog": "Between PHP 7.1.2 and 7.1.6 inclusive, the default was 1"
+ },
+ "opcache.enable_file_override": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.error_log": {
+  "default": "",
+  "changelog": ""
+ },
+ "opcache.fast_shutdown": {
+  "default": "0",
+  "changelog": "Removed in PHP 7.2.0"
+ },
+ "opcache.file_cache": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "opcache.file_cache_consistency_checks": {
+  "default": "1",
+  "changelog": ""
+ },
+ "opcache.file_cache_fallback": {
+  "default": "1",
+  "changelog": "Windows only"
+ },
+ "opcache.file_cache_only": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.file_cache_read_only": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.5.0"
+ },
+ "opcache.file_update_protection": {
+  "default": "2",
+  "changelog": ""
+ },
+ "opcache.force_restart_timeout": {
+  "default": "180",
+  "changelog": ""
+ },
+ "opcache.huge_code_pages": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.inherited_hack": {
+  "default": "1",
+  "changelog": "Removed in PHP 7.3.0"
+ },
+ "opcache.interned_strings_buffer": {
+  "default": "8",
+  "changelog": ""
+ },
+ "opcache.jit": {
+  "default": "disable",
+  "changelog": "Available as of PHP 8.0.0. Prior to PHP 8.4.0, the default value was tracing"
+ },
+ "opcache.jit_bisect_limit": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_blacklist_root_trace": {
+  "default": "16",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_blacklist_side_trace": {
+  "default": "8",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_buffer_size": {
+  "default": "64M",
+  "changelog": "Available as of PHP 8.0.0. Prior to PHP 8.4.0, the default value was 0"
+ },
+ "opcache.jit_debug": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_hot_func": {
+  "default": "127",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_hot_loop": {
+  "default": "61",
+  "changelog": "Available as of PHP 8.0.0. Before PHP 8.5.0, the default value was 64"
+ },
+ "opcache.jit_hot_return": {
+  "default": "8",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_hot_side_exit": {
+  "default": "8",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_exit_counters": {
+  "default": "8192",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_loop_unrolls": {
+  "default": "8",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_polymorphic_calls": {
+  "default": "2",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_recursive_calls": {
+  "default": "2",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_recursive_returns": {
+  "default": "2",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_root_traces": {
+  "default": "1024",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_max_side_traces": {
+  "default": "128",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.jit_prof_threshold": {
+  "default": "0.005",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.lockfile_path": {
+  "default": "/tmp",
+  "changelog": ""
+ },
+ "opcache.log_verbosity_level": {
+  "default": "1",
+  "changelog": ""
+ },
+ "opcache.max_accelerated_files": {
+  "default": "10000",
+  "changelog": ""
+ },
+ "opcache.max_file_size": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.max_wasted_percentage": {
+  "default": "5",
+  "changelog": ""
+ },
+ "opcache.memory_consumption": {
+  "default": "128",
+  "changelog": ""
+ },
+ "opcache.mmap_base": {
+  "default": "NULL",
+  "changelog": "Windows only"
+ },
+ "opcache.opt_debug_level": {
+  "default": "0",
+  "changelog": "Available as of PHP 7.1.0"
+ },
+ "opcache.optimization_level": {
+  "default": "0x7FFEBFFF",
+  "changelog": "Changed from 0x7FFFBFFF in PHP 7.3.0"
+ },
+ "opcache.preferred_memory_model": {
+  "default": "",
+  "changelog": ""
+ },
+ "opcache.preload": {
+  "default": "",
+  "changelog": "Available as of PHP 7.4.0"
+ },
+ "opcache.preload_user": {
+  "default": "",
+  "changelog": "Available as of PHP 7.4.0"
+ },
+ "opcache.protect_memory": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.record_warnings": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "opcache.restrict_api": {
+  "default": "",
+  "changelog": ""
+ },
+ "opcache.revalidate_freq": {
+  "default": "2",
+  "changelog": ""
+ },
+ "opcache.revalidate_path": {
+  "default": "0",
+  "changelog": ""
+ },
+ "opcache.save_comments": {
+  "default": "1",
+  "changelog": ""
+ },
+ "opcache.use_cwd": {
+  "default": "1",
+  "changelog": ""
+ },
+ "opcache.validate_permission": {
+  "default": "0",
+  "changelog": "Available as of PHP 7.0.14"
+ },
+ "opcache.validate_root": {
+  "default": "0",
+  "changelog": "Available as of PHP 7.0.14"
+ },
+ "opcache.validate_timestamps": {
+  "default": "1",
+  "changelog": ""
+ },
+ "open_basedir": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "openssl.cafile": {
+  "default": "",
+  "changelog": ""
+ },
+ "openssl.capath": {
+  "default": "",
+  "changelog": ""
+ },
+ "openssl.libctx": {
+  "default": "custom",
+  "changelog": ""
+ },
+ "output_buffering": {
+  "default": "0",
+  "changelog": ""
+ },
+ "output_encoding": {
+  "default": "",
+  "changelog": ""
+ },
+ "output_handler": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "pcre.backtrack_limit": {
+  "default": "1000000",
+  "changelog": ""
+ },
+ "pcre.jit": {
+  "default": "1",
+  "changelog": ""
+ },
+ "pcre.recursion_limit": {
+  "default": "100000",
+  "changelog": ""
+ },
+ "pdo.dsn.*": {
+  "default": "",
+  "changelog": ""
+ },
+ "pdo_ibm.i5_dbcs_alloc": {
+  "default": "0",
+  "changelog": "Added in PDO_IBM 1.5.0"
+ },
+ "pdo_ibm.i5_override_ccsid": {
+  "default": "0",
+  "changelog": "Added in PDO_IBM 1.5.0"
+ },
+ "pdo_mysql.debug": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "pdo_mysql.default_socket": {
+  "default": "/tmp/mysql.sock",
+  "changelog": ""
+ },
+ "pdo_odbc.connection_pooling": {
+  "default": "strict",
+  "changelog": ""
+ },
+ "pdo_odbc.db2_instance_name": {
+  "default": "NULL",
+  "changelog": "This deprecated feature will certainly be removed in the future"
+ },
+ "pgsql.allow_persistent": {
+  "default": "1",
+  "changelog": ""
+ },
+ "pgsql.auto_reset_persistent": {
+  "default": "0",
+  "changelog": ""
+ },
+ "pgsql.ignore_notice": {
+  "default": "0",
+  "changelog": ""
+ },
+ "pgsql.log_notice": {
+  "default": "0",
+  "changelog": ""
+ },
+ "pgsql.max_links": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "pgsql.max_persistent": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "phar.cache_list": {
+  "default": "",
+  "changelog": ""
+ },
+ "phar.readonly": {
+  "default": "1",
+  "changelog": ""
+ },
+ "phar.require_hash": {
+  "default": "1",
+  "changelog": ""
+ },
+ "phpdbg.eol": {
+  "default": "2",
+  "changelog": "Removed as of PHP 8.1.0"
+ },
+ "phpdbg.path": {
+  "default": "",
+  "changelog": "Removed as of PHP 8.1.0"
+ },
+ "post_max_size": {
+  "default": "8M",
+  "changelog": ""
+ },
+ "precision": {
+  "default": "14",
+  "changelog": ""
+ },
+ "realpath_cache_size": {
+  "default": "4M",
+  "changelog": "Prior to PHP 7.0.16 and 7.1.2, the default was 16K"
+ },
+ "realpath_cache_ttl": {
+  "default": "120",
+  "changelog": ""
+ },
+ "redis.pconnect.pooling_enabled": {
+  "default": "0",
+  "changelog": ""
+ },
+ "redis.session.lock_expire": {
+  "default": "value of max_execution_time",
+  "changelog": ""
+ },
+ "redis.session.lock_retries": {
+  "default": "100",
+  "changelog": ""
+ },
+ "redis.session.lock_wait_time": {
+  "default": "20000",
+  "changelog": ""
+ },
+ "redis.session.locking_enabled": {
+  "default": "0",
+  "changelog": ""
+ },
+ "register_argc_argv": {
+  "default": "1",
+  "changelog": "Deprecated as of PHP 8.5.0"
+ },
+ "report_memleaks": {
+  "default": "1",
+  "changelog": "Deprecated as of PHP 8.5.0"
+ },
+ "report_zend_debug": {
+  "default": "1",
+  "changelog": ""
+ },
+ "request_order": {
+  "default": "",
+  "changelog": ""
+ },
+ "runkit.internal_override": {
+  "default": "0",
+  "changelog": ""
+ },
+ "runkit.superglobal": {
+  "default": "",
+  "changelog": ""
+ },
+ "seaslog.appender": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.appender_retry": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.buffer_disabled_in_cli": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.buffer_size": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.default_basepath": {
+  "default": "/var/log/www",
+  "changelog": ""
+ },
+ "seaslog.default_datetime_format": {
+  "default": "Y-m-d H:i:s",
+  "changelog": ""
+ },
+ "seaslog.default_logger": {
+  "default": "default",
+  "changelog": ""
+ },
+ "seaslog.default_template": {
+  "default": "%T | %L | %P | %Q | %t | %M",
+  "changelog": ""
+ },
+ "seaslog.disting_by_hour": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.disting_folder": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.disting_type": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.ignore_warning": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.level": {
+  "default": "8",
+  "changelog": ""
+ },
+ "seaslog.recall_depth": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.remote_host": {
+  "default": "127.0.0.1",
+  "changelog": ""
+ },
+ "seaslog.remote_port": {
+  "default": "514",
+  "changelog": ""
+ },
+ "seaslog.remote_timeout": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.throw_exception": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.trace_error": {
+  "default": "1",
+  "changelog": ""
+ },
+ "seaslog.trace_exception": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.trace_notice": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.trace_warning": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.trim_wrap": {
+  "default": "0",
+  "changelog": ""
+ },
+ "seaslog.use_buffer": {
+  "default": "0",
+  "changelog": ""
+ },
+ "sendmail_from": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "sendmail_path": {
+  "default": "/usr/sbin/sendmail -t -i",
+  "changelog": ""
+ },
+ "serialize_precision": {
+  "default": "-1",
+  "changelog": "Prior to PHP 7.1.0, the default value was 17"
+ },
+ "session.auto_start": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "session.cache_expire": {
+  "default": "180",
+  "changelog": ""
+ },
+ "session.cache_limiter": {
+  "default": "nocache",
+  "changelog": ""
+ },
+ "session.cookie_domain": {
+  "default": "",
+  "changelog": ""
+ },
+ "session.cookie_httponly": {
+  "default": "On",
+  "changelog": "Prior to PHP 8.6.0, the default value was Off"
+ },
+ "session.cookie_lifetime": {
+  "default": "0",
+  "changelog": ""
+ },
+ "session.cookie_partitioned": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.5.0"
+ },
+ "session.cookie_path": {
+  "default": "/",
+  "changelog": ""
+ },
+ "session.cookie_samesite": {
+  "default": "Lax",
+  "changelog": "Available as of PHP 7.3.0. Prior to PHP 8.6.0, the default value was "
+ },
+ "session.cookie_secure": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "session.entropy_file": {
+  "default": "",
+  "changelog": "Removed as of PHP 7.1.0"
+ },
+ "session.entropy_length": {
+  "default": "0",
+  "changelog": "Removed as of PHP 7.1.0"
+ },
+ "session.gc_divisor": {
+  "default": "100",
+  "changelog": ""
+ },
+ "session.gc_maxlifetime": {
+  "default": "1440",
+  "changelog": ""
+ },
+ "session.gc_probability": {
+  "default": "1",
+  "changelog": ""
+ },
+ "session.hash_bits_per_character": {
+  "default": "4",
+  "changelog": "Removed as of PHP 7.1.0"
+ },
+ "session.hash_function": {
+  "default": "0",
+  "changelog": "Removed as of PHP 7.1.0"
+ },
+ "session.lazy_write": {
+  "default": "On",
+  "changelog": ""
+ },
+ "session.name": {
+  "default": "PHPSESSID",
+  "changelog": ""
+ },
+ "session.referer_check": {
+  "default": "",
+  "changelog": "Setting a non-empty value is deprecated as of PHP 8.4.0"
+ },
+ "session.save_handler": {
+  "default": "files",
+  "changelog": ""
+ },
+ "session.save_path": {
+  "default": "",
+  "changelog": ""
+ },
+ "session.serialize_handler": {
+  "default": "php",
+  "changelog": ""
+ },
+ "session.sid_bits_per_character": {
+  "default": "4",
+  "changelog": "Available as of PHP 7.1.0. Changing this setting is deprecated as of PHP 8.4.0"
+ },
+ "session.sid_length": {
+  "default": "32",
+  "changelog": "Available as of PHP 7.1.0. Changing this setting is deprecated as of PHP 8.4.0"
+ },
+ "session.trans_sid_hosts": {
+  "default": "$_SERVER['HTTP_HOST']",
+  "changelog": "Available as of PHP 7.1.0. Setting a non-empty value is deprecated as of PHP 8.4.0"
+ },
+ "session.trans_sid_tags": {
+  "default": "a=href,area=href,frame=src,form=",
+  "changelog": "Available as of PHP 7.1.0. Changing this setting is deprecated as of PHP 8.4.0"
+ },
+ "session.upload_progress.cleanup": {
+  "default": "On",
+  "changelog": ""
+ },
+ "session.upload_progress.enabled": {
+  "default": "Off",
+  "changelog": "Prior to PHP 8.2.36, 8.3.37, 8.4.28, 8.5.13, and 8.6.0, the default value was On"
+ },
+ "session.upload_progress.freq": {
+  "default": "1%",
+  "changelog": ""
+ },
+ "session.upload_progress.min_freq": {
+  "default": "1",
+  "changelog": ""
+ },
+ "session.upload_progress.name": {
+  "default": "PHP_SESSION_UPLOAD_PROGRESS",
+  "changelog": ""
+ },
+ "session.upload_progress.prefix": {
+  "default": "upload_progress_",
+  "changelog": ""
+ },
+ "session.use_cookies": {
+  "default": "On",
+  "changelog": ""
+ },
+ "session.use_only_cookies": {
+  "default": "On",
+  "changelog": "Disabling this setting is deprecated as of PHP 8.4.0"
+ },
+ "session.use_strict_mode": {
+  "default": "On",
+  "changelog": "Prior to PHP 8.6.0, the default value was Off"
+ },
+ "session.use_trans_sid": {
+  "default": "Off",
+  "changelog": "Enabling this setting is deprecated as of PHP 8.4.0"
+ },
+ "short_open_tag": {
+  "default": "1",
+  "changelog": ""
+ },
+ "smtp_port": {
+  "default": "25",
+  "changelog": ""
+ },
+ "soap.wsdl_cache": {
+  "default": "1",
+  "changelog": ""
+ },
+ "soap.wsdl_cache_dir": {
+  "default": "/tmp",
+  "changelog": ""
+ },
+ "soap.wsdl_cache_enabled": {
+  "default": "1",
+  "changelog": ""
+ },
+ "soap.wsdl_cache_limit": {
+  "default": "5",
+  "changelog": ""
+ },
+ "soap.wsdl_cache_ttl": {
+  "default": "86400",
+  "changelog": ""
+ },
+ "sql.safe_mode": {
+  "default": "0",
+  "changelog": "Removed as of PHP 7.2.0"
+ },
+ "sqlite3.defensive": {
+  "default": "1",
+  "changelog": "Available as of PHP 7.2.17 and 7.3.4 for libsqlite ≥ 3.26.0. Prior to PHP 8.2.0 this setting was changeable only as INI_SYSTEM"
+ },
+ "sqlite3.extension_dir": {
+  "default": "",
+  "changelog": ""
+ },
+ "sqlsrv.LogSeverity": {
+  "default": "1",
+  "changelog": "Available since SQLSRV 1.0"
+ },
+ "sqlsrv.LogSubsystems": {
+  "default": "0",
+  "changelog": "Available since SQLSRV 1.0"
+ },
+ "sqlsrv.WarningsReturnAsErrors": {
+  "default": "1 (true)",
+  "changelog": "Available since SQLSRV 1.0"
+ },
+ "stomp.default_broker": {
+  "default": "tcp://localhost:61613",
+  "changelog": ""
+ },
+ "stomp.default_connection_timeout_sec": {
+  "default": "2",
+  "changelog": ""
+ },
+ "stomp.default_connection_timeout_usec": {
+  "default": "0",
+  "changelog": ""
+ },
+ "stomp.default_read_timeout_sec": {
+  "default": "2",
+  "changelog": ""
+ },
+ "stomp.default_read_timeout_usec": {
+  "default": "0",
+  "changelog": ""
+ },
+ "swoole.display_errors": {
+  "default": "On",
+  "changelog": ""
+ },
+ "swoole.enable_fiber_mock": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "swoole.enable_library": {
+  "default": "On",
+  "changelog": ""
+ },
+ "swoole.enable_preemptive_scheduler": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "swoole.unixsock_buffer_size": {
+  "default": "8388608",
+  "changelog": ""
+ },
+ "swoole.use_shortname": {
+  "default": "On",
+  "changelog": ""
+ },
+ "sys_temp_dir": {
+  "default": "",
+  "changelog": ""
+ },
+ "syslog.facility": {
+  "default": "LOG_USER",
+  "changelog": "Available as of PHP 7.3.0"
+ },
+ "syslog.filter": {
+  "default": "no-ctrl",
+  "changelog": "Available as of PHP 7.3.0"
+ },
+ "syslog.ident": {
+  "default": "php",
+  "changelog": "Available as of PHP 7.3.0"
+ },
+ "sysvshm.init_mem": {
+  "default": "10000",
+  "changelog": ""
+ },
+ "taint.enable": {
+  "default": "0",
+  "changelog": ""
+ },
+ "taint.error_level": {
+  "default": "512 (E_USER_WARNING)",
+  "changelog": ""
+ },
+ "tidy.clean_output": {
+  "default": "0",
+  "changelog": ""
+ },
+ "tidy.default_config": {
+  "default": "",
+  "changelog": ""
+ },
+ "track_errors": {
+  "default": "0",
+  "changelog": "Deprecated as of PHP 7.2.0, removed as of PHP 8.0.0"
+ },
+ "trader.real_precision": {
+  "default": "3",
+  "changelog": "Since trader 0.2.1"
+ },
+ "trader.real_round_mode": {
+  "default": "HALF_DOWN",
+  "changelog": "Since trader 0.3.0"
+ },
+ "unserialize_callback_func": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "unserialize_max_depth": {
+  "default": "4096",
+  "changelog": "Available as of PHP 7.4.0"
+ },
+ "uopz.disable": {
+  "default": "0",
+  "changelog": "Available as of uopz 5.0.2"
+ },
+ "uopz.exit": {
+  "default": "0",
+  "changelog": "Available as of uopz 6.0.1"
+ },
+ "uopz.overloads": {
+  "default": "1",
+  "changelog": "Available as of uopz 2.0.2. Removed as of uopz 5.0.0"
+ },
+ "upload_max_filesize": {
+  "default": "2M",
+  "changelog": ""
+ },
+ "upload_tmp_dir": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "uploadprogress.file.filename_template": {
+  "default": "/tmp/upt_%s.txt",
+  "changelog": ""
+ },
+ "url_rewriter.hosts": {
+  "default": "$_SERVER['HTTP_HOST']",
+  "changelog": "Available as of PHP 7.1.0"
+ },
+ "url_rewriter.tags": {
+  "default": "form=",
+  "changelog": "As of PHP 7.1.0, this INI setting only affects output_add_rewrite_var. Prior to PHP 7.1.0, this INI setting enabled transparent session id support (see session.trans_sid_tags)"
+ },
+ "user_agent": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "user_dir": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "user_ini.cache_ttl": {
+  "default": "300",
+  "changelog": ""
+ },
+ "user_ini.filename": {
+  "default": ".user.ini",
+  "changelog": ""
+ },
+ "v8js.flags": {
+  "default": "",
+  "changelog": ""
+ },
+ "v8js.max_disposed_contexts": {
+  "default": "25",
+  "changelog": ""
+ },
+ "variables_order": {
+  "default": "EGPCS",
+  "changelog": ""
+ },
+ "wincache.chkinterval": {
+  "default": "30",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.enablecli": {
+  "default": "0",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.fcachesize": {
+  "default": "24",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.fcenabled": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.fcenabledfilter": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.fcndetect": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.1.0"
+ },
+ "wincache.filecount": {
+  "default": "4096",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.filemapdir": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.3.7.4"
+ },
+ "wincache.ignorelist": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.maxfilesize": {
+  "default": "256",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.namesalt": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.ocachesize": {
+  "default": "96",
+  "changelog": "Available as of WinCache 1.0.0. Removed as of 2.0.0.0"
+ },
+ "wincache.ocenabled": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.0.0. Removed as of 2.0.0.0"
+ },
+ "wincache.ocenabledfilter": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.0.0. Removed as of 2.0.0.0"
+ },
+ "wincache.reroute_enabled": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.3.7"
+ },
+ "wincache.rerouteini": {
+  "default": "NULL",
+  "changelog": "Available as of WinCache 1.2.0. Removed as of 1.3.7"
+ },
+ "wincache.scachesize": {
+  "default": "8",
+  "changelog": "Available as of WinCache 1.1.0"
+ },
+ "wincache.srwlocks": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.3.6.3. Removed as of 2.0.0.0"
+ },
+ "wincache.ttlmax": {
+  "default": "1200",
+  "changelog": "Available as of WinCache 1.0.0"
+ },
+ "wincache.ucachesize": {
+  "default": "8",
+  "changelog": "Available as of WinCache 1.1.0"
+ },
+ "wincache.ucenabled": {
+  "default": "1",
+  "changelog": "Available as of WinCache 1.1.0"
+ },
+ "windows.show_crt_warning": {
+  "default": "0",
+  "changelog": ""
+ },
+ "wkhtmltox.graphics": {
+  "default": "Off",
+  "changelog": ">= 0.3.2"
+ },
+ "xbithack": {
+  "default": "0",
+  "changelog": ""
+ },
+ "xhprof.output_dir": {
+  "default": "",
+  "changelog": ""
+ },
+ "xmlrpc_error_number": {
+  "default": "0",
+  "changelog": ""
+ },
+ "xmlrpc_errors": {
+  "default": "0",
+  "changelog": ""
+ },
+ "xmysqlnd.collect_memory_statistics": {
+  "default": "0",
+  "changelog": ""
+ },
+ "xmysqlnd.collect_statistics": {
+  "default": "1",
+  "changelog": ""
+ },
+ "xmysqlnd.debug": {
+  "default": "",
+  "changelog": ""
+ },
+ "xmysqlnd.mempool_default_size": {
+  "default": "16000",
+  "changelog": ""
+ },
+ "xmysqlnd.net_read_timeout": {
+  "default": "31536000",
+  "changelog": ""
+ },
+ "xmysqlnd.trace_alloc": {
+  "default": "",
+  "changelog": ""
+ },
+ "yac.compress_threshold": {
+  "default": "4K",
+  "changelog": ""
+ },
+ "yac.debug": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yac.enable": {
+  "default": "1",
+  "changelog": ""
+ },
+ "yac.enable_cli": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yac.keys_memory_size": {
+  "default": "8M",
+  "changelog": ""
+ },
+ "yac.values_memory_size": {
+  "default": "64M",
+  "changelog": ""
+ },
+ "yaconf.check_delay": {
+  "default": "300",
+  "changelog": ""
+ },
+ "yaconf.directory": {
+  "default": "",
+  "changelog": ""
+ },
+ "yaf.action_prefer": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaf.environ": {
+  "default": "product",
+  "changelog": ""
+ },
+ "yaf.forward_limit": {
+  "default": "5",
+  "changelog": ""
+ },
+ "yaf.library": {
+  "default": "",
+  "changelog": ""
+ },
+ "yaf.lowcase_path": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaf.name_separator": {
+  "default": "",
+  "changelog": ""
+ },
+ "yaf.name_suffix": {
+  "default": "1",
+  "changelog": ""
+ },
+ "yaf.use_namespace": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaf.use_spl_autoload": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaml.decode_binary": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaml.decode_php": {
+  "default": "0",
+  "changelog": "Added in 1.2.0, before 2.0.0 the default was 1"
+ },
+ "yaml.decode_timestamp": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaml.output_canonical": {
+  "default": "0",
+  "changelog": ""
+ },
+ "yaml.output_indent": {
+  "default": "2",
+  "changelog": ""
+ },
+ "yaml.output_width": {
+  "default": "80",
+  "changelog": ""
+ },
+ "yar.connect_timeout": {
+  "default": "1000",
+  "changelog": ""
+ },
+ "yar.content_type": {
+  "default": "application/octet-stream",
+  "changelog": ""
+ },
+ "yar.debug": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "yar.expose_info": {
+  "default": "On",
+  "changelog": ""
+ },
+ "yar.packager": {
+  "default": "php",
+  "changelog": ""
+ },
+ "yar.ssl_verify": {
+  "default": "Off",
+  "changelog": ""
+ },
+ "yar.timeout": {
+  "default": "5000",
+  "changelog": ""
+ },
+ "yaz.keepalive": {
+  "default": "120",
+  "changelog": ""
+ },
+ "yaz.log_mask": {
+  "default": "NULL",
+  "changelog": "Available as of yaz 1.0.3"
+ },
+ "zend.assertions": {
+  "default": "1",
+  "changelog": ""
+ },
+ "zend.detect_unicode": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "zend.enable_gc": {
+  "default": "1",
+  "changelog": ""
+ },
+ "zend.exception_ignore_args": {
+  "default": "0",
+  "changelog": "Available as of PHP 7.4.0"
+ },
+ "zend.exception_string_param_max_len": {
+  "default": "15",
+  "changelog": "Available as of PHP 8.0.0"
+ },
+ "zend.max_allowed_stack_size": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.3.0"
+ },
+ "zend.multibyte": {
+  "default": "0",
+  "changelog": ""
+ },
+ "zend.reserved_stack_size": {
+  "default": "0",
+  "changelog": "Available as of PHP 8.3.0"
+ },
+ "zend.script_encoding": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "zend.signal_check": {
+  "default": "0",
+  "changelog": ""
+ },
+ "zend_extension": {
+  "default": "NULL",
+  "changelog": ""
+ },
+ "zlib.output_compression": {
+  "default": "0",
+  "changelog": ""
+ },
+ "zlib.output_compression_level": {
+  "default": "-1",
+  "changelog": ""
+ },
+ "zlib.output_handler": {
+  "default": "",
+  "changelog": ""
+ },
+ "zookeeper.recv_timeout": {
+  "default": "10000",
+  "changelog": ""
+ },
+ "zookeeper.sess_lock_wait": {
+  "default": "150000",
+  "changelog": ""
+ },
+ "zookeeper.session_lock": {
+  "default": "1",
+  "changelog": ""
+ }
+}
