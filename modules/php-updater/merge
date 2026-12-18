@@ -159,7 +159,7 @@ append2eof(){
 }
 
 merge_settings_step_1_(){
-    local old new opkg npkg opath npath sapi key nkey val nval question o2nval
+    local old new opkg npkg opath npath sapi key nkey val nval ov nv question o2nval defaultanswer
     local -a osettings nsettings keep
     local -i i ni
     old="$1" new="$2" opkg="$3" opath="$4" sapi="$5"
@@ -178,17 +178,19 @@ merge_settings_step_1_(){
             spinner dO " . comparing $npath with $opath ." &
             if [ "$key" = "$nkey" ]; then
                 nval="${nsettings[ni]#*=}"; nval=${nval%% }; nval=${nval## }
-                if [ "${val/$old/}" != "${nval/$new/}" ]; then
+                ov="${val//\"/}" nv="${nval//\"/}"
+                # assign writes paths in quotes, so a value merged before must not count as changed only because of them
+                if [ "${ov/$old/}" != "${nv/$new/}" ]; then
                     kill_spinner
                     echo "$(pf; format_string "The value for \"$(Y)$key$(N)\" is $(GRAYbg)\"${val//\"/}\"$(N) in the ${opath##*/} of $(C)$opkg$(N) in the ${opath##*/} of $(C)$npkg$(N) it is $(GRAYbg)\"${nval//\"/}\"" 3; N)"
-                    defaults_and_changelog "$key"
+                    defaults_and_changelog "$key" && defaultanswer="$YES" || defaultanswer="$NO"
                     if [[ "${keep[@]}" =~ $key ]]; then
                         bundle echo "$(ipf; format_string "The directive \"$(Y)$key$(N)\" will not be changed by this script for the moment. If you  want to set this directive to a specific value for the $(B)${DESCR[$sapi]}$(N), you will have to edit the file $(C)$npath$(N) with an editor of your choice." 3; N; f; es3; format_string "Refer to $(GRAY)https://www.php.net/manual/errorfunc.configuration.php#ini.$key$(N) for further information" 3; N)"
                         anykey
                     else
                         o2nval=${val/$old/$new}
                         question="$(qpf; format_string "Do you want to set \"$(Y)$key$(N)\" to $(GRAYbg)\"${o2nval//\"/}\"" 3; N)"
-                        if ask "$question" "$YES"; then
+                        if ask "$question" "$defaultanswer"; then
                             sed_ "s|^\s*$(shex $key)\s*=.*$|; $key = $nval\n$key = $o2nval|" "$npath" '-i'
                             echo "$(rpf; format_string "Changed $(Y)$key$(N) from $(GRAYbg)\"${nval//\"/}\"$(N) to $(GRAYbg)\"${o2nval//\"/}\"" 3; N)"
                         fi
@@ -203,7 +205,7 @@ merge_settings_step_1_(){
 
 merge_settings(){
     merge_settings_step_1_ "$@"
-    local old new opkg npkg opath npath sapi key val question
+    local old new opkg npkg opath npath sapi key val question defaultanswer
     local -a settings2merge1_ settings2merge2_
     local -i i1 i2 last
     local -A bool
@@ -222,9 +224,9 @@ merge_settings(){
             kill_spinner
             lnr=$(${X[grep]} -n "^\s*;\s*$(shex $key)\s*=\s*$(shex $val)" "$npath" | ${X[cut]} -d ":" -f 1)
             echo "$(pf; format_string "The value for \"$(Y)$key$(N)\" is set to $(GRAYbg)\"${val//\"/}\"$(N) in the ${opath##*/} of $(C)$opkg$(N) but it $(P)is commented out$(N) in the ${opath##*/} of $(C)$npkg" 3; N)"
-            defaults_and_changelog "$key"
+            defaults_and_changelog "$key" && defaultanswer="$YES" || defaultanswer="$NO"
             question="$(qpf; format_string "Do you want to uncomment the line \"$(Y)$key=$val$(N)\" in the new ${opath##*/} as well" 3)"
-            if ask "$question" "$YES"; then
+            if ask "$question" "$defaultanswer"; then
                 sed_ "s|^\s*;\s*$(shex $key)\s*=\s*$(shex $val)|$key = $val|" "$npath" '-i'
                 echo "$(rpf; format_string "Uncommented directive $(GRAYbg)\"$key = $val\"$(N) at line $last in $(B)$npath" 3; N)"
             fi
@@ -233,9 +235,9 @@ merge_settings(){
             kill_spinner
             # append the val after the last occurrence
             echo "$(pf; format_string "The value for \"$(Y)$key$(N)\" is $(GRAYbg)\"${val//\"/}\"$(N) in the ${opath##*/} of $(C)$opkg$(N) and $(P)is not set$(N) in the ${opath##*/} of $(C)$npkg" 3; N)"
-            defaults_and_changelog "$key"
+            defaults_and_changelog "$key" && defaultanswer="$YES" || defaultanswer="$NO"
             question="$(qpf; format_string "Do you want to assign $(GRAYbg)\"${val//\"/}\"$(N) to \"$(Y)$key$(N)\"" 3)"
-            if ask "$question" "$YES"; then
+            if ask "$question" "$defaultanswer"; then
                 q0 is_path "$val" && val="\"${val//\"/}\""
                 sed_ "${last}a\\$key = $val" "$npath" '-i'
                 echo "$(rpf; format_string "Added $(GRAYbg)\"$key = $val\"$(N) after line $last in $(B)$npath" 3; N)"
