@@ -157,10 +157,12 @@ _assign(){
         spinner C " . assign detected extensions to their corresponding package ." &
         phpregex="php"
     fi
-    for dpkg_package in $(${X[dpkg]} -l | ${X[gawk]} '/^[hiu]i.*'$phpregex'/{print $2}'); do
-        declare -ga ${dpkg_package//[.-]/_} # declare array globaly
-        mapfile -t "${dpkg_package//[.-]/_}" < <(${X[dpkg]} -L $dpkg_package | ${X[grep]} "\.so$")
-        ${B[trace]:-_} && log_trace "$(declare -p ${dpkg_package//[.-]/_})"
+    # only the package name is matched, a version like +php+2 would also take in libraries such as libgd3; with a foreign
+    # architecture dpkg qualifies names as name:arch, which is no valid variable name
+    for dpkg_package in $(${X[dpkg]} -l | ${X[gawk]} '/^[hiu]i/ && $2 ~ /'$phpregex'/{print $2}'); do
+        declare -ga ${dpkg_package//[.:-]/_} # declare array globaly
+        mapfile -t "${dpkg_package//[.:-]/_}" < <(${X[dpkg]} -L $dpkg_package | ${X[grep]} "\.so$")
+        ${B[trace]:-_} && log_trace "$(declare -p ${dpkg_package//[.:-]/_})"
         $3 && mapfile -t _exts_dpkg < <(p_nosort ${_exts_dpkg[@]}; ${X[dpkg]} -L $dpkg_package | ${X[grep]} "\.so$" | ${X[sort]}) || :
     done
     [[ ${_search:-} = apache2 ]] || kill_spinner
