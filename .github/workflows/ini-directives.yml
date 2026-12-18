@@ -1,0 +1,52 @@
+name: ini directives
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ini-directives
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the PHP manual sources
+        run: |
+          git clone -q --depth 1 --single-branch https://github.com/php/doc-en.git "$RUNNER_TEMP/doc-en"
+          git clone -q --depth 1 --single-branch https://github.com/php/doc-extensions.git "$RUNNER_TEMP/doc-extensions"
+
+      - name: Build ini_directives.json
+        run: |
+          python3 -I tools/gen_ini_directives.py --extra tools/ini_directives_extra.json \
+            "$RUNNER_TEMP/doc-en" "$RUNNER_TEMP/doc-extensions" > "$RUNNER_TEMP/ini_directives.json"
+          jq -e 'length > 0' "$RUNNER_TEMP/ini_directives.json" > /dev/null
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch -q --depth 1 origin data; then
+            git switch -q -c data FETCH_HEAD
+          else
+            # first run: the branch holds generated data only, no history of main
+            git switch -q --orphan data
+          fi
+          mkdir -p php.net
+          cp "$RUNNER_TEMP/ini_directives.json" php.net/ini_directives.json
+          git add php.net/ini_directives.json
+          if git diff --cached --quiet; then
+            echo 'no change'
+            exit 0
+          fi
+          en=$(git -C "$RUNNER_TEMP/doc-en" rev-parse --short HEAD)
+          ext=$(git -C "$RUNNER_TEMP/doc-extensions" rev-parse --short HEAD)
+          git commit -q -m "chore(data): update ini directives" -m "php/doc-en ${en}, php/doc-extensions ${ext}"
+          git push -q origin data

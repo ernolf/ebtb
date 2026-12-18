@@ -1,0 +1,7 @@
+{
+ "redis.pconnect.pooling_enabled": {"default": "0", "changelog": ""},
+ "redis.session.lock_expire": {"default": "value of max_execution_time", "changelog": ""},
+ "redis.session.lock_retries": {"default": "100", "changelog": ""},
+ "redis.session.lock_wait_time": {"default": "20000", "changelog": ""},
+ "redis.session.locking_enabled": {"default": "0", "changelog": ""}
+}
