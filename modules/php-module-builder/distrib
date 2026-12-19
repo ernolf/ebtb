@@ -31,7 +31,7 @@ check_debian(){
             ver="${DEBIAN_VERSIONS[${OS[version_codename]}]}"
             if [ "${OS[version_codename]}" = 'lory' ]; then
                 echo ", which is"
-                o3; printf '%s' "a distribution based on $(Y)Debian GNU/Linux $ver (${DEBIAN_VERSIONS_DATA[$ver]%%:*})$(lB)"
+                o3; printf '%s' "a distribution based on $(Y)Debian GNU/Linux $ver (${DEBIAN_VERSIONS_DATA[$ver]%%;*})$(lB)"
             fi
         ;;
         *)  [ -n "${OS[debian_codename]}" ] && ver="${DEBIAN_VERSIONS[${OS[debian_codename]}]}" || ver="${OS[version_id]}"
