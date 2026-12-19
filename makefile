@@ -50,11 +50,11 @@ help:
 	@echo "  make sign-and-release-all-test-modules- Sign and upload 'test' modules to webserver"
 	@echo "  make clean                            - Clean build directory"
 
-# Set the executable bit for all files in the tools/ directory
+# Set the executable bit for the tools in tools/, data files (*.json) excepted
 .PHONY: set-executable
 set-executable:
 	@echo "Setting executable flag for files in tools/ directory..."
-	chmod +x tools/*
+	chmod +x $(filter-out %.json,$(wildcard tools/*))
 	@echo "Done."
 
 # Build a normal script
