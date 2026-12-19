@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Fetch distro-info-data
         run: git clone -q --depth 1 --single-branch https://salsa.debian.org/debian/distro-info-data.git "$RUNNER_TEMP/distro-info-data"
