@@ -1,0 +1,56 @@
+name: php vregex
+
+# a php version counts as supported once PHP[vregex] in modules/binaries covers it, so a release only leads to a
+# pull request, which is merged and built by hand
+on:
+  workflow_run:
+    workflows: [php versions]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: php-vregex
+  cancel-in-progress: false
+
+env:
+  BRANCH: auto/php-vregex
+
+jobs:
+  pr:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Update modules/binaries
+        run: |
+          git fetch -q --depth 1 origin data
+          git show FETCH_HEAD:php/versions.json > "$RUNNER_TEMP/versions.json"
+          python3 -I tools/gen_php_vregex.py "$RUNNER_TEMP/versions.json" modules/binaries > "$RUNNER_TEMP/subject"
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet modules/binaries; then
+            echo 'no change'
+            exit 0
+          fi
+          subject=$(cat "$RUNNER_TEMP/subject")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q -c "$BRANCH"
+          git commit -q -s -m "$subject" modules/binaries
+          # the branch only ever holds this one generated commit on top of main
+          git push -q -f origin "$BRANCH"
+          body="PHP[vregex] and PHP[vextglob] of modules/binaries, generated from php/versions.json of the data branch by tools/gen_php_vregex.py."
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$subject" --body "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$subject" --body "$body"
+          fi
