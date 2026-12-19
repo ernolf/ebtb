@@ -8,8 +8,9 @@ on:
 permissions:
   contents: write
 
+# shared by every workflow that pushes to the data branch, a parallel push would be rejected as non-fast-forward
 concurrency:
-  group: ini-directives
+  group: data-branch
   cancel-in-progress: false
 
 jobs:
@@ -27,7 +28,7 @@ jobs:
         run: |
           python3 -I tools/gen_ini_directives.py --extra tools/ini_directives_extra.json \
             "$RUNNER_TEMP/doc-en" "$RUNNER_TEMP/doc-extensions" > "$RUNNER_TEMP/ini_directives.json"
-          jq -e 'length > 0' "$RUNNER_TEMP/ini_directives.json" > /dev/null
+          jq -e '.memory_limit | has("default")' "$RUNNER_TEMP/ini_directives.json" > /dev/null
 
       - name: Publish to the data branch
         run: |

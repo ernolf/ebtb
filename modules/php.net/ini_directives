@@ -10,17 +10,17 @@ __license__
 ${INI_DIRECTIVES_BASHLIB:-_} && return
 INI_DIRECTIVES_BASHLIB=:
 
-# built daily from php/doc-en and php/doc-extensions by .github/workflows/ini-directives.yml
-INI_DIRECTIVES_URL='https://raw.githubusercontent.com/ernolf/ebtb/data/php.net/ini_directives.json'
+. <(lrequire data)
 
 declare -gA INI_DEFAULT INI_CHANGELOG
+# built daily from php/doc-en and php/doc-extensions by .github/workflows/ini-directives.yml
+data_load_ php.net/ini_directives.json php-data '.memory_limit | has("default")'
 # loaded here and not on the first call: ini_directives runs in command substitutions, where the arrays
-# would be lost after every call. @sh quotes every key and value, the name filter keeps the subscripts
-# plain; nothing of the download reaches the disk
-eval "$(${X[curl]} -fs --max-time 20 "$INI_DIRECTIVES_URL" | ${X[jq]} -r '
+# would be lost after every call. @sh quotes every key and value, the name filter keeps the subscripts plain
+eval "$(${X[jq]} -r '
     to_entries[] | select(.key | test("^[A-Za-z][A-Za-z0-9_.-]*([.][*])?$"))
     | "INI_DEFAULT[\(.key | @sh)]=\(.value.default // "" | @sh)",
-      "INI_CHANGELOG[\(.key | @sh)]=\(.value.changelog // "" | @sh)"' 2>$NUL)"
+      "INI_CHANGELOG[\(.key | @sh)]=\(.value.changelog // "" | @sh)"' <<<"$DATA_JSON" 2>$NUL)"
 
 ini_directives(){
     local key="$1"
