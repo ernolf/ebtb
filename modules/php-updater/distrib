@@ -61,7 +61,7 @@ check_debian(){
         o3; echo "All other steps may work but have not been tested and therefore been deactivated."; N; f
         B[force]=_
         ask "$(qpf)continue in $(lG)safe mode$(N) now" "$YES" && mark_checked to_new || exit1
-    elif [[ $today -le $eol && ${bool[ss]} ]]; then
+    elif [[ $today -le $eol ]] && ${bool[ss]}; then
         echo ".$(lG) Good!"; N
         mark_checked supported sury debian $vercode
     elif [ $today -le $eol ]; then
@@ -120,15 +120,15 @@ check_ubuntu(){
     is_ubuntu_lts $ver && bool[lts]=: || bool[lts]=_
     [[ "$(supported_suites_ ubuntu)" =~ $vercode1 ]] && bool[ss]=: || bool[ss]=_
 
-    if [[ $today -le $eos && ${bool[lts]} && ${bool[ss]} ]]; then
+    if [[ $today -le $eos ]] && ${bool[lts]} && ${bool[ss]}; then
         lB; echo ".$(lG) Good!"; N
         mark_checked supported sury ubuntu $vercode1
-    elif [[ $today -le $eos && ${bool[lts]} ]]; then
+    elif [[ $today -le $eos ]] && ${bool[lts]}; then
         echo ",$(lB) wich is"
         o3; echo "brand new and supported by this script but there are not (yet) apt repositories"
         o3; echo "provided by.Ondřej Surý. That will change in future.$(lG) Good!"; N
         mark_checked supported
-    elif [[ $today -gt $eos && ${bool[lts]} ]]; then
+    elif [[ $today -gt $eos ]] && ${bool[lts]}; then
         echo ",$(lB) wich is"
         o3; echo "too old and not supported by this script  Please update your system first."
         f

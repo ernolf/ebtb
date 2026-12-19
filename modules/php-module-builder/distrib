@@ -108,7 +108,7 @@ check_ubuntu(){
         o3; echo "brand new and supported by this script but there are not (yet) apt repositories"
         o3; echo "provided by.Ondřej Surý. That will change in future.$(lG) Good!"; N
         mark_checked supported
-    elif [ $today -gt $eos ] && ${bool[lts]}}; then
+    elif [ $today -gt $eos ] && ${bool[lts]}; then
         echo ",$(lB) wich is"
         o3; echo "very old and not supported any more. Consider updating your system first."
         o3; echo "You can however continue here if you know what you are doing."; N
