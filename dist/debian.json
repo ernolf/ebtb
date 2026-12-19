@@ -1,0 +1,161 @@
+{
+ "bo": {
+  "codename": "Bo",
+  "created": 850348800,
+  "eol": 920937600,
+  "release": 865468800,
+  "version": "1.3"
+ },
+ "bookworm": {
+  "codename": "Bookworm",
+  "created": 1628899200,
+  "eol": 1783728000,
+  "eol-elts": 2003702400,
+  "eol-lts": 1845936000,
+  "release": 1686355200,
+  "version": "12"
+ },
+ "bullseye": {
+  "codename": "Bullseye",
+  "created": 1562371200,
+  "eol": 1723593600,
+  "eol-elts": 1940544000,
+  "eol-lts": 1788134400,
+  "release": 1628899200,
+  "version": "11"
+ },
+ "buster": {
+  "codename": "Buster",
+  "created": 1497657600,
+  "eol": 1662768000,
+  "eol-elts": 1877472000,
+  "eol-lts": 1719705600,
+  "release": 1562371200,
+  "version": "10"
+ },
+ "buzz": {
+  "codename": "Buzz",
+  "created": 745459200,
+  "eol": 865468800,
+  "release": 834969600,
+  "version": "1.1"
+ },
+ "duke": {
+  "codename": "Duke",
+  "created": 1817078400,
+  "version": "15"
+ },
+ "etch": {
+  "codename": "Etch",
+  "created": 1118016000,
+  "eol": 1266192000,
+  "release": 1175990400,
+  "version": "4.0"
+ },
+ "forky": {
+  "codename": "Forky",
+  "created": 1754697600,
+  "version": "14"
+ },
+ "hamm": {
+  "codename": "Hamm",
+  "created": 865468800,
+  "eol": 952560000,
+  "release": 901238400,
+  "version": "2.0"
+ },
+ "jessie": {
+  "codename": "Jessie",
+  "created": 1367625600,
+  "eol": 1529193600,
+  "eol-elts": 1751241600,
+  "eol-lts": 1593475200,
+  "release": 1430006400,
+  "version": "8"
+ },
+ "lenny": {
+  "codename": "Lenny",
+  "created": 1175990400,
+  "eol": 1328486400,
+  "release": 1234569600,
+  "version": "5.0"
+ },
+ "potato": {
+  "codename": "Potato",
+  "created": 920937600,
+  "eol": 1056931200,
+  "release": 966297600,
+  "version": "2.2"
+ },
+ "rc-buggy": {
+  "codename": "RC-Buggy",
+  "created": 745459200
+ },
+ "rex": {
+  "codename": "Rex",
+  "created": 834969600,
+  "eol": 897004800,
+  "release": 850348800,
+  "version": "1.2"
+ },
+ "sarge": {
+  "codename": "Sarge",
+  "created": 1027036800,
+  "eol": 1206921600,
+  "release": 1118016000,
+  "version": "3.1"
+ },
+ "sid": {
+  "codename": "Sid",
+  "created": 745459200
+ },
+ "slink": {
+  "codename": "Slink",
+  "created": 901238400,
+  "eol": 972864000,
+  "release": 920937600,
+  "version": "2.1"
+ },
+ "squeeze": {
+  "codename": "Squeeze",
+  "created": 1234569600,
+  "eol": 1401494400,
+  "eol-lts": 1456704000,
+  "release": 1296950400,
+  "version": "6.0"
+ },
+ "stretch": {
+  "codename": "Stretch",
+  "created": 1430006400,
+  "eol": 1595030400,
+  "eol-elts": 1814313600,
+  "eol-lts": 1656547200,
+  "release": 1497657600,
+  "version": "9"
+ },
+ "trixie": {
+  "codename": "Trixie",
+  "created": 1686355200,
+  "eol": 1849392000,
+  "eol-elts": 2066774400,
+  "eol-lts": 1909008000,
+  "release": 1754697600,
+  "version": "13"
+ },
+ "wheezy": {
+  "codename": "Wheezy",
+  "created": 1296950400,
+  "eol": 1461542400,
+  "eol-elts": 1593475200,
+  "eol-lts": 1527724800,
+  "release": 1367625600,
+  "version": "7"
+ },
+ "woody": {
+  "codename": "Woody",
+  "created": 966297600,
+  "eol": 1151625600,
+  "release": 1027036800,
+  "version": "3.0"
+ }
+}
