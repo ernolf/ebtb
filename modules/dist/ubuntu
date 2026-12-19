@@ -15,9 +15,13 @@ DIST_UBUNTU_BASHLIB=:
 
 declare -A UBUNTU_VERSIONS_DATA UBUNTU_VERSIONS
 
+# https://en.wikipedia.org/wiki/Ubuntu_version_history
+
 # TODO 1 -->
 declare -A UBUNTU_VERSIONS_LIFECYCLE UBUNTU_VERSIONS_DATA UBUNTU_VERSIONS_CODENAME_LONG  UBUNTU_VERSIONS
 UBUNTU_VERSIONS_LIFECYCLE=(
+    [27.04]="1808352000;1831939200"
+    [26.10]="1792022400;1815609600"
     [26.04]="1776902400;1937779200"
     [25.10]="1759968000;1783555200"
     [25.04]="1744848000;1769817600"
@@ -64,6 +68,8 @@ UBUNTU_VERSIONS_LIFECYCLE=(
 )
 # TODO 1 <--
 UBUNTU_VERSIONS_DATA=(
+    [27.04]="Tenacious T-Rex;1808352000;1831939200"
+    [26.10]="Stonking Stingray;1792022400;1815609600"
     [26.04]="Resolute Raccoon;1776902400;1937779200"
     [25.10]="Questing Quokka;1759968000;1783555200"
     [25.04]="Plucky Puffin;1744848000;1769817600"
@@ -85,6 +91,8 @@ UBUNTU_VERSIONS_DATA=(
 
 # TODO 2 -->
 UBUNTU_VERSIONS_CODENAME_LONG=(
+    [27.04]="Tenacious T-Rex"
+    [26.10]="Stonking Stingray"
     [26.04]="Resolute Raccoon"
     [25.10]="Questing Quokka"
     [25.04]="Plucky Puffin"
@@ -132,6 +140,8 @@ UBUNTU_VERSIONS_CODENAME_LONG=(
 )
 # TODO 2 <--
 UBUNTU_VERSIONS=(
+    [tenacious]="27.04"
+    [stonking]="26.10"
     [resolute]="26.04"
     [questing]="25.10"
     [plucky]="25.04"
