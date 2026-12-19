@@ -1,0 +1,49 @@
+name: dist data
+
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# shared by every workflow that pushes to the data branch, a parallel push would be rejected as non-fast-forward
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch distro-info-data
+        run: git clone -q --depth 1 --single-branch https://salsa.debian.org/debian/distro-info-data.git "$RUNNER_TEMP/distro-info-data"
+
+      - name: Build ubuntu.json
+        run: |
+          python3 -I tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/ubuntu.csv" > "$RUNNER_TEMP/ubuntu.json"
+          jq -e '.noble | .version and .codename and .release and .eol' "$RUNNER_TEMP/ubuntu.json" > /dev/null
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch -q --depth 1 origin data; then
+            git switch -q -c data FETCH_HEAD
+          else
+            # first run: the branch holds generated data only, no history of main
+            git switch -q --orphan data
+          fi
+          mkdir -p dist
+          cp "$RUNNER_TEMP/ubuntu.json" dist/ubuntu.json
+          git add dist/ubuntu.json
+          if git diff --cached --quiet; then
+            echo 'no change'
+            exit 0
+          fi
+          di=$(git -C "$RUNNER_TEMP/distro-info-data" rev-parse --short HEAD)
+          git commit -q -m "chore(data): update ubuntu releases" -m "debian/distro-info-data ${di}"
+          git push -q origin data

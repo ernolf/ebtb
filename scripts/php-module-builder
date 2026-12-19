@@ -13,7 +13,7 @@ __homedir__
 __vdirname__ project_dir
 modules=(
     today interval prompt fstring httpd php/version php/alternatives ask
-    php/versions php/fpm dist/os_release php/sury php/extensions
+    php/versions php/fpm dist/os_release data php/sury php/extensions
     $MS/disclaimer $MS/ini $MS/pecl $MS/patch $MS/data_refine
 )
 __debug__
