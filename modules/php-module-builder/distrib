@@ -50,15 +50,17 @@ check_debian(){
         o3; echo "You can however continue here if you know what you are doing."; N
         f
         ask "$(qpf)continue at own risk" "$YES" && mark_checked unstable || exit1
-    elif [ $today -le $eol ] && ${bool[ss]}; then
+    # a release without an announced end of support is current (buster had none for a year and a half);
+    # an empty eol means the version is not in the list
+    elif [[ $eol == TBA || -n $eol && $today -le $eol ]] && ${bool[ss]}; then
         echo ".$(lG) Good!"; N
         mark_checked supported
-    elif [ $today -le $eol ]; then
+    elif [[ $eol == TBA || -n $eol && $today -le $eol ]]; then
         echo ", which is"
         o3; echo "brand new and supported by this script but there are not (yet) apt repositories"
         o3; echo "provided by Ondřej Surý. That will change in future.$(lG) Good!"; N
         mark_checked supported
-    elif [ $today -gt $eol ]; then
+    elif [[ -n $eol && $today -gt $eol ]]; then
         echo ", which is"
         o3; echo "very old and not supported any more. Consider updating your system first."
         o3; echo "You can however continue here if you know what you are doing."; N

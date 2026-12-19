@@ -61,15 +61,17 @@ check_debian(){
         o3; echo "All other steps may work but have not been tested and therefore been deactivated."; N; f
         B[force]=_
         ask "$(qpf)continue in $(lG)safe mode$(N) now" "$YES" && mark_checked to_new || exit1
-    elif [[ $today -le $eol ]] && ${bool[ss]}; then
+    # a release without an announced end of support is current (buster had none for a year and a half);
+    # an empty eol means the version is not in the list
+    elif [[ $eol == TBA || -n $eol && $today -le $eol ]] && ${bool[ss]}; then
         echo ".$(lG) Good!"; N
         mark_checked supported sury debian $vercode
-    elif [ $today -le $eol ]; then
+    elif [[ $eol == TBA || -n $eol && $today -le $eol ]]; then
         echo ", which is"
         o3; echo "brand new and supported by this script but there are not (yet) apt repositories"
         o3; echo "provided by Ondřej Surý. That will change in future.$(lG) Good!"; N
         mark_checked supported
-    elif [ $today -gt $eol ]; then
+    elif [[ -n $eol && $today -gt $eol ]]; then
         echo ", which is"
         o3; echo "too old and not supported by this script  Please update your system first."
         o3; echo "You can however continue risk free here to the detailed informations provided."
