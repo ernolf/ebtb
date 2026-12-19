@@ -1,0 +1,361 @@
+{
+ "artful": {
+  "codename": "Artful Aardvark",
+  "created": 1492041600,
+  "eol": 1531958400,
+  "release": 1508371200,
+  "version": "17.10"
+ },
+ "bionic": {
+  "codename": "Bionic Beaver",
+  "created": 1508371200,
+  "eol": 1685491200,
+  "eol-esm": 1840320000,
+  "eol-legacy": 1998259200,
+  "eol-server": 1685491200,
+  "lts": true,
+  "release": 1524700800,
+  "version": "18.04"
+ },
+ "breezy": {
+  "codename": "Breezy Badger",
+  "created": 1112918400,
+  "eol": 1176422400,
+  "release": 1129075200,
+  "version": "5.10"
+ },
+ "cosmic": {
+  "codename": "Cosmic Cuttlefish",
+  "created": 1524700800,
+  "eol": 1563408000,
+  "release": 1539820800,
+  "version": "18.10"
+ },
+ "dapper": {
+  "codename": "Dapper Drake",
+  "created": 1129075200,
+  "eol": 1247529600,
+  "eol-server": 1306886400,
+  "lts": true,
+  "release": 1149120000,
+  "version": "6.06"
+ },
+ "disco": {
+  "codename": "Disco Dingo",
+  "created": 1539820800,
+  "eol": 1579737600,
+  "release": 1555545600,
+  "version": "19.04"
+ },
+ "edgy": {
+  "codename": "Edgy Eft",
+  "created": 1149120000,
+  "eol": 1209081600,
+  "release": 1161820800,
+  "version": "6.10"
+ },
+ "eoan": {
+  "codename": "Eoan Ermine",
+  "created": 1555545600,
+  "eol": 1594944000,
+  "release": 1571270400,
+  "version": "19.10"
+ },
+ "feisty": {
+  "codename": "Feisty Fawn",
+  "created": 1161820800,
+  "eol": 1224374400,
+  "release": 1176940800,
+  "version": "7.04"
+ },
+ "focal": {
+  "codename": "Focal Fossa",
+  "created": 1571270400,
+  "eol": 1748476800,
+  "eol-esm": 1903132800,
+  "eol-legacy": 2061158400,
+  "eol-server": 1748476800,
+  "lts": true,
+  "release": 1587600000,
+  "version": "20.04"
+ },
+ "groovy": {
+  "codename": "Groovy Gorilla",
+  "created": 1587600000,
+  "eol": 1626912000,
+  "release": 1603324800,
+  "version": "20.10"
+ },
+ "gutsy": {
+  "codename": "Gutsy Gibbon",
+  "created": 1176940800,
+  "eol": 1240012800,
+  "release": 1192665600,
+  "version": "7.10"
+ },
+ "hardy": {
+  "codename": "Hardy Heron",
+  "created": 1192665600,
+  "eol": 1305158400,
+  "eol-server": 1368057600,
+  "lts": true,
+  "release": 1208995200,
+  "version": "8.04"
+ },
+ "hirsute": {
+  "codename": "Hirsute Hippo",
+  "created": 1603324800,
+  "eol": 1642636800,
+  "release": 1619049600,
+  "version": "21.04"
+ },
+ "hoary": {
+  "codename": "Hoary Hedgehog",
+  "created": 1098230400,
+  "eol": 1162252800,
+  "release": 1112918400,
+  "version": "5.04"
+ },
+ "impish": {
+  "codename": "Impish Indri",
+  "created": 1619049600,
+  "eol": 1657756800,
+  "release": 1634169600,
+  "version": "21.10"
+ },
+ "intrepid": {
+  "codename": "Intrepid Ibex",
+  "created": 1208995200,
+  "eol": 1272585600,
+  "release": 1225324800,
+  "version": "8.10"
+ },
+ "jammy": {
+  "codename": "Jammy Jellyfish",
+  "created": 1634169600,
+  "eol": 1811808000,
+  "eol-esm": 1966118400,
+  "eol-legacy": 2124662400,
+  "eol-server": 1811808000,
+  "lts": true,
+  "release": 1650499200,
+  "version": "22.04"
+ },
+ "jaunty": {
+  "codename": "Jaunty Jackalope",
+  "created": 1225324800,
+  "eol": 1287792000,
+  "release": 1240444800,
+  "version": "9.04"
+ },
+ "karmic": {
+  "codename": "Karmic Koala",
+  "created": 1240444800,
+  "eol": 1304121600,
+  "release": 1256774400,
+  "version": "9.10"
+ },
+ "kinetic": {
+  "codename": "Kinetic Kudu",
+  "created": 1650499200,
+  "eol": 1689811200,
+  "release": 1666224000,
+  "version": "22.10"
+ },
+ "lucid": {
+  "codename": "Lucid Lynx",
+  "created": 1256774400,
+  "eol": 1368057600,
+  "eol-server": 1430352000,
+  "lts": true,
+  "release": 1272499200,
+  "version": "10.04"
+ },
+ "lunar": {
+  "codename": "Lunar Lobster",
+  "created": 1666224000,
+  "eol": 1706140800,
+  "release": 1681948800,
+  "version": "23.04"
+ },
+ "mantic": {
+  "codename": "Mantic Minotaur",
+  "created": 1681948800,
+  "eol": 1720656000,
+  "release": 1697068800,
+  "version": "23.10"
+ },
+ "maverick": {
+  "codename": "Maverick Meerkat",
+  "created": 1272499200,
+  "eol": 1334016000,
+  "release": 1286668800,
+  "version": "10.10"
+ },
+ "natty": {
+  "codename": "Natty Narwhal",
+  "created": 1286668800,
+  "eol": 1351382400,
+  "release": 1303948800,
+  "version": "11.04"
+ },
+ "noble": {
+  "codename": "Noble Numbat",
+  "created": 1697068800,
+  "eol": 1874880000,
+  "eol-esm": 2029536000,
+  "eol-legacy": 2187561600,
+  "eol-server": 1874880000,
+  "lts": true,
+  "release": 1714003200,
+  "version": "24.04"
+ },
+ "oneiric": {
+  "codename": "Oneiric Ocelot",
+  "created": 1303948800,
+  "eol": 1368057600,
+  "release": 1318464000,
+  "version": "11.10"
+ },
+ "oracular": {
+  "codename": "Oracular Oriole",
+  "created": 1714003200,
+  "eol": 1752105600,
+  "release": 1728518400,
+  "version": "24.10"
+ },
+ "plucky": {
+  "codename": "Plucky Puffin",
+  "created": 1728518400,
+  "eol": 1768435200,
+  "release": 1744848000,
+  "version": "25.04"
+ },
+ "precise": {
+  "codename": "Precise Pangolin",
+  "created": 1318464000,
+  "eol": 1493337600,
+  "eol-esm": 1556236800,
+  "eol-server": 1493337600,
+  "lts": true,
+  "release": 1335398400,
+  "version": "12.04"
+ },
+ "quantal": {
+  "codename": "Quantal Quetzal",
+  "created": 1335398400,
+  "eol": 1400198400,
+  "release": 1350518400,
+  "version": "12.10"
+ },
+ "questing": {
+  "codename": "Questing Quokka",
+  "created": 1744848000,
+  "eol": 1783555200,
+  "release": 1759968000,
+  "version": "25.10"
+ },
+ "raring": {
+  "codename": "Raring Ringtail",
+  "created": 1350518400,
+  "eol": 1390780800,
+  "release": 1366848000,
+  "version": "13.04"
+ },
+ "resolute": {
+  "codename": "Resolute Raccoon",
+  "created": 1759968000,
+  "eol": 1937779200,
+  "eol-esm": 2092521600,
+  "eol-legacy": 2250892800,
+  "eol-server": 1937779200,
+  "lts": true,
+  "release": 1776902400,
+  "version": "26.04"
+ },
+ "saucy": {
+  "codename": "Saucy Salamander",
+  "created": 1366848000,
+  "eol": 1405555200,
+  "release": 1381968000,
+  "version": "13.10"
+ },
+ "stonking": {
+  "codename": "Stonking Stingray",
+  "created": 1776988800,
+  "eol": 1815609600,
+  "release": 1792022400,
+  "version": "26.10"
+ },
+ "tenacious": {
+  "codename": "Tenacious T-Rex",
+  "created": 1792108800,
+  "eol": 1831939200,
+  "release": 1808352000,
+  "version": "27.04"
+ },
+ "trusty": {
+  "codename": "Trusty Tahr",
+  "created": 1381968000,
+  "eol": 1556150400,
+  "eol-esm": 1714003200,
+  "eol-legacy": 1871856000,
+  "eol-server": 1556150400,
+  "lts": true,
+  "release": 1397692800,
+  "version": "14.04"
+ },
+ "utopic": {
+  "codename": "Utopic Unicorn",
+  "created": 1397692800,
+  "eol": 1437609600,
+  "release": 1414022400,
+  "version": "14.10"
+ },
+ "vivid": {
+  "codename": "Vivid Vervet",
+  "created": 1414022400,
+  "eol": 1454544000,
+  "release": 1429747200,
+  "version": "15.04"
+ },
+ "warty": {
+  "codename": "Warty Warthog",
+  "created": 1078444800,
+  "eol": 1146355200,
+  "release": 1098230400,
+  "version": "4.10"
+ },
+ "wily": {
+  "codename": "Wily Werewolf",
+  "created": 1429747200,
+  "eol": 1469664000,
+  "release": 1445472000,
+  "version": "15.10"
+ },
+ "xenial": {
+  "codename": "Xenial Xerus",
+  "created": 1445472000,
+  "eol": 1619740800,
+  "eol-esm": 1776902400,
+  "eol-legacy": 1935273600,
+  "eol-server": 1619740800,
+  "lts": true,
+  "release": 1461196800,
+  "version": "16.04"
+ },
+ "yakkety": {
+  "codename": "Yakkety Yak",
+  "created": 1461196800,
+  "eol": 1500508800,
+  "release": 1476316800,
+  "version": "16.10"
+ },
+ "zesty": {
+  "codename": "Zesty Zapus",
+  "created": 1476316800,
+  "eol": 1515801600,
+  "release": 1492041600,
+  "version": "17.04"
+ }
+}
