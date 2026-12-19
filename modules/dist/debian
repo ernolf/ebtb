@@ -12,47 +12,33 @@ DIST_DEBIAN_BASHLIB=:
 
 . <(lrequire interval)
 . <(lrequire php/sury)
+. <(lrequire data)
 
 declare -A DEBIAN_VERSIONS_DATA DEBIAN_VERSIONS
 
-# https://www.debian.org/releases/index.en.html
-# https://wiki.debian.org/DebianReleases
-
-DEBIAN_VERSIONS_DATA=(
-    [sid]="Sid;unstable;RR;-;-" # Roling release
-    [15]="Duke;futuretesting;TBA;TBA;TBA" # To be anounced
-    [14]="Forky;testing;TBA;TBA;TBA" # To be anounced
-    [13]="Trixie;stable;1754697600;1849392000;1909008000"
-    [12]="Bookworm;oldstable;1686355200;1781049600;1845936000"
-    [11]="Bullseye;oldoldstable;1628899200;1723593600;1788134400"
-    [10]="Buster;obsolete;1562371200;1662768000;1719705600"
-    [09]="Stretch;obsolete;1497657600;1595030400;1656547200"
-)
-
-DEBIAN_VERSIONS=(
-    [sid]="sid"
-    [duke]="15"
-    [forky]="14" # https://wiki.debian.org/DebianForky https://www.debian.org/releases/forky/
-    [trixie]="13" # https://wiki.debian.org/DebianTrixie https://www.debian.org/releases/trixie/
-    [lory]="12" # Parrot Security 6.[23] (lorikeet) is based on debian stable
-    [bookworm]="12" # https://www.debian.org/releases/bookworm/
-    [bullseye]="11" # https://www.debian.org/releases/bullseye/
-    [buster]="10" # https://www.debian.org/releases/buster/
-    [stretch]="9" # https://www.debian.org/releases/stretch/
-    [jessie]="8" # https://www.debian.org/releases/jessie/
-    [wheezy]="7" # https://www.debian.org/releases/wheezy/
-    [squeeze]="6.0"
-    [lenny]="5.0"
-    [etch]="4.0"
-    [sarge]="3.1"
-    [woody]="3.0"
-    [potato]="2.2"
-    [slink]="2.1"
-    [hamm]="2.0"
-    [bo]="1.3"
-    [rex]="1.2"
-    [buzz]="1.1"
-)
+# built daily from distro-info-data (debian.csv) by .github/workflows/dist-data.yml
+data_load_ dist/debian.json dist-data '.trixie | .version and .codename and .release and .eol'
+# @sh quotes every value and the tests keep subscripts plain and fields free of the ';' and blanks the callers split at.
+# The channels follow from the release dates at run time, so a stored copy stays right when a release comes out:
+# the released versions from the newest on are stable, oldstable, oldoldstable and then obsolete, the coming ones
+# testing and then futuretesting. DEBIAN_VERSIONS_DATA holds the releases from 9 on, the same range the list shows,
+# with two digit keys
+eval "$(${X[jq]} -r '
+    def epoch: type == "number" and . >= 0 and . == floor;
+    [to_entries[] | .value + {series: .key}
+        | select((.series | test("^[a-z]+$")) and (.codename // "" | test("^[A-Z][a-z]+$")))] as $all
+    | ($all[] | select(.version // "" | test("^[0-9]+([.][0-9]+)?$")) | "DEBIAN_VERSIONS[\(.series)]=\(.version | @sh)"),
+      ($all[] | select(.series == "sid") | "DEBIAN_VERSIONS[sid]=sid", "DEBIAN_VERSIONS_DATA[sid]=\("\(.codename);unstable;RR;-;-" | @sh)"),
+      ([$all[] | select((.version // "" | test("^[0-9]+$")) and (.eol // 0 | epoch) and (."eol-lts" // 0 | epoch))
+            | .version |= tonumber | select(.version >= 9)] as $recent
+        | ([$recent[] | select((.release | epoch) and .release <= now)] | sort_by(-.version) | to_entries[]
+            | .key as $i | .value
+            | "DEBIAN_VERSIONS_DATA[\(.version + 100 | tostring | .[1:])]=\("\(.codename);\(["stable", "oldstable", "oldoldstable"][$i] // "obsolete");\(.release);\(.eol // "TBA");\(."eol-lts" // .eol // "TBA")" | @sh)"),
+          ([$recent[] | select((.release | epoch) and .release <= now | not)] | sort_by(.version) | to_entries[]
+            | .key as $i | .value
+            | "DEBIAN_VERSIONS_DATA[\(.version + 100 | tostring | .[1:])]=\("\(.codename);\(if $i == 0 then "testing" else "futuretesting" end);TBA;TBA;TBA" | @sh)"))' <<<"$DATA_JSON" 2>$NUL)"
+# Parrot Security 6 (lorikeet) reports its own codename and is based on bookworm
+[[ -n ${DEBIAN_VERSIONS[bookworm]} ]] && DEBIAN_VERSIONS[lory]="${DEBIAN_VERSIONS[bookworm]}"
 
 list_supported_debian(){
     local eos eol sus ver ss

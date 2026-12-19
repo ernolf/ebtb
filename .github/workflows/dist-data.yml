@@ -22,10 +22,12 @@ jobs:
       - name: Fetch distro-info-data
         run: git clone -q --depth 1 --single-branch https://salsa.debian.org/debian/distro-info-data.git "$RUNNER_TEMP/distro-info-data"
 
-      - name: Build ubuntu.json
+      - name: Build ubuntu.json and debian.json
         run: |
           python3 -I tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/ubuntu.csv" > "$RUNNER_TEMP/ubuntu.json"
           jq -e '.noble | .version and .codename and .release and .eol' "$RUNNER_TEMP/ubuntu.json" > /dev/null
+          python3 -I tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/debian.csv" > "$RUNNER_TEMP/debian.json"
+          jq -e '.trixie | .version and .codename and .release and .eol' "$RUNNER_TEMP/debian.json" > /dev/null
 
       - name: Publish to the data branch
         run: |
@@ -39,11 +41,12 @@ jobs:
           fi
           mkdir -p dist
           cp "$RUNNER_TEMP/ubuntu.json" dist/ubuntu.json
-          git add dist/ubuntu.json
+          cp "$RUNNER_TEMP/debian.json" dist/debian.json
+          git add dist/ubuntu.json dist/debian.json
           if git diff --cached --quiet; then
             echo 'no change'
             exit 0
           fi
           di=$(git -C "$RUNNER_TEMP/distro-info-data" rev-parse --short HEAD)
-          git commit -q -m "chore(data): update ubuntu releases" -m "debian/distro-info-data ${di}"
+          git commit -q -m "chore(data): update debian and ubuntu releases" -m "debian/distro-info-data ${di}"
           git push -q origin data
