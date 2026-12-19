@@ -14,7 +14,7 @@ DIST_UBUNTU_BASHLIB=:
 . <(require php/sury)
 . <(lrequire data)
 
-declare -A UBUNTU_VERSIONS_DATA UBUNTU_VERSIONS
+declare -A UBUNTU_VERSIONS_DATA UBUNTU_VERSIONS UBUNTU_VERSIONS_LTS
 
 # built daily from distro-info-data (ubuntu.csv) by .github/workflows/dist-data.yml
 data_load_ dist/ubuntu.json dist-data '.noble | .version and .codename and .release and .eol'
@@ -28,13 +28,14 @@ eval "$(${X[jq]} -r '
         and (.codename // "" | test("^[A-Za-z]+ [A-Za-z-]+$")) and (.release | epoch) and (.eol | epoch)
         and (.version | split(".") | map(tonumber) >= [18, 4]))
     | "UBUNTU_VERSIONS[\(.series)]=\(.version | @sh)",
-      "UBUNTU_VERSIONS_DATA[\(.version)]=\("\(.codename);\(.release);\(.eol)" | @sh)"' <<<"$DATA_JSON" 2>$NUL)"
+      "UBUNTU_VERSIONS_DATA[\(.version)]=\("\(.codename);\(.release);\(.eol)" | @sh)",
+      (select(.lts == true) | "UBUNTU_VERSIONS_LTS[\(.version)]=1")' <<<"$DATA_JSON" 2>$NUL)"
 
+# $1 = version or codename; the empty test comes first, an empty subscript of an associative array is an error
 is_ubuntu_lts(){
     local version="$1"
-    [[ "${!UBUNTU_VERSIONS[@]}" =~ $version ]] && version="${UBUNTU_VERSIONS[$version]}"
-    [[ "${UBUNTU_VERSIONS[@]}" =~ $version ]] || return 1
-    return $(echo "$version" | ${X[gawk]} -F'.' '{if ($1 % 2 == 0 && $2 != 10) printf 0; else printf 1}')
+    [[ -n $version && -n ${UBUNTU_VERSIONS[$version]} ]] && version="${UBUNTU_VERSIONS[$version]}"
+    [[ -n $version && -n ${UBUNTU_VERSIONS_LTS[$version]} ]]
 }
 
 list_supported_ubuntu(){
