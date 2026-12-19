@@ -404,31 +404,37 @@ add_repository(){
     fi
 }
 
+# supported_suites_ $1=ubuntu or debian; prints the codenames sury still builds for
+# packages.sury.org answers the index of dists/ with 403, so every codename of the release list of dist/$1, which the
+# callers have loaded, is asked for its Release file. The requests run side by side, most of them end in a 404 at once.
+# A suite counts as long as its Release file is younger than 3600000 s (about 41 days) and its Packages file for this
+# architecture is not empty
 supported_suites_(){
     (( T[rte] )) || { printf -v T[rte] "%(%s)T" -2; }
-    local outfile architecture url exclude suites date_str
-    local -i timestamp
-    local -a existing_suites
-    local -A last_modified
-    outfile="$(tf)" architecture="$(${X[dpkg]} --print-architecture)"
-    url='https://packages.sury.org/php/dists/' exclude='\.\.'
-    ${X[curl]} -so $outfile "$url"
-    mapfile -t existing_suites< <(${X[grep]} -oP '(?<=href=")[^"]+(?=/")' "$outfile" | ${X[grep]} -v "$exclude")
-    for suites in "${existing_suites[@]}";do
-        date_str="$(${X[grep]} "$suites" "$outfile" | ${X[grep]} -oP '\d{4}-\d{2}-\d{2}.*\d{2}:\d{2}|\d{2}-[A-Za-z]{3}-\d{4}.*\d{2}:\d{2}')"
-        if [[ -n $date_str ]]; then
-            timestamp=$(${X[date]} -d "$date_str" "+%s")
-            last_modified["$suites"]=$timestamp
-        fi
-    done
-    ${X[rm]} -f -- $outfile
-    for suites in "${!last_modified[@]}"; do
-        if (( $(( T[rte] - last_modified[$suites] )) < 3600000 )); then
-            if ! ${X[curl]} -s $url$suites/Release | ${X[grep]} -qs "d41d8cd98f00b204e9800998ecf8427e\s*0 main/binary-$architecture/Packages"; then
-                echo "$suites"
+    local url architecture codename
+    local -a codenames pids
+    url='https://packages.sury.org/php/dists/' architecture="$(${X[dpkg]} --print-architecture)"
+    case $1 in
+        ubuntu) codenames=("${!UBUNTU_VERSIONS[@]}") ;;
+        debian) codenames=("${!DEBIAN_VERSIONS[@]}")
+    esac
+    for codename in "${codenames[@]}"; do
+        (
+            local release date_str
+            local -i timestamp
+            release="$(${X[curl]} -fs --max-time 20 "$url$codename/Release")" || exit
+            date_str="$(${X[grep]} -m1 '^Date:' <<<"$release")"
+            # date -d '' is today at midnight, which would pass as a fresh suite
+            [[ -n ${date_str#Date:} ]] || exit
+            timestamp=$(${X[date]} -d "${date_str#Date:}" "+%s" 2>$NUL) || exit
+            if (( T[rte] - timestamp < 3600000 )) \
+                && ! ${X[grep]} -qs "d41d8cd98f00b204e9800998ecf8427e\s*0 main/binary-$architecture/Packages" <<<"$release"; then
+                echo "$codename"
             fi
-        fi
+        ) &
+        pids+=($!)
     done
+    (( ${#pids[@]} )) && wait "${pids[@]}"
 }
 
 sury(){
