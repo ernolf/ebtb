@@ -1,0 +1,50 @@
+name: php versions
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# shared by every workflow that pushes to the data branch, a parallel push would be rejected as non-fast-forward
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the php.net web site sources
+        run: git clone -q --depth 1 --single-branch https://github.com/php/web-php.git "$RUNNER_TEMP/web-php"
+
+      - name: Build versions.json
+        run: |
+          python3 -I tools/gen_php_versions.py --extra tools/php_versions_extra.json \
+            "$RUNNER_TEMP/web-php" > "$RUNNER_TEMP/versions.json"
+          jq -e '."8.4" | .api and .security and .nextcloud' "$RUNNER_TEMP/versions.json" > /dev/null
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch -q --depth 1 origin data; then
+            git switch -q -c data FETCH_HEAD
+          else
+            # first run: the branch holds generated data only, no history of main
+            git switch -q --orphan data
+          fi
+          mkdir -p php
+          cp "$RUNNER_TEMP/versions.json" php/versions.json
+          git add php/versions.json
+          if git diff --cached --quiet; then
+            echo 'no change'
+            exit 0
+          fi
+          web=$(git -C "$RUNNER_TEMP/web-php" rev-parse --short HEAD)
+          git commit -q -m "chore(data): update php versions" -m "php/web-php ${web}, php/php-src, nextcloud/server"
+          git push -q origin data
