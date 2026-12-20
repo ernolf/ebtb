@@ -56,8 +56,8 @@ c2j(){
 nc_configkey(){
     if [[ -z ${config_json:-} ]]; then
         config_json="$(config2json 2> >(log_trace))"
-        ${X[jq]} -r ".[\"$1\"].value" <<< "$config_json" 2> >(log_trace)
     fi
+    ${X[jq]} -r ".[\"$1\"].value" <<< "$config_json" 2> >(log_trace)
 }
 
 nc_configkey_exist_(){
