@@ -30,7 +30,7 @@ jobs:
         run: |
           git fetch -q --depth 1 origin data
           git show FETCH_HEAD:php/versions.json > "$RUNNER_TEMP/versions.json"
-          python3 -I tools/gen_php_vregex.py "$RUNNER_TEMP/versions.json" modules/binaries > "$RUNNER_TEMP/subject"
+          python3 -I .github/tools/gen_php_vregex.py "$RUNNER_TEMP/versions.json" modules/binaries > "$RUNNER_TEMP/subject"
 
       - name: Open or update the pull request
         env:
@@ -47,7 +47,7 @@ jobs:
           git commit -q -s -m "$subject" modules/binaries
           # the branch only ever holds this one generated commit on top of main
           git push -q -f origin "$BRANCH"
-          body="PHP[vregex] and PHP[vextglob] of modules/binaries, generated from php/versions.json of the data branch by tools/gen_php_vregex.py."
+          body="PHP[vregex] and PHP[vextglob] of modules/binaries, generated from php/versions.json of the data branch by .github/tools/gen_php_vregex.py."
           pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --title "$subject" --body "$body"

@@ -26,7 +26,7 @@ jobs:
 
       - name: Build ini_directives.json
         run: |
-          python3 -I tools/gen_ini_directives.py --extra tools/ini_directives_extra.json \
+          python3 -I .github/tools/gen_ini_directives.py --extra .github/tools/ini_directives_extra.json \
             "$RUNNER_TEMP/doc-en" "$RUNNER_TEMP/doc-extensions" > "$RUNNER_TEMP/ini_directives.json"
           jq -e '.memory_limit | has("default")' "$RUNNER_TEMP/ini_directives.json" > /dev/null
 

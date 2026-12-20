@@ -24,9 +24,9 @@ jobs:
 
       - name: Build ubuntu.json and debian.json
         run: |
-          python3 -I tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/ubuntu.csv" > "$RUNNER_TEMP/ubuntu.json"
+          python3 -I .github/tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/ubuntu.csv" > "$RUNNER_TEMP/ubuntu.json"
           jq -e '.noble | .version and .codename and .release and .eol' "$RUNNER_TEMP/ubuntu.json" > /dev/null
-          python3 -I tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/debian.csv" > "$RUNNER_TEMP/debian.json"
+          python3 -I .github/tools/gen_distro_info.py "$RUNNER_TEMP/distro-info-data/debian.csv" > "$RUNNER_TEMP/debian.json"
           jq -e '.trixie | .version and .codename and .release and .eol' "$RUNNER_TEMP/debian.json" > /dev/null
 
       - name: Publish to the data branch
