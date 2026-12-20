@@ -11,7 +11,7 @@ __whoami_whereami__
 __scriptname__
 __homedir__
 __vdirname__ NC_DIR
-modules=(fstring nc/nextcloud nc/occ nc/db)
+modules=(fstring nc/nextcloud nc/occ nc/db nc/versions)
 __debug__
 __when__
 __tempdir__
@@ -90,7 +90,7 @@ ${B[debug]} || kill_spinner
 }
 
 nc_download_default(){
-    local app_id file version_tag path url url1 url2 tempfile
+    local app_id file version_tag path url url1 url2 tempfile src code
     app_id="$1" file="$2" path="$2" # yes, here $2 is both, file and path
     version_tag="v${NC[version_tag]}"
     tempfile=$(tf)
@@ -105,13 +105,14 @@ nc_download_default(){
                 xml_f="${NC[d]}/apps/$app_id/appinfo/info.xml"
                 repo="$(${X[xmls]} -v "//info/repository" "$xml_f")"; repo="${repo%%$'\n'*}"; repo="${repo%.git}"
                 if [ -z "$repo" ]; then
-                    issueTracker="$(${X[xmls]} -v "//info/bugs" "$info_xml")"; issueTracker="${issueTracker%%$'\n'*}"
+                    issueTracker="$(${X[xmls]} -v "//info/bugs" "$xml_f")"; issueTracker="${issueTracker%%$'\n'*}"
                     repo="${issueTracker%/}"; repo="${repo%/issues}"
                 fi
                 if [[ "$repo" =~ github.com ]]; then
                     url="${repo/github/raw.githubusercontent}"
                 else
                     echo "download of '$path' failed. You must check this one yourself"
+                    return 1
                 fi
                 version_tag="$(${X[xmls]} -v "//info/version" "$xml_f")"; version_tag="${version_tag%%$'\n'*}"
                 path="apps/$app_id/$file"
@@ -122,17 +123,19 @@ nc_download_default(){
 
 ${B[debug]} && { echo -e "app_id = $app_id\nfile = $file\npath = $path\nversion_tag = $version_tag\nurl = $url\nurl1 = $url1\nurl2 = $url2"; anykey; }
 
-    if (($(${X[curl]} -so "$tempfile" -w %{http_code} "$url1") == 200)); then
-        mv "$tempfile" "${NC[d]}/$path"
-        chown "${NC[u]}:${NC[g]}" "${NC[d]}/$path"
-        echo "download of '$file' from '$url1' succeeded"
-    elif (($(${X[curl]} -so "$tempfile" -w %{http_code} "$url2") == 200)); then
-        mv "$tempfile" "${NC[d]}/$path"
-        chown "${NC[u]}:${NC[g]}" "${NC[d]}/$path"
-        echo "download of '$file' from '$url2' succeeded"
-    else
-        echo "download of '$path' failed. You must check this one yourself"
-    fi
+    # url2 is empty for core; curl gives no http code on a blank url, so compare as string
+    for src in "$url1" "$url2"; do
+        [ -n "$src" ] || continue
+        code="$(${X[curl]} -so "$tempfile" -w '%{http_code}' "$src")"
+        if [ "$code" = 200 ]; then
+            mv "$tempfile" "${NC[d]}/$path"
+            chown "${NC[u]}:${NC[g]}" "${NC[d]}/$path"
+            echo "download of '$file' from '$src' succeeded"
+            return 0
+        fi
+        echo "download of '$file' from '$src' failed (http code ${code:-none})"
+    done
+    echo "download of '$path' failed. You must check this one yourself"
 }
 
 db_integritycheck_ cull > $integritycheck_json
@@ -189,12 +192,12 @@ ${B[debug]} && { echo "scan_result:"; ${X[cat]} $scan_result; anykey; }
                 this='his' be='was' pl1=''
             fi
             echo "T$this extra (needless) file$pl1 $be found in [$affected_app]:"
-            for affected_file in ${EXTRA_FILE[@]}; do
+            for affected_file in "${EXTRA_FILE[@]}"; do
                 pf; echo "$affected_file"
             done
 # TODO: add backup option
             if ask "$(qpf)Do you want to remove t$this needless file$pl1" "$YES"; then
-                for affected_file in ${EXTRA_FILE[@]}; do
+                for affected_file in "${EXTRA_FILE[@]}"; do
                     rm "$abspath/$affected_file"
                 done
                 occ_integritycheck_ $affected_app
