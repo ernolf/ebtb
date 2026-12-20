@@ -32,17 +32,19 @@ version_(){ ${X[gawk]} '/^# version 20/ {print $3, $4}' "$1";}
 backup_and_replace_me_with_(){
     local new bkp
     new="$1" bkp="$MP~${M[e]}"
+    # the temp file is private (0600)
+    ${X[chmod]} 755 "$new" &&\
     ${X[mv]} -u "$MP" "$bkp" &&\
     ${X[mv]} -u "$new" "$MP" &&\
-    ${X[chmod]} +x "$MP" &&\
     ${X[chmod]} -x "$bkp"
 }
 
 replace_me_with_(){
     local new
     new="$1"
-    ${X[mv]} -fu "$new" "$MP" &&\
-    ${X[chmod]} +x "$MP"
+    # see backup_and_replace_me_with_
+    ${X[chmod]} 755 "$new" &&\
+    ${X[mv]} -fu "$new" "$MP"
 }
 
 backups(){

@@ -3,9 +3,20 @@ if ${B[rt]}; then
     # files root writes must never be writable by group or others, otherwise the checks below would drop them on every run
     umask 022
     # shared dirs are sticky so no account can replace another one's files; only root writes into D[li] and D[vts]
-    for x in "1777 ${D[vt]}" "1777 ${D[vtm]}" "1777 ${D[vt]}/home" "755 ${D[vts]}" "755 ${D[li]}"; do rootdir_ $x; done
+    for x in "1777 ${D[vt]}" "1777 ${D[vtm]}" "1777 ${D[vt]}/home"; do rootdir_ $x; done
+    # a D[vts] of another account is not adopted; only the running script moves along, if bash executes it, root owns it and nobody else can write it
+    if [[ -d ${D[vts]} && ! -L ${D[vts]} && $(${C[s]} -c %u "${D[vts]}" 2>$NUL) != 0 ]] && x="$(${C[mt]} -d -p "${D[vt]}")"; then
+        if [[ $MD == ${D[vts]} ]] && ${C[mv]} -T "${D[vts]}" "$x/o" && [[ -d $x/o && ! -L $x/o ]] && ${C[mv]} -T "$x/o/${MP##*/}" "$x/f" 2>$NUL; then
+            rootdir_ 755 "${D[vts]}"
+            [[ $x/f -ef /proc/$$/fd/255 && -n $(${C[fi]} "$x/f" -maxdepth 0 -type f -uid 0 -links 1 ! -perm /022 2>$NUL) ]] && ${C[mv]} -T "$x/f" "$MP"
+        fi
+        ${C[rr]} "$x"
+    fi
+    for x in "755 ${D[vts]}" "755 ${D[li]}"; do rootdir_ $x; done
     # files root sources or executes are dropped if another account owns them or can write them, and rebuilt cleanly
-    ${C[fi]} "${D[li]}" "${D[vts]}" -mindepth 1 \( ! -uid 0 -o -perm /022 \) -prune -exec ${C[rr]} {} + 2>$NUL
+    ${C[fi]} "${D[li]}" -mindepth 1 \( ! -uid 0 -o -perm /022 \) -prune -exec ${C[rr]} {} + 2>$NUL
+    # in D[vts] also anything but a plain file with a single link
+    ${C[fi]} "${D[vts]}" -mindepth 1 \( ! -type f -o ! -uid 0 -o -links +1 -o -perm /022 \) -prune -exec ${C[rr]} {} + 2>$NUL
     ${C[fi]} "${D[vt]}" -maxdepth 1 \( -name binary -o -name php -o -name os -o -name nc \) \( ! -uid 0 -o -perm /022 -o ! -type f \) -exec ${C[r]} {} + 2>$NUL
     # own copies of unprivileged accounts are temporary
     ${C[fi]} "${D[vt]}" -maxdepth 1 -regextype posix-extended -regex '.*/(binary|php|os|nc)[0-9]+' -mmin +$(( T[ucttl] / 60 )) -exec ${C[r]} {} + 2>$NUL
