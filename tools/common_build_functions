@@ -208,13 +208,7 @@ placeholder_replace(){
             ;;
         homedir)
             echo "## create a neutral sandbox-homedir$minified"
-            if ${MINIFY:-false}; then
-                echo '${C[mw]} "${D[vt]:='$PREFIX'/${M[p]}}"&&export HOME="${D[vt]}"&&cd;${C[ms]} "${D[vtm]:=${D[vt]}/'$MODULES'}" "${D[vts]:=${D[vt]}/'$SCRIPTS'}";${C[mw]} "${D[li]:=${D[vtm]}/${M[c]}}"'
-            else
-                echo '${C[mw]} "${D[vt]:='$PREFIX'/${M[p]}}" && export HOME="${D[vt]}" && cd'
-                echo '${C[ms]} "${D[vtm]:=${D[vt]}/'$MODULES'}" "${D[vts]:=${D[vt]}/'$SCRIPTS'}"'
-                echo '${C[mw]} "${D[li]:=${D[vtm]}/${M[c]}}"'
-            fi
+            minify "blocks/homedir"
             ;;
         tempdir)
             echo "## find a writable tempdir$minified"

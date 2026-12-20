@@ -18,9 +18,10 @@ TD="${TD%/}"
 }
 ${C[cms]} ${D[tu]:=${D[t]:=${TD%/user*}}/user}
 ${C[ms]} ${D[tp]:=${D[t]}/${M[p]}} ${D[log]:=${D[tp]}/log} ${D[lu]:=/run/lock/user}
-# create the directory if it does not exist, with permissions 700
-[ -d "${D[t]}/user-${I[u]}" ] && ${C[mv]} "${D[t]}/user-${I[u]}" $TD
-${C[md]}m 700 "$TD"
+# a legacy dir is moved only if it belongs to this account, otherwise another account could hand over its own dir
+[[ ! -L ${D[t]}/user-${I[u]} && -d ${D[t]}/user-${I[u]} && $(${C[s]} -c %u "${D[t]}/user-${I[u]}") == ${I[u]} ]] && ${C[mv]} "${D[t]}/user-${I[u]}" $TD
+# create the directory if it does not exist, with permissions 700, and fall back to a fresh one if it is not private
+TD="$(privdir_ "$TD" "${D[t]}")"
 # if the temporary file exists, remove it and if the temporary file was not created, print an error message and die
 [[ -n "${F[ttf]:=$(${C[mt]} -p $TD)}" && -f "${F[ttf]}" ]] && ${C[r]} "${F[ttf]}" || __ "TMPDIR '$TD' is not writable by user '${I[un]}'"
 # unset the temporary file variable

@@ -9,13 +9,23 @@ q2(){
     "$@" 2>$NUL
 }
 mkld(){
-    ${C[md]} ${D[l]:=${D[lu]}/${I[u]}/${M[p]}}
-    [[ -d ${D[l]} ]] || { D[l]=${D[tu]}/lock; mkld; }
+    ${B[ld]:-_} && return 0
+    # lock files are opened for writing, so the lock dir must be private, else the one in the private temp dir is used;
+    # a D[l] preset elsewhere is not trusted
+    D[l]="$(privdir_ "${D[lu]}/${I[u]}" "${D[td]}")"
+    [[ ${D[l]} == ${D[lu]}/${I[u]} ]] && D[l]+=/${M[p]} || { ${C[rr]} "${D[l]}"; D[l]=${D[td]}/lock; }
+    ${C[md]}m 700 "${D[l]}"
+    B[ld]=:
 }
-chrf(){
-    ${C[fi]} $1 -type d -exec ${C[cm]} 777 {} +
-    ${C[fi]} $1 -type f -exec ${C[cm]} 666 {} +
-    ${B[rt]} && [[ $2 ]] && ${C[co]} $2:${3:-$2} $1
+# move temp file $1 to $2; root's files must be readable by everyone (mktemp creates 0600) and mv -T never writes through a planted symlink
+fmv_(){
+    { ${B[rt]} && ${C[cm]} 644 "$1"; ${C[mv]} -fT "$1" "$2"; } || { ${C[r]} "$1"; return 1; }
+}
+# replace $1 with stdin through a temp file in the same dir
+fput_(){
+    local t
+    t="$(${C[mt]} "$1.XXXXXXXXXX")" || return 1
+    ${C[c]} > "$t" && fmv_ "$t" "$1" || { ${C[r]} "$t"; return 1; }
 }
 fn_ln(){
     local ln fn f t
@@ -46,21 +56,33 @@ trace(){
 log(){
     mkld
     (   ${C[f]} -x 200
-        echo "$(ts) - ${M[b]}-${M[e]} - $(fp)$@" >> "${F[log]:=${D[log]}/${M[b]}[uid:${I[u]}].log}"
-    ) 200>"${D[l]}/log" 2> $NUL
+        : "${F[log]:=${D[log]}/${M[b]}[uid:${I[u]}].log}"
+        # root logs only into a log dir of its own; a planted name is removed
+        ${B[rt]} && {
+            [[ ! -L ${D[log]} && $(${C[s]} -c %u "${D[log]}") == 0 ]] || exit
+            [[ -L ${F[log]} || ( -e ${F[log]} && ( ! -f ${F[log]} || $(${C[s]} -c %u "${F[log]}") != 0 ) ) ]] && ${C[r]} "${F[log]}"
+        }
+        # in the sticky log dir the name can be planted again right after any check, so the opened file itself must be this account's
+        # own regular file without other links, reached under its own name and not through a symlink
+        exec 8>> "${F[log]}" || exit
+        [[ $(${C[s]} -L -c '%u %F %h' /proc/$BASHPID/fd/8) == "${I[u]} regular file 1" && $(${C[rp]} /proc/$BASHPID/fd/8) == $(${C[rp]} "${D[log]}")/${F[log]##*/} ]] || exit
+        echo "$(ts) - ${M[b]}-${M[e]} - $(fp)$@" >&8
+    ) 200>>"${D[l]}/log" 2> $NUL
 }
 ts(){
     printf "%(%s-(%F_%R_%Z))T"
 }
 fp(){
-    [ -f "${F[fp]:=${D[vt]}/fp}" ] && printf "$(< ${F[fp]})"
+    local v
+    # the file is shared, only an exactly matching value is used
+    [ -f "${F[fp]:=${D[vt]}/fp}" ] && read -r v < "${F[fp]}" && [[ $v =~ ^:[0-9a-f]{4}[0-9]:$ ]] && printf '%s' "$v"
     printf "${M[pid]}:"
 }
 c(){
     mkld
     (   ${C[f]} -x 200
         ${C[cu]} --compressed "${@//NULL/\/dev\/null}"
-    ) 200>"${D[l]}/cio" 2> $NUL
+    ) 200>>"${D[l]}/cio" 2> $NUL
 }
 hc(){
     log "$(fn_ln)${V[astr]}${M[args]}"
@@ -69,7 +91,7 @@ hc(){
 purge_li(){
     [[ -d ${D[li]} ]] && (
         set -eu
-        cd "${D[li]}" && [[ $(pwd -P) == "/var/tmp/${M[p]}/modules"* ]] && ${C[fi]} . -mindepth 1 -type f ! -name 'modules.*' -exec ${C[r]} {} +
+        cd "${D[lo]:-${D[li]}}" && [[ $(pwd -P) == "/var/tmp/${M[p]}/modules"* ]] && ${C[fi]} . -mindepth 1 -type f ! -name 'modules.*' -exec ${C[r]} {} +
     ) &>$NUL
     return 0
 }
@@ -100,10 +122,21 @@ module_etag(){
 }
 c4u(){
     local -u m="${1#*/}_BASHLIB"
-    [ -f "${D[li]}/$1" ] || return 0
-    local -i le=$(module_etag "$1" "${F[lmj]}") re=$(module_etag "$1" "${F[lmjn]}")
-    (( le < re )) && {
-        ${C[r]} "${D[li]}/$1"
+    local le re
+    if [ -f "${D[lo]}/$1" ]; then
+        le=$(module_etag "$1" "${F[lmj]}")
+    elif ! ${B[rt]} && [ -f "${D[li]}/$1" ]; then
+        # root's copy is compared with the modules.json root loaded it by
+        le=$(module_etag "$1" "${D[li]}/modules.json")
+    else
+        return 0
+    fi
+    re=$(module_etag "$1" "${F[lmjn]}")
+    # no arithmetic on values read from files before they are known to be plain numbers
+    [[ $le =~ ^[0-9]+$ ]] || le=0
+    [[ $re =~ ^[0-9]+$ ]] && (( le < re )) && {
+        # root's outdated copy cannot be removed by this account, lreq then skips it
+        [ -f "${D[lo]}/$1" ] && ${C[r]} "${D[lo]}/$1" || V[stale]+=" $1 "
         declare -g $m=_
     }
 }
@@ -114,14 +147,55 @@ req(){
     }
 }
 require(){ req $@; }
+# print the sha256 the modules.json $2 lists for module $1
+module_hash(){
+    q2 ${C[jq]:-${X[jq]:-jq}} -r --arg n "$1" '.modules[]|select(.name==$n)|.hash' "$2"
+}
+# succeed if file $1 has the sha256 that root's or this account's newest modules.json lists for module $2
+hash_ok_(){
+    local h j=${F[lmj]}
+    [[ -f ${F[lmjn]} ]] && j=${F[lmjn]}
+    h=$(module_hash "$2" "$j")
+    [[ $h =~ ^[0-9a-f]{64}$ && $(${C[sha]} "$1" 2>$NUL) == "$h "* ]]
+}
+# succeed if the open fd $1 is a regular file owned by uid $2 that neither group nor others can write
+fdok_(){
+    [[ $(${C[s]} -L -c '%u %F %a' /proc/$BASHPID/fd/$1 2>$NUL) =~ ^$2\ regular\ file\ [0-7]?[0-7][0145][0145]$ ]]
+}
 lreq(){
-    local m=${D[li]}/$1
-    if [ -f $m ]; then
-        sourced $1 || ${C[c]} $m
-    elif (( $(${C[md]} -p $(${C[d]} $m); c -o $m -w %{http_code} -A "$(fp;fn_ln)REQ $1" ${V[cargs]}/${D[ri]}/$1) == 200 )) && [ "$(${C[h]} -c9 $m 2>&1)" = "# BASHLIB" ]; then
+    local d u m t j
+    sourced $1 && return 0
+    # own copy first, then root's copy, the file is checked on the opened fd so it cannot be swapped after the check
+    for d in "${D[lo]}" "${D[li]}"; do
+        [[ $d == ${D[li]} ]] && u=0 || u=${I[u]}
+        [[ $d == ${D[li]} && ${V[stale]:-} == *" $1 "* ]] && continue
+        [[ -f $d/$1 ]] || continue
+        exec 9< "$d/$1" || continue
+        if fdok_ 9 $u; then
+            ${C[c]} <&9
+            exec 9<&-
+            return 0
+        fi
+        exec 9<&-
+    done
+    m=${D[lo]}/$1
+    ${C[md]} "$(${C[d]} "$m")"
+    t="$(${C[mt]} "$m.XXXXXXXXXX")" || nohome $1
+    # root takes over a module the sudo account has already loaded, but only if it is exactly the module root's modules.json lists
+    if ${B[rt]} && [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ && -f ${D[vtm]}/${M[c]}$SUDO_UID/$1 && ! -L ${D[vtm]}/${M[c]}$SUDO_UID/$1 ]] \
+        && ${C[c]} -- "${D[vtm]}/${M[c]}$SUDO_UID/$1" > "$t" 2>$NUL && hash_ok_ "$t" $1; then
+        fmv_ "$t" "$m" && ${C[c]} "$m" && return 0
+    fi
+    if (( $(c -o "$t" -w %{http_code} -A "$(fp;fn_ln)REQ $1" ${V[cargs]}/${D[ri]}/$1) == 200 )) && [ "$(${C[h]} -c9 "$t" 2>&1)" = "# BASHLIB" ]; then
+        # a module is executed only if its hash matches; on a mismatch modules.json may just be outdated, so it is fetched once more
+        if ! hash_ok_ "$t" $1; then
+            j="$(${C[mt]} "${F[lmj]}.XXXXXXXXXX")" && c -o "$j" -A "$(fp;fn_ln)REQ $1" ${V[cargs]}/${F[rmj]} && fmv_ "$j" "${F[lmjn]}" || ${C[r]} "$j"
+            hash_ok_ "$t" $1 || { ${C[r]} "$t"; nohome $1; }
+        fi
         log $(fn_ln)REQ $1
-        ${C[c]} $m
+        fmv_ "$t" "$m" && ${C[c]} "$m"
     else
+        ${C[r]} "$t"
         nohome $1
     fi
 }

@@ -1,7 +1,7 @@
-[ -f "${F[lmj]}" ] || c -o "${F[lmj]}" -A "$(fp;fn_ln)$A" ${V[cargs]}/${F[rmj]}
-q2 ${X[jq]:-${C[jq]:-jq}} -r '.modules[] | "\(.hash) \(.name)"' ${F[lmj]} >${D[li]}/modules.sha256
-q0 chrf ${D[li]} 0
-cd ${D[li]}
+[ -f "${F[lmj]}" ] || { x="$(${C[mt]} "${F[lmj]}.XXXXXXXXXX")" && c -o "$x" -A "$(fp;fn_ln)$A" ${V[cargs]}/${F[rmj]} && fmv_ "$x" "${F[lmj]}" || ${C[r]} "$x"; }
+# each account checks the modules in its own dir, root checks D[li]
+q2 ${X[jq]:-${C[jq]:-jq}} -r '.modules[] | "\(.hash) \(.name)"' ${F[lmj]} >${D[lo]}/modules.sha256
+cd "${D[lo]}"
 tntd=($(
     q2 ${X[sha256sum]} -c --ignore-missing --quiet modules.sha256 | sed_ 's/:.*//'
 ))
@@ -12,4 +12,3 @@ tntd=($(
     ${B[r]:-:} && exec $CMA
 }
 cd
-q0 chrf ${D[li]} 0

@@ -16,8 +16,9 @@ SPINNER_BASHLIB=:
 . <(lrequire exit)
 . <(lrequire fstring)
 # TODO 0 <--
-F[spinner_pid]="${D[shm]}/spinner.pid"
-F[spinner_state]="$(tf 666 shm)"
+# its content ends up in arithmetic and kill, so the pid file is private to this account
+F[spinner_pid]="${D[td]}/spinner.pid"
+F[spinner_state]="$(tf shm)"
 
 hup_spinner(){
     te1 # delete and stay in actual line
@@ -59,7 +60,7 @@ spinner(){
     fi
     echo $BASHPID > "${F[spinner_pid]}"
 
-    local cursor_status color spinr spinl
+    local cursor_status color spinr spinl state
     local -i L R pos dir prog
 
     color="${1:-GRAY}" spinr='-\|/' spinl='/|\-'
@@ -69,7 +70,9 @@ spinner(){
 
     # Load spinner state if available; else initialize
     if [[ -f ${F[spinner_state]} ]] && (( $(( $(now) - $(stat -c %Y ${F[spinner_state]}) )) < 2 )); then
-        read pos dir prog < "${F[spinner_state]}"
+        # read as text first, assigning to an integer variable would evaluate the content as an expression
+        read -r state < "${F[spinner_state]}"
+        [[ $state =~ ^[0-9]+\ -?1\ [0-9]+$ ]] && read pos dir prog <<< "$state" || { pos=$L; dir=1; prog=0; }
         (( dir )) || dir=1  # Ensure dir is NOT 0, must be either 1 or -1
     else
         pos=$L
@@ -121,7 +124,7 @@ spinner(){
         # hup if pid file is missing
         [ -f "${F[spinner_pid]}" ] || hup_spinner $BASHPID "$color" "$@"
         # exit if pid file is used by an other spinner due to race conditions
-        (( $(q2 ${X[cat]} ${F[spinner_pid]}) == BASHPID )) || kill -TERM $BASHPID
+        [[ $(q2 ${X[cat]} ${F[spinner_pid]}) == $BASHPID ]] || kill -TERM $BASHPID
     done
     N
 }
@@ -131,8 +134,8 @@ kill_spinner(){
     # there is nothing to kill while in verbose/trace/debug/silent mode
     ${B[verbose]:-_} || ${B[trace]:-_} || ${B[debug]:-_} || ${B[silent]:-_} && return 0
 
-    local cursor_status
-    local -i ct pid
+    local cursor_status pid
+    local -i ct
     local -A bool
 
     cursor_status='show'
@@ -152,7 +155,8 @@ kill_spinner(){
 #    pid="$(${X[cat]} "${F[spinner_pid]}")"
     read -r pid < "${F[spinner_pid]}"
 #    (( pid )) || return 1
-    (( pid )) || return 1
+    # pid is read as text and checked before it is used as a number
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
     if [[ -f "${F[cursor]}" ]]; then
         if ${X[grep]} -qsw 'hide' "${F[cursor]}"; then
             cursor_status='hide'

@@ -23,7 +23,7 @@ declare -A SGR CC CCC
 CSI='\033[' # either '\e[', '\033[' or '\x1b['
 
 # global status files
-F[color]="$(tf 666 shm)" F[cursor]="$(tf 666 shm)"
+F[color]="$(tf shm)" F[cursor]="$(tf shm)"
 
 ### ANSI - Color handling
 # fore- & background, bright fore- & background, 8-bit (256-colors) and 24-bit r;g;b (true color)

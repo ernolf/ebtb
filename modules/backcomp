@@ -99,15 +99,35 @@ if (( M[e] <= 1741041000 )); then
 fi
 
 binaries_is_func_ mkld || mkld(){
-    [ -d "${D[l]:=/run/lock/${I[u]}/${M[p]}}" ] || ${X[mkdir]} -p "${D[l]}"
-    [ -d "${D[l]}" ] || { D[l]=$TD/${M[p]}/lock; ${X[mkdir]} -p "${D[l]}"; }
+    # lock files are opened for writing, so only a dir of this account inside a dir of root or this account is used
+    ${X[mkdir]} -pm 700 "${D[l]:=/run/lock/${I[u]}/${M[p]}}" 2>$NUL
+    [[ ! -L ${D[l]} && $(${X[stat]} -c %u "${D[l]}" 2>$NUL) == ${I[u]} && $(${X[stat]} -c %u "${D[l]%/*}" 2>$NUL) =~ ^(0|${I[u]})$ ]] || D[l]="$(${X[mktemp]} -d)"
+}
+
+# installed scripts of earlier versions lack these blocks functions, which current modules use
+binaries_is_func_ rootdir_ || rootdir_(){
+    if [[ -d $2 && ! -L $2 && $(${C[s]} -c %u "$2" 2>$NUL) == 0 ]]; then
+        ${C[cm]} $1 "$2"
+    else
+        ${C[rr]} "$2"
+        ${C[md]% -p} -m $1 "$2"
+    fi
+    [[ -d $2 && ! -L $2 && $(${C[s]} -c '%u %a' "$2" 2>$NUL) == "0 $1" ]] || __ "'$2' could not be made a directory owned by root"
+}
+binaries_is_func_ privdir_ || privdir_(){
+    ${C[md]}m 700 "$1" 2>$NUL
+    if [[ ! -L $1 && $(${C[s]} -c %u "$1" 2>$NUL) == ${I[u]} && $(${C[s]} -c %u "${1%/*}" 2>$NUL) =~ ^(0|${I[u]})$ ]] && ${C[cm]} 700 "$1"; then
+        echo "$1"
+    else
+        ${C[mt]} -d -p "$2"
+    fi
 }
 
 binaries_is_func_ c || c(){
     mkld
     (   ${X[flock]} -x 200
         ${X[curl]} --compressed "${@//NULL/\/dev\/null}"
-    ) 200>"${D[l]}/curl"
+    ) 200>>"${D[l]}/curl"
 }
 
 if (( M[e] < 1742900000 )); then

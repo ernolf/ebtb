@@ -20,7 +20,7 @@ COMMANDS_BASHLIB=:
 . <(lrequire nc-apps/app_update)
 . <(lrequire nc-apps/l10n)
 # TODO 0 <--
-${X[mkdir]} -p ${D[li]}/nc-apps/commands.d
+${X[mkdir]} -p ${D[lo]:-${D[li]}}/nc-apps/commands.d
 
 . <(lrequire nc-apps/commands.d/install_overwrite)
 . <(lrequire nc-apps/commands.d/help)

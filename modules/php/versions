@@ -13,6 +13,7 @@ PHP_VERSIONS_BASHLIB=:
 . <(lrequire interval)
 . <(lrequire php/sury)
 . <(lrequire data)
+. <(lrequire tempfile)
 
 no_php(){
     f; R
@@ -44,7 +45,7 @@ declare -gA SAPI &>$NUL || declare -A SAPI
 
 [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
 [ -n "${X[php]}" ] && PHP[v]="$(${X[php]} -r 'echo implode(".", array_slice(explode(".", PHP_VERSION), 0, 2));')" || no_php
-declare -p PHP > "${F[php]}"
+tfmv "${F[php]}" declare -p PHP
 binaries_is_func_ mh && mh "$(fn_ln) PHP[v]: ${PHP[v]}"
 
 # built daily from php/web-php, php/php-src and nextcloud/server by .github/workflows/php-versions.yml
@@ -65,14 +66,12 @@ eval "$(${X[jq]} -r '
           else [] end
     | join(";") | sub(";+$"; "")
     | "EXG[\($ver)]=\(@sh)"' <<<"$DATA_JSON" 2>$NUL)"
-declare -p EXG >> "${F[php]}"
+tfmv "${F[php]}" declare -p PHP EXG
 
 populate_can_array(){
     . "${F[php]}" &>$NUL
     mapfile -t CAN < <(${X[apt-cache]} search "^php${PHP[vregex]}$" | ${X[gawk]} '{print substr($1,4,3)}' | ${X[sort]} -ru)
-    declare -p PHP > "${F[php]}"
-    declare -p EXG >> "${F[php]}"
-    declare -p CAN >> "${F[php]}"
+    tfmv "${F[php]}" declare -p PHP EXG CAN
 }
 populate_can_array
 

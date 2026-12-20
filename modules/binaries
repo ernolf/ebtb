@@ -13,7 +13,18 @@ BINARIES_BASHLIB=:
 for x in B BINARY D F J M PHP T V; do declare -gA $x 2>${NUL:=/dev/null} || declare -A $x; done
 PHP[vregex]='(5\.6|[78]\.[01234]|8\.[56])'
 PHP[vextglob]='*@(*5\.6*|*[78]\.[01234]*|*8\.[56]*)*'
-declare -p PHP > "${F[php]:="${D[vt]}/php"}"
+# only root writes the shared files; php and os are rebuilt on every run, so any other account keeps them in its private temp dir,
+# nc it keeps next to root's file, as its own copy, only while it differs from root's
+if ${B[rt]:-_}; then
+    : "${F[php]:=${D[vt]}/php}" "${F[os]:=${D[vt]}/os}" "${F[nc]:=${D[vt]}/nc}"
+elif [[ -n ${D[td]:-} ]]; then
+    : "${F[php]:=${D[td]}/php}" "${F[os]:=${D[td]}/os}" "${F[nc]:=${D[vt]}/nc${I[u]}}"
+else
+    # scripts from before D[td] existed
+    : "${F[php]:=${D[vt]}/php${I[u]}}" "${F[os]:=${D[vt]}/os${I[u]}}" "${F[nc]:=${D[vt]}/nc${I[u]}}"
+fi
+# temp file plus mv -T, so a planted file or symlink is replaced instead of written through
+x="$(${C[mt]} "${F[php]}.XXXXXXXXXX")" && declare -p PHP > "$x" && { ! ${B[rt]:-_} || ${C[cm]} 644 "$x"; } && ${C[mv]} -fT "$x" "${F[php]}" || ${C[r]} ${x:+"$x"}
 # Create a nameref for BINARY named X
 declare -gn X=BINARY &>$NUL || declare -n X=BINARY
 declare -i BINARIES_LIB_VERSION BINARY_ARRAY_VERSION
@@ -135,12 +146,43 @@ binaries_load_(){
     done
 }
 
+# read $1 into BINARIES_LINES, but only if no other unprivileged user can have written it
+binaries_file_read_(){
+    local p o m u=${I[u]}
+    BINARIES_LINES=()
+    # root takes over the copy its sudo user has just built, which saves a complete rebuild
+    ${B[rt]:-_} && [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ && $1 == "${D[vt]}/binary$SUDO_UID" ]] && u=$SUDO_UID
+    [[ -f $1 ]] || return 1
+    { exec {BINARIES_FD}<"$1"; } 2>$NUL || return 1
+    # owner and mode are taken from the opened file, so swapping the path afterwards has no effect
+    p="/proc/$BASHPID/fd/$BINARIES_FD"
+    read -r o m < <(${C[s]} -Lc '%u %a' "$p" 2>$NUL)
+    if [[ $o =~ ^[0-9]+$ && $m =~ ^[0-7]+$ ]] && (( ( o == 0 || o == u ) && ! ( 8#$m & 8#022 ) )); then
+        mapfile -t -u $BINARIES_FD BINARIES_LINES
+    fi
+    exec {BINARIES_FD}<&-
+    # exactly the three lines binaries_file_create writes, nothing else
+    (( ${#BINARIES_LINES[@]} == 3 )) \
+        && [[ ${BINARIES_LINES[0]} =~ ^BINARY_ARRAY_VERSION=[0-9]+$ \
+           && ${BINARIES_LINES[1]} =~ ^declare\ -A\ BINARY=\(.*\)$ \
+           && ${BINARIES_LINES[2]} == 'declare -n X="BINARY"' ]] || { BINARIES_LINES=(); return 1; }
+}
+
 binaries_file_create(){
-    (   echo "BINARY_ARRAY_VERSION=$BINARIES_LIB_VERSION"
-        declare -p BINARY
-        declare -p X
-    ) > "${F[binary]}"
-    q0 ${BINARY[chmod]} 666 "${F[binary]}" "${F[php]}"
+    local t
+    # an unprivileged user who got the current array from root's file needs no copy of their own
+    ${B[rt]:-_} || ! ${B[binary_shared]:-_} || { ${C[r]} "${F[binary]}"; return 0; }
+    # the name must not be predictable and is created exclusively (noclobber), so a planted file or symlink is never written through
+    t="$(${C[mt]} -u "${F[binary]}.XXXXXXXXXX")" || return 0
+    (   ${B[rt]:-_} && umask 022 || umask 077
+        set -C
+        (   echo "BINARY_ARRAY_VERSION=$BINARIES_LIB_VERSION"
+            declare -p BINARY
+            declare -p X
+        ) > "$t"
+    ) 2>$NUL && ${C[mv]} -fT "$t" "${F[binary]}" 2>$NUL || ${C[r]} "$t"
+    # the sudo user's own copy is superseded by the one root has just written
+    ${B[rt]:-_} && [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ ]] && ${C[r]} "${D[vt]}/binary$SUDO_UID"
 }
 
 binaries_error(){
@@ -197,7 +239,13 @@ binaries_bootstrap(){
 [[ "$-" =~ x ]] && { set +x; B[binaries_debugx]=:; } || :
 
 F[binary]="${D[vt]}/binary"
-[ -f "${F[binary]}" ] && . "${F[binary]}"
+# only root writes the shared file, unprivileged users use it if it is current and fall back to their own copy otherwise
+${B[rt]:-_} || F[binary]+="${I[u]}"
+B[binary_shared]=_
+for x in "${D[vt]}/binary" "${F[binary]}" "${D[vt]}/binary${SUDO_UID:-}"; do
+    binaries_file_read_ "$x" && . <(printf '%s\n' "${BINARIES_LINES[@]}")
+    (( BINARIES_LIB_VERSION == BINARY_ARRAY_VERSION )) && { [[ $x == "${D[vt]}/binary" ]] && B[binary_shared]=:; break; }
+done
 
 if (( BINARIES_LIB_VERSION != BINARY_ARRAY_VERSION )); then
     if binaries_is_func_ tabula_rasa; then

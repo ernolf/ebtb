@@ -15,8 +15,6 @@ NC_OCC_BASHLIB=:
 . <(require nc/c2j)
 . <(require nc/nextcloud)
 
-[ -f "${F[nc]:=${D[vt]}/nc}" ] && . ${F[nc]}
-
 # occ
 if ${B[aio]}; then
     occ(){ docker exec --user www-data -i nextcloud-aio-nextcloud php occ $@; }

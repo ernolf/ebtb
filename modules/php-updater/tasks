@@ -16,7 +16,7 @@ TASKS_BASHLIB=:
 . <(lrequire php/apache2)
 . <(lrequire php/fpm)
 
-${X[mkdir]} -p ${D[li]}/php-updater/tasks.d
+${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/tasks.d
 
 . <(lrequire php-updater/tasks.d/replace_aim)
 . <(lrequire php-updater/tasks.d/unused_sapis)

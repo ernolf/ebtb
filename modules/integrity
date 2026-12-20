@@ -29,7 +29,8 @@ INTEGRITY_BASHLIB=:
 convene(){
     [[ "$(declare -p D)" == 'declare -A D=('* ]] || return 0
     local script link
-    ${X[mkdir]} -pm 1777 "${D[vts]}" &> >(log_trace)
+    # scripts in D[vts] are linked into PATH and started by root, so only root writes there
+    ${X[mkdir]} -pm 755 "${D[vts]}" &> >(log_trace)
     # return if ${D[vts]} is not a directory or if ${D[vts]} already is equal to the cannonical dir of runing script or if one of the commands is not yet in X array:
     [[ ! -d ${D[vts]} || ${D[vts]} == $MD || -z ${X[cmp]} || -z ${X[ln]} ]] && return 0
     # copy from old to new path, remove old path and replace it with a symlink pointing to new path:
@@ -62,8 +63,14 @@ convene(){
             mh "$(fn_ln) '${X[ln]} -sfT ${D[vts]}/${M[n]} $link' failed. 'realpath $link' = $(${X[realpath]} "$link")"
         fi
     fi
+    # links into D[vts] whose script is gone, e.g. dropped by homedir as not root's own, are removed
+    for link in "${D[ulb]}"/*; do
+        [[ -L $link && ! -e $link && $(${X[realpath]} -m "$link") == "${D[vts]}"/* ]] && ${X[rm]} -f -- "$link" &> >(log_trace)
+    done
     for script in "${D[vts]}"/*; do
-        [[ -x "$script" && -f "$script" ]] || continue
+        [[ -x "$script" && -f "$script" && ! -L "$script" ]] || continue
+        # only a script of root that no other account can change is linked into PATH
+        [[ $(${X[stat]} -c '%u %a' "$script") =~ ^0\ [0-7]?[0-7][0145][0145]$ ]] || continue
         link="${D[ulb]}/$(${X[basename]} "$script")"
         if [[ ! -L "$link" || "$(${X[realpath]} "$link")" != "$script" ]]; then
             ${X[ln]} -sfT "$script" "$link" &> >(log_trace) &&

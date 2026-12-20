@@ -54,7 +54,7 @@ my_update(){
     local -l key
     local -a bkp_list
     local -i max_backups num_bkps num2del i
-    my_tmp="$(tf shm u)" max_backups=0 num_bkps=0 num2del=0 i=0
+    my_tmp="$(tf u)" max_backups=0 num_bkps=0 num2del=0 i=0
     [ "${M[c]}" = test ] && max_backups=20
     su_root "to update" my_update
     mh "$(fn_ln) starting update.."
@@ -110,8 +110,8 @@ my_update(){
         done
     fi
     integrity_check && {
-        # set "${D[li]}/$MS/.checked" to 0 if exists to build up with newest modules
-        [ -f "${D[li]}/$MS/.checked" ] && echo "0" >"${D[li]}/$MS/.checked"
+        # set "${D[lo]}/$MS/.checked" to 0 if exists to build up with newest modules
+        [ -f "${D[lo]:-${D[li]}}/$MS/.checked" ] && tfmv "${D[lo]:-${D[li]}}/$MS/.checked" echo 0
         mh "$(fn_ln) update succeeded"
         f
         pf; G; echo "Update was successfull. Please start script again"
@@ -204,8 +204,8 @@ restore_backup(){
     done
     backup_and_replace_me_with_ "$bkp"
     integrity_check &&  {
-        # set "${D[li]}/$MS/.checked" to 0 if exists to build up with newest modules
-        [ -f "${D[li]}/$MS/.checked" ] && echo "0" >"${D[li]}/$MS/.checked"
+        # set "${D[lo]}/$MS/.checked" to 0 if exists to build up with newest modules
+        [ -f "${D[lo]:-${D[li]}}/$MS/.checked" ] && tfmv "${D[lo]:-${D[li]}}/$MS/.checked" echo 0
         f
         pf; G; echo "Restoring backup was successfull. Please start script again"
         exit 0

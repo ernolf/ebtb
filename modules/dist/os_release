@@ -10,6 +10,8 @@ __license__
 ${DIST_OS_RELEASE_BASHLIB:-_} && return
 DIST_OS_RELEASE_BASHLIB=:
 
+. <(lrequire tempfile)
+
 declare -A OS
 
 if [[ -f /etc/os-release || -f /usr/lib/os-release ]]; then
@@ -28,8 +30,7 @@ fi
 for x in id id_like version_codename ubuntu_codename debian_codename; do
     [[ -v OS[$x] ]] && OS[$x]="${OS[$x],,}"
 done
-declare -p OS > "${F[os]:="${D[vt]}/os"}"
-q0 ${BINARY[chmod]} 666 "${F[os]}"
+tfmv "${F[os]:="${D[vt]}/os"}" declare -p OS
 
 os_not_supported(){
     . ${F[os]}
