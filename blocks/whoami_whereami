@@ -22,7 +22,7 @@ di(){
     :
 }
 C[e]=$(command -v env)
-for x in a:gawk b:basename c:cat cm:chmod co:chown cu:curl d:dirname fi:find f:flock g:grep h:head id jq md:mkdir mt:mktemp mv p:ps rp:realpath r:rm s:stat u:uname; do
+for x in a:gawk b:basename c:cat cm:chmod co:chown cu:curl d:dirname fi:find f:flock g:grep h:head id jq md:mkdir mt:mktemp mv p:ps rp:realpath r:rm s:stat sha:sha256sum u:uname; do
     [ -x $(command -v ${x#*:}) ] && C[${x%:*}]="${C[e]} LC_MESSAGES=C $(command -v ${x#*:})" || __ "'${x#*:}' binary not found."
 done
 # mkdir -p
@@ -54,6 +54,28 @@ for x in u un g gn G Gn; do I[$x]="$(${C[id]} -$x)"; done
     fi
 } || B[rt]=: I[l]=root
 readonly I
+# mkdir keeps owner and mode of an existing dir, so every dir another account could have created first is checked after creation
+# root only: make $2 a real dir owned by root with mode $1; a dir prepared by another account is removed, never adopted
+rootdir_(){
+    if [[ -d $2 && ! -L $2 && $(${C[s]} -c %u "$2" 2>$NUL) == 0 ]]; then
+        ${C[cm]} $1 "$2"
+    else
+        ${C[rr]} "$2"
+        # without -p, so a name planted again right after the removal makes mkdir fail instead of being taken over
+        ${C[md]% -p} -m $1 "$2"
+    fi
+    [[ -d $2 && ! -L $2 && $(${C[s]} -c '%u %a' "$2" 2>$NUL) == "0 $1" ]] || __ "'$2' could not be made a directory owned by root"
+}
+# print $1 if it is a real dir owned by this account inside a dir of root or this account (only then nobody else can swap it), set to mode 700,
+# else a fresh private dir inside $2
+privdir_(){
+    ${C[md]}m 700 "$1" 2>$NUL
+    if [[ ! -L $1 && $(${C[s]} -c %u "$1" 2>$NUL) == ${I[u]} && $(${C[s]} -c %u "${1%/*}" 2>$NUL) =~ ^(0|${I[u]})$ ]] && ${C[cm]} 700 "$1"; then
+        echo "$1"
+    else
+        ${C[mt]} -d -p "$2"
+    fi
+}
 # b=basename m=me a=absolute p=path ca=canonical n=name s=sin c=channel
 M[ap]="$(cd "$(${C[d]} "$0")" && pwd)/${M[b]:=$(${C[b]} "$0")}"
 [[ $(command -v ${M[b]}) == ${M[ap]} ]] && ME=${M[b]} || ME="${M[ap]}"

@@ -21,14 +21,27 @@ B[database_created]=_
 declare runtime_etag db
 runtime_etag="${T[rte]}.000000"
 D[apps]="${D[vt]}/nc-apps-data/${NC[d]//\//_}"
+
+# the database names the json files that are read and deleted, so every account uses only a dir nobody else can write to:
+# root its dir with mode 755, any other account its own dir <dir><uid> with mode 700 next to it (as the module dirs)
+if ${B[rt]}; then
+    rootdir_ 1777 "${D[vt]}/nc-apps-data"
+    rootdir_ 755 "${D[apps]}"
+    # files directly in nc-apps-data and anything in root's dir another account could have written are leftovers of earlier versions
+    ${X[find]} "${D[vt]}/nc-apps-data" -maxdepth 1 -type f -delete &> >(log_trace)
+    ${X[find]} "${D[apps]}" -mindepth 1 \( ! -user 0 -o -perm /022 \) -delete &> >(log_trace)
+else
+    D[apps]="$(privdir_ "${D[apps]}${I[u]}" "${D[td]}")"
+fi
 db="${D[apps]}/apps.db"
 
-if [[ -d "${D[vt]}/nc-apps-data" ]]; then
-    cd "${D[vt]}/nc-apps-data"
-    [[ "$(pwd -P)" == "/var/tmp/${M[p]}/nc-apps-data" ]] && ${X[find]} . -maxdepth 1 -type f -delete &> >(log_trace)
-    cd
-    chrf "${D[vt]}/nc-apps-data" 0 &> >(log_trace)
-fi
+# earlier versions left the database with mode 666, so a database that is not this account's own and writable only by it is dropped
+db_ok_(){
+    [[ -e $db || -L $db ]] || return 0
+    [[ ! -L $db && $(${X[stat]} -c '%u %F %a' "$db") =~ ^${I[u]}\ regular\ file\ [0-7]?[0-7][0145][0145]$ ]] && return 0
+    ${X[rm]} -f -- "$db" "$db"-* &> >(log_trace)
+}
+db_ok_
 
 ##[[ -d "${D[apps]}" ]] && chrf "${D[apps]}" "${NC[u]}" "${NC[g]}" &> >(log_trace)
 #[[ -d "${D[apps]}" ]] && chrf "${D[apps]}" 0 &> >(log_trace)
@@ -39,13 +52,12 @@ q0 declare -p db_max_attempts || declare -ri db_max_attempts=10
 jsontf(){
     local t
     t="$(${X[mktemp]} -p ${D[apps]} -t json_data_XXXXXXXXXXXX 2> >(log_trace))"
-    ${X[chown]} "${NC[u]}":"${NC[g]}" "$t"
-    ${X[chmod]} 666 "$t"
     echo "$t"
 }
 
+# the dir itself stays, it is checked only once when this module is loaded
 delete_db(){
-    cleanup "${D[apps]}"
+    ${X[find]} "${D[apps]}" -mindepth 1 -delete &> >(log_trace)
 }
 
 rebuild_db(){
@@ -57,13 +69,10 @@ rebuild_db(){
 
 # initialise the SQLite-database-file, in case it does not exist
 init_db(){
-#    [ -d "${D[apps]}" ] && chrf "${D[apps]}" "${NC[u]}" "${NC[g]}" &> >(log_trace) || {
-    [ -d "${D[apps]}" ] && chrf "${D[apps]}" 0 &> >(log_trace) || {
-        ${X[mkdir]} -pm 0777 "${D[apps]}" &> >(log_trace)
-#        ${X[chown]} "${NC[u]}":"${NC[g]}" "${D[apps]}" &> >(log_trace)
-    }
-#    ${X[sqlite3]} "$db" <<SQL && { ${X[chown]} "${NC[u]}":"${NC[g]}" "$db"; ${X[chmod]} 666 "$db"; }
-    ${X[sqlite3]} "$db" <<SQL && ${X[chmod]} 666 "$db"
+    local mode=600
+    ${B[rt]} && mode=644
+    db_ok_
+    ${X[sqlite3]} "$db" <<SQL && ${X[chmod]} $mode "$db"
     CREATE TABLE IF NOT EXISTS versions (platform TEXT PRIMARY KEY, major INTEGER, minor INTEGER, version TEXT, versionstring TEXT, tag TEXT, meta TEXT);
     CREATE TABLE IF NOT EXISTS shipped (platform TEXT PRIMARY KEY, json_data BLOB);
     CREATE TABLE IF NOT EXISTS categories (etag TEXT, lang TEXT, json_data TEXT);

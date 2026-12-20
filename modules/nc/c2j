@@ -12,6 +12,25 @@ NC_C2J_BASHLIB=:
 
 declare config_json
 
+# a line of declare -p output with plain keys and double quoted values (declare -p escapes " \ $ `), so loading it can only assign
+V[ncre]='^declare -A NC=\((\[[[:alnum:]_]+\]="([^"\\$`]|\\[\\"$`])*" )*\)$'
+# load NC: root from its own file, else from the copy of the account it came from via sudo; any other account from its own copy,
+# which only exists while it differs from root's file, else from root's file. The owner decides which file is read, never the content,
+# and files of other accounts are never read
+nc_load_(){
+    local l
+    # remembered so an account can tell whether its NC differs from root's file at all
+    V[ncr]="$(trusted_data "${D[vt]}/nc" 0 "${V[ncre]}")"
+    if ${B[rt]}; then
+        l=${V[ncr]}
+        [[ -z $l && ${SUDO_UID:-} =~ ^[1-9][0-9]*$ ]] && l="$(trusted_data "${D[vt]}/nc$SUDO_UID" $SUDO_UID "${V[ncre]}")"
+    else
+        l="$(trusted_data "${D[vt]}/nc${I[u]}" ${I[u]} "${V[ncre]}")" || l=${V[ncr]}
+    fi
+    [[ -n $l ]] || return 1
+    . <(printf '%s\n' "${l/#declare -A /declare -gA }")
+}
+
 c2j_jq_filter(){
 # TODO 1 -->
 # as oneliner:
@@ -23,7 +42,7 @@ c2j_jq_filter(){
 }
 
 config2json(){
-    [ -f "${F[nc]:=${D[vt]}/nc}" ] && . ${F[nc]}
+    [[ -n ${NC[cd]:-} ]] || nc_load_
     local cdir C2J
     [[ -d ${1:-} ]] && cdir="$1" || cdir=${NC[cd]}
 # TODO 2 -->
@@ -61,7 +80,7 @@ nc_configkey(){
 }
 
 nc_configkey_exist_(){
-    [ -f "${F[nc]:=${D[vt]}/nc}" ] && . ${F[nc]}
+    [[ -n ${NC[cd]:-} ]] || nc_load_
     ${X[grep]} -qsw "$1" ${NC[cd]}/*config.php
 #    return $?
 }

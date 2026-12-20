@@ -1,12 +1,16 @@
 ## include bashmodules ->
 [[ ${M[c]} = test ]] && T[w4uc]=30 || T[w4uc]=300
 D[ri]="modules/${M[c]}"
-${C[md]} "${D[li]}/$MS"
-REQ=". ${D[li]}" F[lmj]="${D[li]}/modules.json" F[rmj]="${D[ri]}/modules.json" F[lcf]="${D[li]}/$MS/.checked"
+# only root writes into D[li]; every other account keeps what root's cache lacks in a private dir of its own, per channel
+${B[rt]} && D[lo]=${D[li]} || D[lo]="$(privdir_ "${D[vtm]}/${M[c]}${I[u]}" "${D[td]}")"
+${C[md]} "${D[lo]}/$MS"
+REQ=". ${D[li]}" F[lmj]="${D[lo]}/modules.json" F[rmj]="${D[ri]}/modules.json" F[lcf]="${D[lo]}/$MS/.checked"
 F[lmjn]="${F[lmj]}~new" T[lce]=$(q2 ${C[c]} "${F[lcf]}" || :)
+# values read from files are checked before they enter arithmetic, which would evaluate an expression like a[$(cmd)]
+[[ ${T[lce]} =~ ^[0-9]+$ ]] || T[lce]=0
 (( T[rte] - T[lce] > T[w4uc] )) && {
-    c -o ${F[lmjn]} -A "$(fp;fn_ln)$A" ${V[cargs]}/${F[rmj]} && q0 chrf ${D[li]} 0
-    if T[mje]=$(json_etag ${F[lmj]}) && T[mjne]=$(json_etag ${F[lmjn]}); then (( T[mje] < T[mjne] )) && B[check]=:; fi
+    x="$(${C[mt]} "${F[lmjn]}.XXXXXXXXXX")" && c -o "$x" -A "$(fp;fn_ln)$A" ${V[cargs]}/${F[rmj]} && fmv_ "$x" "${F[lmjn]}" || ${C[r]} "$x"
+    if T[mje]=$(json_etag ${F[lmj]}) && T[mjne]=$(json_etag ${F[lmjn]}) && [[ ${T[mje]} =~ ^[0-9]+$ && ${T[mjne]} =~ ^[0-9]+$ ]]; then (( T[mje] < T[mjne] )) && B[check]=:; fi
 }
 for x in binaries fp filter mh cleanup basics awksed exit tempfile ansi prefix button debug anykey line array menu ask sudo spinner dpkg dependency vdir gpg integrity ${modules[@]}; do
     ${B[check]} && {
@@ -15,9 +19,11 @@ for x in binaries fp filter mh cleanup basics awksed exit tempfile ansi prefix b
     } || { ${B[pager]} || printf "\r\e[K.. loading modules - $x"; }
     . <(lreq $x)
 done
-${B[check]} && echo ${T[rte]} > "${F[lcf]}"
-[[ -f ${F[lmjn]} ]] && ${X[mv]} ${F[lmjn]} ${F[lmj]}
-${B[rt]} && ! (( T[lce] )) && echo ${T[rte]} > "${F[lcf]}"
+${B[check]} && echo ${T[rte]} | fput_ "${F[lcf]}"
+[[ -f ${F[lmjn]} ]] && ${X[mv]} -fT ${F[lmjn]} ${F[lmj]}
+${B[rt]} && ! (( T[lce] )) && echo ${T[rte]} | fput_ "${F[lcf]}"
+# the sudo account's module dir has been taken over as far as its modules matched, root does not keep it
+${B[rt]} && [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ ]] && ${C[rr]} "${D[vtm]}/${M[c]}$SUDO_UID"
 ${B[pager]} || te1
 eval "$(echo "$(unquote ${J[o]})" | ${X[jq]:-${C[jq]:-jq}} -r 'keys[] as $key|"J[\($key[0:1])]=\(.[$key]|@sh)"')" # <- This must be done here because of dependency of jq
 V[upinf]='(no update info available)'

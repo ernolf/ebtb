@@ -1,3 +1,19 @@
-${C[mw]} ${D[vt]:=/var/tmp/${M[p]}} && export HOME=${D[vt]} && cd
-${C[ms]} ${D[vtm]:=${D[vt]}/modules} ${D[vts]:=${D[vt]}/scripts}
-${C[mw]} ${D[li]:=${D[vtm]}/${M[c]}}
+: ${D[vt]:=/var/tmp/${M[p]}} ${D[vtm]:=${D[vt]}/modules} ${D[vts]:=${D[vt]}/scripts} ${D[li]:=${D[vtm]}/${M[c]}} ${T[ucttl]:=86400}
+if ${B[rt]}; then
+    # files root writes must never be writable by group or others, otherwise the checks below would drop them on every run
+    umask 022
+    # shared dirs are sticky so no account can replace another one's files; only root writes into D[li] and D[vts]
+    for x in "1777 ${D[vt]}" "1777 ${D[vtm]}" "1777 ${D[vt]}/home" "755 ${D[vts]}" "755 ${D[li]}"; do rootdir_ $x; done
+    # files root sources or executes are dropped if another account owns them or can write them, and rebuilt cleanly
+    ${C[fi]} "${D[li]}" "${D[vts]}" -mindepth 1 \( ! -uid 0 -o -perm /022 \) -prune -exec ${C[rr]} {} + 2>$NUL
+    ${C[fi]} "${D[vt]}" -maxdepth 1 \( -name binary -o -name php -o -name os -o -name nc \) \( ! -uid 0 -o -perm /022 -o ! -type f \) -exec ${C[r]} {} + 2>$NUL
+    # own copies of unprivileged accounts are temporary
+    ${C[fi]} "${D[vt]}" -maxdepth 1 -regextype posix-extended -regex '.*/(binary|php|os|nc)[0-9]+' -mmin +$(( T[ucttl] / 60 )) -exec ${C[r]} {} + 2>$NUL
+    ${C[fi]} "${D[vtm]}" -mindepth 1 -maxdepth 1 -regextype posix-extended -regex '.*/(prod|test)[0-9]+' -mmin +$(( T[ucttl] / 60 )) -prune -exec ${C[rr]} {} + 2>$NUL
+else
+    ${C[ms]} "${D[vt]}" "${D[vtm]}" "${D[vt]}/home"
+    ${C[fi]} "${D[vt]}" -maxdepth 1 -uid ${I[u]} \( -name "binary${I[u]}" -o -name "nc${I[u]}" \) -mmin +$(( T[ucttl] / 60 )) -exec ${C[r]} {} + 2>$NUL
+    ${C[fi]} "${D[vtm]}" -mindepth 1 -maxdepth 1 -uid ${I[u]} \( -name "prod${I[u]}" -o -name "test${I[u]}" \) -mmin +$(( T[ucttl] / 60 )) -prune -exec ${C[rr]} {} + 2>$NUL
+fi
+# HOME is read by tools like curl (.curlrc), so it must be private to this account
+export HOME="$(privdir_ "${D[vt]}/home/${I[u]}" "${D[vt]}")" && cd

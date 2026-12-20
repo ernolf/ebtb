@@ -50,7 +50,7 @@ SYSINFAVAILABLEMODS=(
     [whoami]="Who am I"
 )
 
-${X[mkdir]} -p ${D[li]}/sysinf.d
+${X[mkdir]} -p ${D[lo]:-${D[li]}}/sysinf.d
 
 for x in ${!SYSINFAVAILABLEMODS[@]}; do
     . <(lrequire sysinf.d/$x)

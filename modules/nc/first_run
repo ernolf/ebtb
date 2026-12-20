@@ -16,10 +16,10 @@ first_run_register_nc_dir(){
     local dir
     dir="$1"
     mh "vdir: $dir"
+    nc_dir_ok_ "$dir" || __ "'$dir' is not a Nextcloud directory with a plain absolute path"
     setvdir v "$dir"
     NC[d]="$dir"
-    declare -p NC > "${F[nc]}"
-    ${X[chmod]} 666 "${F[nc]}"
+    nc_save_
     f
     o2; echo "- $(lG)first run wizard completed successfully. Please start script again"; N
     o2; echo "- $(lG)No further root rights are required to use the script except for updating."; N

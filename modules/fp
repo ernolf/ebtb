@@ -34,16 +34,13 @@ D[tu]="${D[t]}/user"      # user temp dir     /tmp/user             1777 root ro
 D[tp]="${D[t]}/${M[p]}"   # project temp dir  /tmp/ebtb -           1777 root root  created in tempdir
 D[log]="${D[tp]}/log"     # project log dir   /tmp/ebtb/log         1777 root root  created in tempdir
 D[lu]="/run/lock/user"    # lock dir for user /run/lock/user        1777 root root  created in tempdir
-D[vt]="/var/tmp/${M[p]}"  # /var/tmp dir      /var/tmp/ebtb         0777 root root  created in general
-D[vtm]="${D[vt]}/modules" # /var/tmp dir      /var/tmp/ebtb/modules 1777 root root  created in general
-D[shm]="/dev/shm/${M[p]}" # shm dir           /dev/shm/ebtb         0777 root root  created in fp
-for x in tu:1 tp:1 log:1 lu:1 vt:0 vtm:1 shm:0; do
-    if [ -d "${D[${x%:*}]}" ]; then
-        ${X[chmod]} -f ${x#*:}777 ${D[${x%:*}]}
-        ${B[rt]} && ${X[chown]} -f root:root ${D[${x%:*}]}
-    else
-        q2 ${X[mkdir]} -pm ${x#*:}777 ${D[${x%:*}]}
-    fi
+D[vt]="/var/tmp/${M[p]}"  # /var/tmp dir      /var/tmp/ebtb         1777 root root  created in homedir
+D[vtm]="${D[vt]}/modules" # /var/tmp dir      /var/tmp/ebtb/modules 1777 root root  created in homedir
+D[shm]="/dev/shm/${M[p]}" # shm dir           /dev/shm/ebtb         1777 root root  created in fp
+for x in tu:1 tp:1 log:1 lu:1 vt:1 vtm:1 shm:1; do
+    q2 ${X[mkdir]} -pm ${x#*:}777 "${D[${x%:*}]}"
+    # chmod follows symlinks, so only a real dir of this account is changed, and no dir is handed over to root
+    [[ ! -L ${D[${x%:*}]} && $(${X[stat]} -c %u "${D[${x%:*}]}") == ${I[u]} ]] && ${X[chmod]} -f ${x#*:}777 "${D[${x%:*}]}"
 done
 
 machine_id(){
@@ -57,17 +54,18 @@ declare MACHINE_ID
 MACHINE_ID="$(machine_id 2>&1)"
 
 fp(){
-    local fingerprint
+    local fingerprint f
     if [[ -f ${F[fp]:-} ]]; then
         local -i fpttl fpe # fpo
         fpttl=86400
         fpe=$(${X[stat]} -c %Z "${F[fp]}")
-        (( T[rte] - fpe > fpttl )) && > "${F[fp]}"
 # TODO 1 -->
 #        fpo=$(${X[stat]} -c %u%g "${F[fp]}")
 #        (( fpo == ${I[u]}${I[g]} && T[rte] - fpe > fpttl )) && > "${F[fp]}"
 # TODO 1 <--
-        fingerprint=$(< "${F[fp]}")
+        # an outdated file is ignored instead of truncated, the file is shared and only an exactly matching value is used
+        (( T[rte] - fpe > fpttl )) || read -r fingerprint < "${F[fp]}"
+        [[ $fingerprint =~ ^:[0-9a-f]{4}[0-9]:$ ]] || fingerprint=''
     fi
     if (( ${#fingerprint} == 7 )); then
         echo -n "$fingerprint${M[pid]}:"
@@ -89,9 +87,10 @@ fp(){
             decimal_number=$checksum
         done
         fingerprint=":${MACHINE_ID:14:4}${checksum}:"
-        echo -n "$fingerprint" | ${X[tee]} "${F[fp]}"
+        echo -n "$fingerprint"
         echo -n "${M[pid]}:"
-        ${X[chmod]} -f 666 "${F[fp]}"
+        # only root keeps the shared file; temp file plus mv -T, so a planted file or symlink is replaced instead of written through
+        ${B[rt]} && f="$(${X[mktemp]} "${F[fp]}.XXXXXXXXXX")" && echo -n "$fingerprint" > "$f" && ${X[chmod]} 644 "$f" && ${X[mv]} -fT "$f" "${F[fp]}" || ${X[rm]} -f -- ${f:+"$f"}
     fi
 }
 
@@ -120,7 +119,6 @@ create_hashed_file(){
 # TODO 2 <--
     len=16 hash="$1"
     f="$(q2 ${X[mktemp]} -p ${D[shm]} -t ${hash:$(${X[shuf]} -i 0-$(( ${#hash} - $len )) -n 1):$len}_XXXXXXXXXXXX)"
-    ${X[chmod]} 666 "$f"
     echo "$f"
 }
 
@@ -129,9 +127,8 @@ max_cols(){
     local -i dmc tmc
     dmc=120 # default and minimal value for max cols
     tmc=$(${X[tput]} cols) # available cols on terminal
-    [[ -f ${F[mc]:=${D[vt]}/cols} ]] || echo "$dmc" > "${F[mc]}"
-    ${X[chmod]} -f 666 "${F[mc]}"
-    mc=$(< "${F[mc]}")
+    # the file is only read, writing or chmod in the shared dir would follow a planted symlink
+    [[ -f ${F[mc]:=${D[vt]}/cols} ]] && read -r mc < "${F[mc]}"
     [[ "$mc" =~ ^[0-9]+$ ]] || mc=$dmc
     (( mc < dmc )) && mc=$dmc
     (( mc > tmc )) && mc=$tmc

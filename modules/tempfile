@@ -15,32 +15,48 @@ TEMPFILE_BASHLIB=:
 # TODO 0 <--
 . <(lrequire exit)
 
-chrf(){
-    ${X[find]} $1 -type d -exec ${X[chmod]} -f 777 {} +
-    ${X[find]} $1 -type f -exec ${X[chmod]} -f 666 {} +
-    ${B[rt]} && [[ $2 ]] && ${X[chown]} -R $2:${3:-$2} $1
-}
-
-# tempfile creation $1=u (--dry-run)
+# tempfile creation $1=u (--dry-run), any other argument naming a key of D selects the dir; the file is created with mode 600
 tf(){
-    local arg t u='' mode='' dir=td
+    local arg t u='' dir=td
     for arg in $@; do
         case $arg in
             u)  u=u ;;
-      666|777)  mode=$arg ;;
-          shm)  dir=$arg
+            *)  [[ -v D[$arg] ]] && dir=$arg
         esac
     done
     t="$(${X[mktemp]} -p ${D[$dir]} -${u}t ${M[b]}${M[pid]}_XXXXXXXXXXXX)"
 # TODO 1 -->
 #    t="$(${X[mktemp]} -p $TD -${u}t ${M[b]:-$$}_XXXXXXXXXXXX)"
 # TODO 1 <--
-    if [ -z "$u" ]; then
-        if [ -n "$mode" ]; then
-            ${X[chmod]} $mode "$t"
-        fi
-    fi
     echo "$t"
+}
+
+# write the output of command $3.. into file $2 of dir key $1 (or of command $2.. into absolute path $1): temp file in the same dir,
+# mode 644 for root and 600 otherwise, then mv -T, so no reader ever sees a half written file and a planted file or symlink is replaced
+# instead of written through
+tfmv(){
+    local f t
+    if [[ $1 == /* ]]; then
+        f=$1; shift
+    else
+        f=${D[$1]}/$2; shift 2
+    fi
+    t="$(${X[mktemp]} -u "$f.XXXXXXXXXX")" || return 1
+    # the mode is set on creation through umask, a chmod by name afterwards could be redirected in a dir another account owns
+    ( set -C; ${B[rt]} && umask 022 || umask 077; "$@" > "$t" ) || { ${X[rm]} -f -- "$t"; return 1; }
+    ${X[mv]} -fT "$t" "$f" || { ${X[rm]} -f -- "$t"; return 1; }
+}
+
+# print the single line of file $1 if it is a regular file owned by uid $2, not writable by group or others, and the line matches regex $3;
+# the checks run on the opened fd, so the file cannot be swapped between check and read
+trusted_data(){
+    local l
+    [[ -f $1 ]] || return 1
+    (   exec 9< "$1" || exit 1
+        [[ $(${X[stat]} -L -c '%u %F %a' /proc/$BASHPID/fd/9 2>$NUL) =~ ^$2\ regular\ file\ [0-7]?[0-7][0145][0145]$ ]] || exit 1
+        mapfile -t -n 2 l <&9
+        (( ${#l[@]} == 1 )) && [[ ${l[0]} =~ $3 ]] && printf '%s\n' "${l[0]}"
+    )
 }
 
 ${FP_BASHLIB:-_} || {
@@ -67,23 +83,22 @@ ${FP_BASHLIB:-_} || {
     D[tp]="${D[t]}/${M[p]}"   # project temp dir  /tmp/ebtb -           1777 root root  created in tempdir
     D[log]="${D[tp]}/log"     # project log dir   /tmp/ebtb/log         1777 root root  created in tempdir
     D[lu]="/run/lock/user"    # lock dir for user /run/lock/user        1777 root root  created in tempdir
-    D[vt]="/var/tmp/${M[p]}"  # /var/tmp dir      /var/tmp/ebtb         0777 root root  created in general
-    D[vtm]="${D[vt]}/modules" # /var/tmp dir      /var/tmp/ebtb/modules 1777 root root  created in general
-    D[shm]="/dev/shm/${M[p]}" # shm dir           /dev/shm/ebtb         0777 root root  created in fp
-    for x in tu:1 tp:1 log:1 lu:1 vt:0 vtm:1 shm:0; do
-        if [ -d "${D[${x%:*}]}" ]; then
-            ${X[chmod]} -f ${x#*:}777 ${D[${x%:*}]}
-            ${B[rt]} && ${X[chown]} -f 0:0 ${D[${x%:*}]}
-        else
-            q2 ${X[mkdir]} -pm ${x#*:}777 ${D[${x%:*}]}
-        fi
+    D[vt]="/var/tmp/${M[p]}"  # /var/tmp dir      /var/tmp/ebtb         1777 root root  created in homedir
+    D[vtm]="${D[vt]}/modules" # /var/tmp dir      /var/tmp/ebtb/modules 1777 root root  created in homedir
+    D[shm]="/dev/shm/${M[p]}" # shm dir           /dev/shm/ebtb         1777 root root  created in fp
+    for x in tu:1 tp:1 log:1 lu:1 vt:1 vtm:1 shm:1; do
+        q2 ${X[mkdir]} -pm ${x#*:}777 "${D[${x%:*}]}"
+        # chmod follows symlinks, so only a real dir of this account is changed, and no dir is handed over to root
+
+        [[ ! -L ${D[${x%:*}]} && $(${X[stat]} -c %u "${D[${x%:*}]}") == ${I[u]} ]] && ${X[chmod]} -f ${x#*:}777 "${D[${x%:*}]}"
     done
 }
 
-# create the directory if it does not exist, with permissions 700
-[ -d "${D[t]}/user-${I[u]}" ] && q0 ${X[mv]} "${D[t]}/user-${I[u]}" $TD
+# a legacy dir is moved only if it belongs to this account, otherwise another account could hand over its own dir
+[[ ! -L ${D[t]}/user-${I[u]} && -d ${D[t]}/user-${I[u]} && $(${X[stat]} -c %u "${D[t]}/user-${I[u]}") == ${I[u]} ]] && q0 ${X[mv]} "${D[t]}/user-${I[u]}" $TD
+# create the directory if it does not exist, with permissions 700, and fall back to a fresh one if it is not this account's own
 [ -d "$TD" ] || ${X[mkdir]} -pm 700 "$TD"
-${X[chmod]} 0700 "$TD"
+[[ ! -L $TD && $(${X[stat]} -c %u "$TD") == ${I[u]} ]] && ${X[chmod]} 0700 "$TD" || TD="$(${X[mktemp]} -d -p "${D[t]}")"
 # create a temporary file in the directory TD and store its name in the variable ttf
 declare ttf="$(${X[mktemp]} -p "$TD")"
 # if the temporary file exists, remove it

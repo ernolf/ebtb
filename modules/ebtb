@@ -37,8 +37,10 @@ ebtb_install_script(){
     mh "$(fn_ln 1) installing $scriptname"
     script="${D[vts]}/$scriptname"
 #    c -o "$MD/$script" -A "$(fp)ebtb $script" ${V[cargs]}/scripts/$scriptname
-    c -o "$script" -A "$A" ${V[cargs]}/scripts/$scriptname
-    ${X[chmod]} +x "$script"
+    # downloaded next to the target and moved in place, so a half written script is never linked or started
+    local t
+    t="$(tf u vts)"
+    c -o "$t" -A "$A" ${V[cargs]}/scripts/$scriptname && ${X[chmod]} 755 "$t" && ${X[mv]} -fT "$t" "$script" || ${X[rm]} -f -- "$t"
     link="${D[ulb]}/$scriptname"
     ${X[ln]} -sfT "$script" "$link"
     $scriptname
@@ -179,7 +181,7 @@ ebtb(){
     local -i i c1
     [ "$1" = 'launch' ] && bool[launch]=: || bool[launch]=_
     [ "${M[c]}" = 'test' ] && channel='-test' c1=42 || channel='' c1=37
-    ${C[ms]} ${D[vts]} # create /var/tmp/ebtb/scripts if not yet exists
+    ${C[md]}m 755 ${D[vts]} # create /var/tmp/ebtb/scripts if not yet exists, only root writes there
     ebtb_list_scripts(){
         installed=''
         for i in ${!EBTB_SCRIPTS[@]}; do

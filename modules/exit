@@ -19,7 +19,7 @@ EXIT_BASHLIB=:
 . <(lrequire ebtb)
 . <(lrequire cleanup)
 
-F[spinner_pid]=${D[shm]}/spinner.pid
+F[spinner_pid]=${D[td]}/spinner.pid
 
 exit_msg(){
     q0 ${X[pgrep]} -f '/(ebtb-)?(ebtb|janitor)(-test)?$' && return 0

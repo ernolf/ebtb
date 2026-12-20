@@ -19,7 +19,7 @@ SWITCH_BASHLIB=:
 . <(lrequire php/apache2)
 . <(lrequire php-updater/linstalled)
 
-${X[mkdir]} -p ${D[li]}/php-updater/switch.d
+${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/switch.d
 
 . <(lrequire php-updater/switch.d/php_apache2_module)
 . <(lrequire php-updater/switch.d/php_fpm)

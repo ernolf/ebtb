@@ -14,10 +14,29 @@ NC_NEXTCLOUD_BASHLIB=:
 . <(lrequire nc/aio)
 . <(lrequire nc/c2j)
 
-[[ -f ${F[nc]:=${D[vt]}/nc} ]] && . ${F[nc]}
+nc_load_
+
+# setvdir writes the dir into the script with sed, so only a plain absolute path of a real Nextcloud dir is accepted
+nc_dir_ok_(){
+    [[ $1 =~ ^/[[:alnum:]._/@+-]+$ && -f $1/lib/base.php ]]
+}
+
+# root keeps the shared file and drops the copy of the account it came from via sudo;
+# any other account keeps a copy of its own only while its NC differs from root's file
+nc_save_(){
+    if ${B[rt]}; then
+        tfmv vt nc declare -p NC
+        [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ ]] && ${X[rm]} -f -- "${D[vt]}/nc$SUDO_UID"
+    elif [[ $(declare -p NC) == "${V[ncr]:-}" ]]; then
+        ${X[rm]} -f -- "${D[vt]}/nc${I[u]}"
+    else
+        tfmv vt nc${I[u]} declare -p NC
+    fi
+}
 
 if ${B[firstrun]:-_}; then
-    [[ -f ${F[nc]:-} ]] && > "${F[nc]}"
+    # only this account's own file is dropped, a planted file or symlink is removed instead of truncated through
+    ${X[rm]} -f -- "${F[nc]}"
     . <(req nc/first_run)
     first_run
 fi
@@ -84,11 +103,14 @@ if [[ -z "${NC[d]}" || -z "${NC[cd]}" || -z "${NC[dd]}" || -z "${NC[du]}" || -z 
     NC[vphp]="${NC[d]}/version.php"
 fi
 
-q0 declare -p NC_DIR && [[ $NC_DIR != ${NC[d]} ]] && ${B[rt]} && setvdir v "${NC[d]}"
+# for ebtb the web server account is an ordinary unprivileged account that starts scripts only via sudo;
+# nc-mimecheck is the exception, Nextcloud Flow runs it as this account directly
+[[ -n ${NC[u]} && ${I[un]} == ${NC[u]} && -z ${SUDO_UID:-} && ${M[n]%-test} != nc-mimecheck ]] && __ "as '${NC[u]}' this script may only be started via sudo, e.g. 'sudo -u ${NC[u]} ${M[n]}'"
+
+q0 declare -p NC_DIR && [[ $NC_DIR != ${NC[d]} ]] && ${B[rt]} && nc_dir_ok_ "${NC[d]}" && setvdir v "${NC[d]}"
 
 [ -n "${NC[github_raw]}" ] || NC[github_raw]='https://raw.githubusercontent.com/nextcloud'
 
-mh $(declare -p NC | ${X[tee]} "${F[nc]}")
-${B[rt]} && ${X[chown]} 0:0 "${F[nc]}"
-${X[chmod]} 666 "${F[nc]}"
+mh $(declare -p NC)
+nc_save_
 
