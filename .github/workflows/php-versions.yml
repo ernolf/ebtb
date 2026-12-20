@@ -24,7 +24,7 @@ jobs:
 
       - name: Build versions.json
         run: |
-          python3 -I tools/gen_php_versions.py --extra tools/php_versions_extra.json \
+          python3 -I .github/tools/gen_php_versions.py --extra .github/tools/php_versions_extra.json \
             "$RUNNER_TEMP/web-php" > "$RUNNER_TEMP/versions.json"
           jq -e '."8.4" | .api and .security and .nextcloud' "$RUNNER_TEMP/versions.json" > /dev/null
 
