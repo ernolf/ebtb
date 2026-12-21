@@ -40,9 +40,9 @@ jobs:
             # first run: the branch holds generated data only, no history of main
             git switch -q --orphan data
           fi
-          mkdir -p php.net
-          cp "$RUNNER_TEMP/ini_directives.json" php.net/ini_directives.json
-          git add php.net/ini_directives.json
+          mkdir -p php
+          cp "$RUNNER_TEMP/ini_directives.json" php/ini_directives.json
+          git add php/ini_directives.json
           if git diff --cached --quiet; then
             echo 'no change'
             exit 0

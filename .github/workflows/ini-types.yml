@@ -55,9 +55,9 @@ jobs:
             # first run: the branch holds generated data only, no history of main
             git switch -q --orphan data
           fi
-          mkdir -p php-src
-          cp "$RUNNER_TEMP/ini_types.json" php-src/ini_types.json
-          git add php-src/ini_types.json
+          mkdir -p php
+          cp "$RUNNER_TEMP/ini_types.json" php/ini_types.json
+          git add php/ini_types.json
           if git diff --cached --quiet; then
             echo 'no change'
             exit 0
