@@ -1,0 +1,66 @@
+name: ini types
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# shared by every workflow that pushes to the data branch, a parallel push would be rejected as non-fast-forward
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch php-src, the latest release of each minor and the head of each unreleased one
+        run: |
+          url=https://github.com/php/php-src.git
+          src="$RUNNER_TEMP/php-src"
+          git init -q "$src/repo"
+          git -C "$src/repo" remote add origin "$url"
+          # one ref per minor from 7.0: its latest release tag, else (RC phase) its branch, else master
+          git ls-remote --tags --refs "$url" 'php-*' | sed -n 's#.*\(refs/tags/php-\([0-9]*\.[0-9]*\)\.[0-9]*\)$#\2 \1#p' > "$RUNNER_TEMP/refs"
+          git ls-remote --heads "$url" 'PHP-*' | sed -n 's#.*\(refs/heads/PHP-\([0-9]*\.[0-9]*\)\)$#\2 \1#p' >> "$RUNNER_TEMP/refs"
+          minor=$(curl -fsSL https://raw.githubusercontent.com/php/php-src/master/main/php_version.h \
+            | sed -n 's/^#define PHP_\(MAJOR\|MINOR\)_VERSION \([0-9]*\)$/\2/p' | paste -sd.)
+          echo "$minor refs/heads/master" >> "$RUNNER_TEMP/refs"
+          sort -V "$RUNNER_TEMP/refs" | awk '$1 + 0 >= 7 && (!($1 in ref) || $2 ~ /tags/) { ref[$1] = $2 } END { for (m in ref) print m, ref[m] }' \
+            | sort -V | while read -r minor ref; do
+            git -C "$src/repo" fetch -q --depth 1 origin "$ref"
+            mkdir "$src/$minor"
+            git -C "$src/repo" archive FETCH_HEAD Zend main ext sapi | tar -x -C "$src/$minor"
+            echo "$minor=$src/$minor (${ref##*/} $(git -C "$src/repo" rev-parse --short "FETCH_HEAD^{commit}"))" >> "$RUNNER_TEMP/sources"
+          done
+
+      - name: Build ini_types.json
+        run: |
+          python3 -I .github/tools/gen_ini_types.py $(cut -d' ' -f1 "$RUNNER_TEMP/sources") > "$RUNNER_TEMP/ini_types.json"
+          jq -e '[.output_buffering[]][-1].type == "quantity" and [.short_open_tag[]][-1].type == "bool"' \
+            "$RUNNER_TEMP/ini_types.json" > /dev/null
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch -q --depth 1 origin data; then
+            git switch -q -c data FETCH_HEAD
+          else
+            # first run: the branch holds generated data only, no history of main
+            git switch -q --orphan data
+          fi
+          mkdir -p php-src
+          cp "$RUNNER_TEMP/ini_types.json" php-src/ini_types.json
+          git add php-src/ini_types.json
+          if git diff --cached --quiet; then
+            echo 'no change'
+            exit 0
+          fi
+          git commit -q -m "chore(data): update ini types" -m "$(sed 's#=[^ ]* # #' "$RUNNER_TEMP/sources")"
+          git push -q origin data
