@@ -75,7 +75,7 @@ install_new_php(){
     f
     o3; P; echo "to finalize or redo the migration."; N
     f
-    echo "$(pf; format_string "$(P)Please be aware that a malicious configuration under $(B)php-$(C)$old$(P) will also be migrated. This script does not yet check for all thinkable wrong configurations. This will change step by step in future." 3; N)"
+    echo "$(pf; format_string "$(P)Please be aware that an invalid configuration under $(B)php-$(C)$old$(P) will also be migrated. This script does not yet check for all thinkable wrong configurations. This will change step by step in future." 3; N)"
     if ask "$(qpf)Proceed with next step" "$YES"; then
         separator
         exec "$ME${FLAG[forceflag]}" "json=${J[o]}" $old $new
