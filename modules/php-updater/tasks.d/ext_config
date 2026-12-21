@@ -10,6 +10,8 @@ __license__
 ${TASKS_EXT_CONFIG_BASHLIB:-_} && return
 TASKS_EXT_CONFIG_BASHLIB=:
 
+. <(lrequire php/ini_types)
+
 message_(){
     require_arg "$@"
     local pv
@@ -155,6 +157,172 @@ check_invalid_sections(){
         cursor_ hide
         spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     fi
+}
+
+# Lists the lines whose value is one of the words the INI scanner converts (true, on, yes -> "1";
+# false, off, no, none, null -> ""), in the .ini files and as php_value/php_admin_value in the fpm pools:
+# file, line, directive, quote character ("-" if unquoted), word and the line itself, tab separated.
+# The same scanner reads the pool files, so a quoted word there stays text as well.
+detect_scanner_words(){
+    require_arg "$@"
+    ${X[find]} /etc/php/$1 \( -name "*.ini" -o -path "*/fpm/pool.d/*.conf" \) ! -type l -exec ${X[gawk]} -v OFS='\t' '
+        FNR == 1 { pool = (FILENAME ~ /\/fpm\/pool\.d\//) }
+        /^[[:space:]]*([;#[]|$)/ { next }
+        {
+            if (pool) {
+                if (!match($0, /^[[:space:]]*php(_admin)?_value\[([^]]+)\][[:space:]]*=[[:space:]]*(.*)$/, m)) next
+                key = m[2]; val = m[3]
+            } else {
+                if (!match($0, /^[[:space:]]*([^=[:space:]]+)[[:space:]]*=[[:space:]]*(.*)$/, m)) next
+                key = m[1]; val = m[2]
+            }
+            sub(/\r$/, "", val)
+            if (match(val, /^(["\047])([A-Za-z]+)(["\047])[[:space:]]*(;.*)?$/, v) && v[1] == v[3]) { q = v[1]; w = v[2] }
+            else if (match(val, /^([A-Za-z]+)[[:space:]]*(;.*)?$/, v)) { q = "-"; w = v[1] }
+            else next
+            if (tolower(w) !~ /^(true|on|yes|false|off|no|none|null)$/) next
+            line = $0; gsub(/[\t\r]/, " ", line)
+            print FILENAME, FNR, key, q, w, line
+        }' {} +
+}
+
+# Sorts the lines of detect_scanner_words by what the directive makes of the word, after the record php-src
+# declares for it in this version (ini_types, built from the handler of every directive):
+#   zero     quoted word on a number directive: read as a number without leading digits, i.e. 0
+#   comment  quoted word on a numeric directive: rejected, the value set before stays
+#   report   as zero, but on a directive this script leaves to the admin
+#   quote    unquoted word that the scanner turns into "", where the directive means the word itself
+# Directives php-src does not declare (PECL, removed) and quoted keywords of the directive are left alone,
+# as well as a directive in cli/ that php-cli sets itself (HARDCODED_INI, it overrides php.ini).
+# Expects the records in the associative arrays itype, ikeywords, iparsers and icli of the caller.
+classify_scanner_words(){
+    local file key q w raw class lw
+    local -i n
+    while IFS=$'\t' read -r file n key q w raw; do
+        [[ -v itype["$key"] ]] || continue
+        [[ "$file" == /etc/php/$pv/cli/* && "${icli["$key"]}" != "-" ]] && continue
+        lw="${w,,}" class=''
+        if [ "$q" = "-" ]; then
+            case "$key:$lw" in
+                session.cookie_samesite:none|mbstring.substitute_character:none) class=quote
+            esac
+        else
+            case "${itype["$key"]}" in
+                quantity|integer|real)
+                    class=zero
+                    ;;
+                numeric)
+                    class=comment
+                    ;;
+                custom)
+                    if [[ ",${ikeywords["$key"]}," != *",$lw,"* ]]; then
+                        case ",${iparsers["$key"]}," in
+                            *,numeric,*)
+                                class=comment ;;
+                            *,quantity,*|*,integer,*)
+                                class=zero
+                        esac
+                    fi
+            esac
+            [[ "$class" == "zero" && "$key" == "memory_limit" ]] && class=report
+        fi
+        [ -n "$class" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$class" "$file" "$n" "$key" "$q" "$w" "$raw"
+    done < <(detect_scanner_words "$pv")
+}
+
+check_scanner_words(){
+    require_arg "$@"
+    kill_spinner
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
+    local pv xtmp qtmp itmp infstr scstr errstr name type keywords parsers cli handler src class file key q w raw fixes classes fixfile question default
+    local -i n
+    local finding
+    local -a findings remaining
+    local -A itype ikeywords iparsers icli ihandler isrc
+    pv="$1" xtmp="$(tf)" qtmp="$(tf)" itmp="$(tf)"
+    while IFS=$'\t' read -r name type keywords parsers cli handler src; do
+        itype["$name"]="$type" ikeywords["$name"]="${keywords#-}" iparsers["$name"]="${parsers#-}"
+        icli["$name"]="$cli" ihandler["$name"]="$handler" isrc["$name"]="$src"
+    done < <(ini_types "$pv")
+    (( ${#itype[@]} )) || return 0
+    mapfile -t findings < <(classify_scanner_words)
+    (( ${#findings[@]} )) || return 0
+    scstr="The INI scanner of PHP converts unquoted words only: $(C)true$(W), $(C)on$(W) and $(C)yes$(W) become \"1\", $(C)false$(W), $(C)off$(W), $(C)no$(W), $(C)none$(W) and $(C)null$(W) become an empty value. A word in double or single quotes is passed to the directive as text."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line manually and run this script again."
+    echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" >>"$itmp"
+    echo -e "\n$(ipfl; format_string "$scstr" 6; N)" >>"$itmp"
+    for finding in "${findings[@]}"; do
+        IFS=$'\t' read -r class file n key q w raw <<<"$finding"
+        echo -e "\n   - $(O)Line $(C)$n$(O) in $(C)$file$(O):\n\n$(R)$raw$(N)\n" >>"$itmp"
+        case "$class" in
+            zero|report)
+                case "${itype["$key"]}" in
+                    quantity) infstr="$(Y)$key$(W) is a number directive, read as a quantity $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP warns \"Invalid quantity\" and uses 0.";;
+                    integer)  infstr="$(Y)$key$(W) is a number directive, read as an integer $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP silently uses 0.";;
+                    real)     infstr="$(Y)$key$(W) is a number directive, read as a floating point number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP silently uses 0.";;
+                    custom)   infstr="$(Y)$key$(W) knows the keywords $(C)${ikeywords["$key"]//,/, }$(W), anything else is read as a number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is none of the keywords and has no leading digits, so PHP uses 0."
+                esac
+                case "${w,,}" in
+                    true|on|yes)
+                        infstr+=" Without the quotes, $(C)$w$(W) would be 1."
+                        [ "$key" = "output_buffering" ] && infstr+=" If this server runs Nextcloud, 1 would conflict with it: Nextcloud requires output_buffering to be 0."
+                        ;;
+                    *)  infstr+=" Without the quotes, $(C)$w$(W) would be 0 as well."
+                esac
+                if [ "$class" = "zero" ]; then
+                    infstr+=" The fix writes 0, the value PHP uses now, so nothing changes in effect. If you meant another value, enter it as a number."
+                    echo "${X[sed]} -E -i '${n}s/=([[:space:]]*).$w./=\\10/' '$file'" >>"$xtmp"
+                else
+                    infstr+=" This script does not change $(Y)$key$(W), please enter the value you want as a number."
+                fi
+                ;;
+            comment)
+                infstr="$(Y)$key$(W) accepts numeric strings only $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is rejected with a warning and the value set before stays in effect, the default or the one of a file loaded earlier. The fix comments the line out, which keeps that value without the warning."
+                echo "${X[sed]} -i '${n}s/^/;/' '$file'" >>"$xtmp"
+                ;;
+            quote)
+                case "$key" in
+                    session.cookie_samesite)
+                        infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty $(Y)$key$(W), PHP sends no SameSite attribute at all, not SameSite=None $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For SameSite=None the value must be quoted, and browsers expect the Secure attribute with it, so $(Y)session.cookie_secure$(W) must be 1 as well. Quoting it sends SameSite=None from then on, which changes the behaviour of the session cookie. The fix writes $(C)\"None\"$(W)."
+                        echo "${X[sed]} -E -i '${n}s/=([[:space:]]*)$w/=\\1\"None\"/' '$file'" >>"$qtmp"
+                        ;;
+                    mbstring.substitute_character)
+                        infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty value, $(Y)$key$(W) keeps the current substitute character (by default ?) instead of switching to the mode none, which drops invalid characters $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For the mode none the value must be quoted. The fix writes $(C)\"none\"$(W)."
+                        echo "${X[sed]} -E -i '${n}s/=([[:space:]]*)$w/=\\1\"none\"/' '$file'" >>"$qtmp"
+                esac
+        esac
+        echo "$(es6; W; format_string "$infstr" 6; N)" >>"$itmp"
+    done
+    separator
+    bundle cat "$itmp"
+    # the quoting changes what the directive does, so it is asked for separately and defaults to no
+    for fixes in "zero|comment:$xtmp:Do you want to apply this fix:$YES" "quote:$qtmp:Do you want to quote these values:$NO"; do
+        IFS=: read -r classes fixfile question default <<<"$fixes"
+        uniq_lines "$fixfile"
+        (( $(${X[wc]} -c <"$fixfile") )) || continue
+        f
+        haul cat "$fixfile"
+        if ask "$(qpf)$question" "$default"; then
+            . "$fixfile"
+            # recheck the result and list the lines that are still found
+            mapfile -t remaining < <(classify_scanner_words | ${X[grep]} -E "^($classes)"$'\t')
+            if (( ${#remaining[@]} )); then
+                something_went_wrong "$errstr"
+                for finding in "${remaining[@]}"; do
+                    IFS=$'\t' read -r class file n key q w raw <<<"$finding"
+                    bundle echo "$(C)$file$(N), $(C)Line $(printf "%5d" $n):$(N) $(R)$raw$(N)"
+                done
+            else
+                bundle echo "$(rpf; lG)All lines successfully corrected."; N
+            fi
+        else
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+        fi
+    done
+    anykey
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
 }
 
 ext_missing_equalsigns(){
@@ -454,74 +622,6 @@ ext_config_fix(){
     [[ "$ext" == "core" || -f "$ext_ini" ]] || return
     xtmp="$(tf)" itmp="$(tf)"
     case $ext in
-#TODO 0-->
-        core)
-            inifiles1_=() php_inis=()
-            mapfile -t inifiles1_< <(detect_ ini_directive "$pv" "output_buffering")
-            mapfile -t php_inis< <(
-                for wob in "${inifiles1_[@]}"; do
-                    [[ " $(varval "${wob##*:}") " =~ " "[Oo][Ff][Ff]" " && "${wob%%:*}" != "/etc/php/$pv/cli/php.ini" && -f "${wob%%:*}" ]] && echo "${wob%%:*}"
-                done; unset -v wob
-            )
-            if (( ${#php_inis[@]} )); then
-                > $xtmp; > $itmp
-                echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" > $itmp
-                pattern='^\s*output_buffering\s*=\s*[Oo][Ff][Ff]\s*$'
-                line=$(${X[grep]} -ix "$pattern" ${php_inis[0]})
-                if (( ${#php_inis[@]} == 1 )); then
-                    plu='' be=is ini_string_="$(C)${php_inis[0]}$(O)" ini_string="$(C)${php_inis[0]}$(W)"
-                else
-                    plu='s' be=are ini_string_="$(listify_ C O ${php_inis[@]})" ini_string="$(listify_ C W ${php_inis[@]})"
-                fi
-                echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
-                infstr1="The default value is \"0\", i.e. off. However, if it is litaraly set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values ​​it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
-                infstr2="\nPHP Warning: Invalid output_buffering setting. Invalid quantity $(${X[grep]} -io off <<<$line): no valid leading digits, interpreting as 0 for backwards compatibility in Unknown on line 0\n"
-                infstr3="therefore, if this value is to be switched off $(GRAY)(which is mandatory for operating a nextcloud server)$(W), it should be commented out with a ';' at the beginning of the line or set to 0. However, to make it easy for you to remember that output_buffering is turned off, it will be set to 0 in $ini_string instead of simply commenting it out."
-                infstr4="$(GRAY)In PHP-CLI this directive is always off, so it does not matter whatever quantity or value output_buffering in $(dB)/etc/php/$pv/cli/php.ini$(GRAY) has."
-                echo -e "\n$(R)$line$(N)" >> $itmp
-                echo "$(ipfl; format_string "$infstr1" 6; N)" >> $itmp
-                echo "$(R; format_string "$infstr2" 4; N)" >> $itmp
-                echo "$(es6; W; format_string "$infstr3" 6; N)" >> $itmp
-                echo "$(es6; W; format_string "$infstr4" 6; N)" >> $itmp
-                for i in ${!php_inis[@]}; do
-                    line=$(${X[grep]} -ix "$pattern" ${php_inis[i]})
-                    if [[ -n "$line" && "$line" =~ $pattern ]]; then
-                        echo "${X[sed]} -i 's/^$line$/output_buffering=0/' '${php_inis[i]}'" >> $xtmp
-                    fi
-                done
-            fi
-            uniq_lines "$xtmp"
-            if (( $(${X[wc]} -c "$xtmp" | ${X[gawk]} '{print$1}') )); then
-                separator
-                bundle cat "$itmp"
-                f
-                haul cat "$xtmp"
-                if ask "$(qpf)Do you want to apply this fix" "$YES"; then
-                    . $xtmp
-                    if ${X[grep]} -Eqsiw "$pattern" ${php_inis[@]}; then
-                        something_went_wrong
-                    else
-                        if [[ "$(echo $(${X[grep]} -Eil "^output_buffering=0" ${php_inis[@]}))" == "${php_inis[@]}" ]]; then
-                            bundle echo "$(rpf; lG)output_buffering successfully set to 0 in $(listify_ C lG ${php_inis[@]})."; N
-                        else
-                            for php_ini in ${php_inis[@]}; do
-                                if [ "$(${X[grep]} -Eil "^output_buffering=0" $php_ini)" == "$php_ini" ]; then
-                                    bundle echo "$(rpf; lG)output_buffering successfully set to 0 in $(C)$php_ini$(lG)."; N
-                                else
-                                    something_went_wrong "Setting output_buffering to 0 in $(C)$php_ini$(R) failed."
-                                fi
-                            done
-                        fi
-                    fi
-                else
-                    bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
-                fi
-                anykey
-                cursor_ hide
-                spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
-            fi
-            ;;
-#TODO <--0
         redis)
             local -a sessionsavehandler
             inifiles1_=() inifiles2_=()
@@ -866,6 +966,9 @@ check_config(){
 
     # get rid of double definitions
     ext_double_definitions "$pv"
+
+    # get rid of words in quotes where a number is meant, and the other way round
+    check_scanner_words "$pv"
 
     kill_spinner
     cursor_ hide
