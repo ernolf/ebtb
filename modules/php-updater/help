@@ -138,7 +138,7 @@ $(separator --sanitized dP)
    $(W)- package - $(GRAY)*\`$(B)libapache2-mod-php$(C)<VER>$(GRAY)\`*
    $(W)- description:
       $(GRAY; format_string "the apache2 module is the default SAPI for apache2. The downside is that it's not particularly scalable and doesn't support http2." 6)
-      $(GRAY; format_string "ibapache2-mod-php relies on the old but stable Multi-Processing Module (MPM) \"mpm-prefork\"." 6)
+      $(GRAY; format_string "libapache2-mod-php relies on the old but stable Multi-Processing Module (MPM) \"mpm-prefork\"." 6)
 
   $(dYul)${DESCR[fpm]}$(N)
 
@@ -157,7 +157,7 @@ $(separator --sanitized dP)
 
 $(G;prompt -su;B) $sudo apache2ctl -M 2>/dev/null | grep mpm
 
-  $(W; format_string "as explained above, the \"mpm_event_module\" means that apache2 speaks via fpm, while the \"mpm_prefork_module\" indicates that the apache2 module is used for the comunication between webserver and php." 2)
+  $(W; format_string "as explained above, the \"mpm_event_module\" means that apache2 speaks via fpm, while the \"mpm_prefork_module\" indicates that the apache2 module is used for the communication between webserver and php." 2)
   $(W; format_string "Since $(GRAY)*\`$(B)libapache2-mod-php$(C)<VER>$(GRAY)\`*$(W) and $(GRAY)*\`$(B)php$(C)<VER>$(B)-fpm$(GRAY)\`*$(W) are mutually exclusive, you should know which of both is used to uninstall the unused one." 2)
 
   $(W)this call:
@@ -168,9 +168,9 @@ $(G;prompt -su;B) $ME --list-installed
 
 $(separator --sanitized dP)
 
-  $(Y)You should uninstall all meta- and dependecy packages.
+  $(Y)You should uninstall all meta- and dependency packages.
 
-  $(format_string "Metapackages, when installed, guarantee that at least one of the four server-side versions of the PHP interpreter is installed." 2 W)
+  $(W; format_string "Metapackages, when installed, guarantee that at least one of the four server-side versions of the PHP interpreter is installed." 2)
   $(W)Removing such a package won't remove PHP from your system.
 
   $(W)Dependency packages are dependent on the latest stable PHP version.
@@ -181,7 +181,7 @@ $(separator --sanitized dP)
 
 $(G;prompt -su;B) $ME --list-installed
 
-  $(W; format_string "… provides a list of all installed php related packages where all SAPI, meta- and depenency packages are marked." 2)
+  $(W; format_string "… provides a list of all installed php related packages where all SAPI, meta- and dependency packages are marked." 2)
 
 $(separator --sanitized dP)
   $(B)Steps performed by the script before running an update
@@ -226,7 +226,7 @@ $(G;prompt -su;B) $ME
 
 $(G;prompt -su;B) $ME $(C)<OLD> <NEW>
 
-  $(W; format_string "in this case it will assume $(GRAY)*\`$(C)<OLD>$(GRAY)\`*$(W) as refference, which does not have to be the $(C)running$(W) version. If required, it installs missing packages which are installed in $(GRAY)*\`$(C)<OLD>$(GRAY)\`*$(W) but not in $(GRAY)*\`$(C)<NEW>$(GRAY)\`*$(W). Then it will do the migration of all settings." 2)
+  $(W; format_string "in this case it will assume $(GRAY)*\`$(C)<OLD>$(GRAY)\`*$(W) as reference, which does not have to be the $(C)running$(W) version. If required, it installs missing packages which are installed in $(GRAY)*\`$(C)<OLD>$(GRAY)\`*$(W) but not in $(GRAY)*\`$(C)<NEW>$(GRAY)\`*$(W). Then it will do the migration of all settings." 2)
 
 $(separator --sanitized dP)
   $(B)Steps performed by the script after running an update
