@@ -17,10 +17,10 @@ message_(){
     if [[ "$OLD" == "$pv" && "$NEW" ]]; then
         case "$2" in
             will_be_fixed)
-                echo "This errors must be fixed before this script can migrate the settings from $(C)php-$OLD$(P) to $(C)php-$NEW$(P)."
+                echo "These errors must be fixed before this script can migrate the settings from $(C)php-$OLD$(P) to $(C)php-$NEW$(P)."
                 ;;
             must_be_fixed)
-                echo "This errors must be fixed before this script can migrate the settings from $(C)php-$OLD$(P) to $(C)php-$NEW$(P). You can answer $(box no) here but then the script will not continue, since it would multiply errors and various strange behaviour could arrise."
+                echo "These errors must be fixed before this script can migrate the settings from $(C)php-$OLD$(P) to $(C)php-$NEW$(P). You can answer $(box no) here but then the script will not continue, since it would multiply errors and various strange behaviour could arrise."
                 ;;
             should_be_fixed)
                 echo "This should be fixed before this script migrates the settings from $(C)php-$OLD$(P) to $(C)php-$NEW$(P). You can answer $(box no) here to leave it unchanged but then it will be migrated as well."
@@ -31,10 +31,10 @@ message_(){
     else
         case "$2" in
             will_be_fixed)
-                echo "This errors must be fixed before this script can migrate the settings from $(C)php$pv$(P) to an other php version."
+                echo "These errors must be fixed before this script can migrate the settings from $(C)php$pv$(P) to an other php version."
                 ;;
             must_be_fixed)
-                echo "This errors must be fixed before this script can migrate the settings from $(C)php$pv$(P) to an other php version. You can answer $(box no) here but then the script cannot upgrade from this version, since it would multiply errors and various strange behaviour could arrise."
+                echo "These errors must be fixed before this script can migrate the settings from $(C)php$pv$(P) to an other php version. You can answer $(box no) here but then the script cannot upgrade from this version, since it would multiply errors and various strange behaviour could arrise."
                 ;;
             should_be_fixed)
                 echo "This should be fixed in the configuration of $(C)php$pv$(P)."
@@ -362,7 +362,7 @@ ext_double_loaders(){
                 if ${X[grep]} -Eqslix "$pattern" ${php_inis[@]}; then
                     something_went_wrong "removal from $(listify_ Yi R ${inifiles[@]}) failed."
                 else
-                    bundle echo "$(rpf; lG)removal from $(listify_ Y G ${inifiles[@]}) was successfull."; N
+                    bundle echo "$(rpf; lG)removal from $(listify_ Y G ${inifiles[@]}) was successful."; N
                 fi
             else
                 bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
@@ -398,7 +398,7 @@ core_config_fix(){
             plu='s' be=are ini_string_="$(listify_ C O ${php_inis[@]})" ini_string="$(listify_ C W ${php_inis[@]})"
         fi
         echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
-        infstr1="The default value is \"0\", i.e. off. However, if it is litaraly set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values ​​it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
+        infstr1="The default value is \"0\", i.e. off. However, if it is literally set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
         infstr2="\nPHP Warning: Invalid output_buffering setting. Invalid quantity $(${X[grep]} -io off <<<$line): no valid leading digits, interpreting as 0 for backwards compatibility in Unknown on line 0\n"
         infstr3="therefore, if this value is to be switched off $(GRAY)(which is mandatory for operating a nextcloud server)$(W), it should be commented out with a ';' at the beginning of the line or set to 0. However, to make it easy for you to remember that output_buffering is turned off, it will be set to 0 in $ini_string instead of simply commenting it out."
         infstr4="$(GRAY)In PHP-CLI this directive is always off, so it does not matter whatever quantity or value output_buffering in $(dB)/etc/php/$pv/cli/php.ini$(GRAY) has."
@@ -592,7 +592,7 @@ ext_config_fix(){
                                         if p_sort "$(stripconf "${inifiles1_[i]}" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock"; then
                                             something_went_wrong "removal from ${inifiles1_[i]} failed."
                                         else
-                                            bundle echo "$(rpf; lG)removal from ${inifiles1_[i]} was successfull."; N
+                                            bundle echo "$(rpf; lG)removal from ${inifiles1_[i]} was successful."; N
                                         fi
                                     done
                                 else
@@ -654,7 +654,7 @@ ext_config_fix(){
                         if (( ${#inifiles2_[@]} )); then
                             something_went_wrong "removal from ${inifiles2_[@]} failed."
                         else
-                            bundle echo "$(rpf; lG)removal from ${inifiles1_[@]} was successfull."; N
+                            bundle echo "$(rpf; lG)removal from ${inifiles1_[@]} was successful."; N
                         fi
                     else
                         something_went_wrong
@@ -723,7 +723,7 @@ ext_config_fix(){
                         if (( ${#inifiles2_[@]} )); then
                             something_went_wrong "removal from ${inifiles2_[@]} failed."
                         else
-                            bundle echo "$(rpf; lG)removal from ${inifiles1_[@]} was successfull."; N
+                            bundle echo "$(rpf; lG)removal from ${inifiles1_[@]} was successful."; N
                         fi
                     else
                         something_went_wrong
@@ -799,7 +799,7 @@ ext_config_fix(){
                     if ${X[grep]} -qs "igbinary" ${php_inis[@]}; then
                         something_went_wrong
                     else
-                        bundle echo "$(rpf; lG)this step was successfull."; N
+                        bundle echo "$(rpf; lG)this step was successful."; N
                     fi
                 else
                     if [[ "$OLD" == "$pv" && "$OLD" ]]; then
