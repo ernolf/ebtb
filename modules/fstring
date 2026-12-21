@@ -20,16 +20,12 @@ FSTRING_BASHLIB=:
 format_string() {
     local -A bool
     [[ "$-" =~ x ]] && { set +x; bool[debugx]=:; } || :
-    local input output word noansi_word basic_color indent_type
+    local input output word noansi_word indent_type
     local -i indent max_cols max_length current_length marg
-    input="$1" indent="${2/o/}" max_cols=$(max_cols) output='' basic_color=''
+    input="$1" indent="${2/o/}" max_cols=$(max_cols) output=''
     indent_type='es' # default to "empty spaces"
     [[ "$2" =~ o ]] && indent_type='o' # offset to not overwrite indent space
-    if [[ "${3:-}" =~ ^[0-9]+$ ]]; then
-        (( $3 > max_cols )) || max_cols=$3
-    else
-        basic_color="$(${3:-:})" # TODO: is this used?
-    fi
+    [[ "${3:-}" =~ ^[0-9]+$ ]] && { (( $3 > max_cols )) || max_cols=$3; } || :
 
     if (( max_cols > 90 )); then
         marg=10
@@ -49,7 +45,7 @@ format_string() {
     for word in $input; do
         noansi_word="$(${X[ansifilter]} <<< "$word")"
         if (( $(( current_length + ${#noansi_word} )) > $(( max_length - 1 )) )); then
-            output+="\n$($indent_type $indent)$basic_color$word"
+            output+="\n$($indent_type $indent)$word"
             current_length=${#noansi_word}
         elif ${bool[firstword]:-:}; then
             output+="$word"
