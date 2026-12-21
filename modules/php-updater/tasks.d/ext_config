@@ -331,7 +331,7 @@ ext_double_loaders(){
                 [ "$(readlink ${ext_ini_lnk[$sapi]})" = "$ext_ini" ] && ext_ini_islnk[$sapi]=: || ext_ini_islnk[$sapi]=_
             done
         fi
-        echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
+        echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
 
         if [[ "${ext_ini_islnk[@]}" =~ : && ! "${ext_ini_islnk[@]}" =~ _ ]]; then
             infstr="This extension $(GRAY)(module)$(W) is already loaded by $ini_lnk_string $(GRAY)(which $be$a symlink${plu#e} to $(dB)$ext_ini$(GRAY))$(W) and does therefore not belong in $(C)$ini_string$(W) so this line will be removed from $(C)$ini_string$(W)."
@@ -397,7 +397,7 @@ core_config_fix(){
         else
             plu='s' be=are ini_string_="$(listify_ C O ${php_inis[@]})" ini_string="$(listify_ C W ${php_inis[@]})"
         fi
-        echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
+        echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
         infstr1="The default value is \"0\", i.e. off. However, if it is literally set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
         infstr2="\nPHP Warning: Invalid output_buffering setting. Invalid quantity $(${X[grep]} -io off <<<$line): no valid leading digits, interpreting as 0 for backwards compatibility in Unknown on line 0\n"
         infstr3="therefore, if this value is to be switched off $(GRAY)(which is mandatory for operating a nextcloud server)$(W), it should be commented out with a ';' at the beginning of the line or set to 0. However, to make it easy for you to remember that output_buffering is turned off, it will be set to 0 in $ini_string instead of simply commenting it out."
@@ -473,7 +473,7 @@ ext_config_fix(){
                 else
                     plu='s' be=are ini_string_="$(listify_ C O ${php_inis[@]})" ini_string="$(listify_ C W ${php_inis[@]})"
                 fi
-                echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
+                echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
                 infstr1="The default value is \"0\", i.e. off. However, if it is litaraly set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values ​​it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
                 infstr2="\nPHP Warning: Invalid output_buffering setting. Invalid quantity $(${X[grep]} -io off <<<$line): no valid leading digits, interpreting as 0 for backwards compatibility in Unknown on line 0\n"
                 infstr3="therefore, if this value is to be switched off $(GRAY)(which is mandatory for operating a nextcloud server)$(W), it should be commented out with a ';' at the beginning of the line or set to 0. However, to make it easy for you to remember that output_buffering is turned off, it will be set to 0 in $ini_string instead of simply commenting it out."
@@ -628,7 +628,7 @@ ext_config_fix(){
                 else
                     plu='s' be=are ini_string_="$(listify_ C O ${inifiles1_[@]})" ini_string="$(listify_ C W ${inifiles1_[@]})"
                 fi
-                echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
+                echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
                 if (( $(${X[grep]} -Eix "$pattern" "$ext_ini" "/etc/php/$pv/cli/php.ini" | ${X[wc]} -l) == 0 )); then
                     infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the APCu (Alternative PHP user Cache) for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the APCu is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $(C)$ext_ini$(W) or $(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)/etc/php/$pv/cli/php.ini$(W)."
                     echo -e "\n$(R)$line$(N)" >> $itmp
@@ -685,7 +685,7 @@ ext_config_fix(){
                 else
                     plu='s' be=are ini_string_="$(listify_ C O ${inifiles1_[@]})" ini_string="$(listify_ C W ${inifiles1_[@]})"
                 fi
-                echo -e "\n   - $(O)Malicious configuration line in $ini_string_:" >> $itmp
+                echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
                 if (( $(${X[grep]} -Exi "$pattern" "$ext_ini" "/etc/php/$pv/cli/php.ini" | ${X[wc]} -l) == 0 )); then
                     infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the opcode cache for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the opcode cache is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $(C)$ext_ini$(W) or $(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)/etc/php/$pv/cli/php.ini$(W)."
                     echo -e "\n$(R)$line$(N)" >> $itmp
@@ -749,7 +749,7 @@ ext_config_fix(){
                 fi
                 mapfile -t lines< <(${X[grep]} "$ext" "$php_ini") # treat ALL lines containing "$ext"
                 if (( ${#lines[@]} )); then
-                    echo -e "\n   - $(O)Malicious configuration lines in $(C)$php_ini$(O):" >> $itmp
+                    echo -e "\n   - $(O)Invalid configuration lines in $(C)$php_ini$(O):" >> $itmp
                     for i in ${!lines[@]}; do
                         line="${lines[i]}"
                         key="$(varname "$line")"
