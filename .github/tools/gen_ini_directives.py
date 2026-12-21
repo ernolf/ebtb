@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build php.net/ini_directives.json from checkouts of php/doc-en and php/doc-extensions.
+"""Build php/ini_directives.json from checkouts of php/doc-en and php/doc-extensions.
 
 usage: gen_ini_directives.py [--extra <json>] <doc dir>... > ini_directives.json
 

@@ -14,7 +14,7 @@ INI_DIRECTIVES_BASHLIB=:
 
 declare -gA INI_DEFAULT INI_CHANGELOG
 # built daily from php/doc-en and php/doc-extensions by .github/workflows/ini-directives.yml
-data_load_ php.net/ini_directives.json php-data '.memory_limit | has("default")'
+data_load_ php/ini_directives.json php-data '.memory_limit | has("default")'
 # loaded here and not on the first call: ini_directives runs in command substitutions, where the arrays
 # would be lost after every call. @sh quotes every key and value, the name filter keeps the subscripts plain
 eval "$(${X[jq]} -r '

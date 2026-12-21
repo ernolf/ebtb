@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build php-src/ini_types.json from source trees of php-src, one per PHP minor version.
+"""Build php/ini_types.json from source trees of php-src, one per PHP minor version.
 
 usage: gen_ini_types.py <minor>=<php-src dir>... > ini_types.json
 
