@@ -238,7 +238,6 @@ ext_double_definitions(){
     local -i i rep
     local -a double_definitions failed_ini_files
     pv="$1" xtmp="$(tf)" itmp="$(tf)"
-    infstr="Extensions that are defined more than once are always a misconfiguration. While PHP itself simply takes the last value read for the extension, it interferes with the functionality of this script. The extension$plu that $be defined multiple times will therefore be commented out (not deleted) without further prompt, and marked with \"$(GRAY)# Commented out by php-updater script due to multiple definitions.$(W)\" This makes it possible for you to see exactly what happened in case you want to change things later on. The last definition is kept, so that PHP's behavior remains unchanged."
     errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line(s) manually and run this script again."
     for sapi in $(${X[phpquery]} -v $pv -S); do
         ini_file="/etc/php/$pv/$sapi/php.ini"
@@ -249,6 +248,7 @@ ext_double_definitions(){
             else
                 plu='' be='is'
             fi
+            infstr="Extensions that are defined more than once are always a misconfiguration. While PHP itself simply takes the last value read for the extension, it interferes with the functionality of this script. The extension$plu that $be defined multiple times will therefore be commented out (not deleted) without further prompt, and marked with \"$(GRAY)# Commented out by php-updater script due to multiple definitions.$(W)\" This makes it possible for you to see exactly what happened in case you want to change things later on. The last definition is kept, so that PHP's behavior remains unchanged."
             > $xtmp; > $itmp
             echo -e "\n   - $(O)Double definition$plu detected in $(C)$ini_file$(O):\n" >> $itmp
             for i in ${!double_definitions[@]}; do
@@ -305,7 +305,7 @@ ext_double_loaders(){
     ext_ini="/etc/php/$pv/mods-available/$ext.ini"
     [ -f "$ext_ini" ] || return
     xtmp="$(tf)" itmp="$(tf)"
-    pattern="^\s*(zend_)?extension\s*=\s*$ext[^_]*$"
+    pattern="^\s*(zend_)?extension\s*=\s*$ext([^_[:alnum:]][^_]*)?$"
     for sapi in $(${X[phpquery]} -v $pv -S); do
         if nonullglob "/etc/php/$pv/$sapi/conf.d/[0-9][0-9]-$ext.ini"; then
             ext_ini_lnk[$sapi]="$(echo /etc/php/$pv/$sapi/conf.d/[0-9][0-9]-$ext.ini)"
