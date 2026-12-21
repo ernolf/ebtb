@@ -29,7 +29,7 @@ list_installed_sapi(){
     if [ "$1" = 'quiet' ]; then
         q0='q0' bundle='' bool[quiet]=: f=''
     else
-        q0='' bumdle='bundle' bool[quiet]=_ f=f
+        q0='' bundle='bundle' bool[quiet]=_ f=f
     fi
     c2=28 c3=74 SAPI_A2=() SAPI_FPM=()
     $q0 detect_and_assign_extensions assign apache2
@@ -298,7 +298,7 @@ list_installed(){
         for pv in $(${X[phpquery]} -V | sort); do
             local -n EIBY4_pv=EIBY4_${pv//./}
             if (( ${#EIBY4_pv[@]} )); then
-                (( ${#EIBY4_pv[@]} == 1 )) || plu='s'
+                (( ${#EIBY4_pv[@]} == 1 )) && plu='' || plu='s'
                 o2; pf; Y;printf %s "php$pv$(f;o5;dY)\\module$plu installed by admin: "
                 C; for i in ${!EIBY4_pv[@]}; do
                     printf %s "${EIBY4_pv[i]} "
