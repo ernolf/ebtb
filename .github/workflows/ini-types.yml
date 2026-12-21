@@ -33,7 +33,8 @@ jobs:
           echo "$minor refs/heads/master" >> "$RUNNER_TEMP/refs"
           sort -V "$RUNNER_TEMP/refs" | awk '$1 + 0 >= 7 && (!($1 in ref) || $2 ~ /tags/) { ref[$1] = $2 } END { for (m in ref) print m, ref[m] }' \
             | sort -V | while read -r minor ref; do
-            git -C "$src/repo" fetch -q --depth 1 origin "$ref"
+            # auto maintenance runs detached and can rewrite .git/shallow while the next fetch reads it
+            git -C "$src/repo" fetch -q --no-auto-maintenance --depth 1 origin "$ref"
             mkdir "$src/$minor"
             git -C "$src/repo" archive FETCH_HEAD Zend main ext sapi | tar -x -C "$src/$minor"
             echo "$minor=$src/$minor (${ref##*/} $(git -C "$src/repo" rev-parse --short "FETCH_HEAD^{commit}"))" >> "$RUNNER_TEMP/sources"
