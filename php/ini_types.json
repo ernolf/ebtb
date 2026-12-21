@@ -1,0 +1,3836 @@
+{
+ "SMTP": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "allow_url_fopen": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "allow_url_include": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "arg_separator.input": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateStrNotEmpty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "arg_separator.output": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateStrNotEmpty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "assert.active": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  },
+  "8.3": {
+   "handler": "OnUpdateActiveBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  }
+ },
+ "assert.bail": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  },
+  "8.3": {
+   "handler": "OnUpdateBailBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  }
+ },
+ "assert.callback": {
+  "7.0": {
+   "handler": "OnChangeCallback",
+   "src": "ext/standard/assert.c",
+   "type": "unknown"
+  }
+ },
+ "assert.exception": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  },
+  "8.3": {
+   "handler": "OnUpdateExceptionBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  }
+ },
+ "assert.quiet_eval": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  },
+  "8.0": {
+   "type": null
+  }
+ },
+ "assert.warning": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  },
+  "8.3": {
+   "handler": "OnUpdateWarningBool",
+   "src": "ext/standard/assert.c",
+   "type": "bool"
+  }
+ },
+ "auto_append_file": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "auto_detect_line_endings": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/standard/file.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateBool",
+   "src": "ext/standard/file.c",
+   "type": "bool"
+  },
+  "8.1": {
+   "handler": "OnUpdateAutoDetectLineEndings",
+   "src": "ext/standard/file.c",
+   "type": "bool"
+  },
+  "8.7": {
+   "handler": "OnUpdateAutoDetectLineEndings",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "auto_globals_jit": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "auto_prepend_file": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "bcmath.scale": {
+  "7.0": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "ext/bcmath/bcmath.c",
+   "type": "integer"
+  },
+  "8.0": {
+   "handler": "OnUpdateScale",
+   "src": "ext/bcmath/bcmath.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateScale",
+   "src": "ext/bcmath/bcmath.c",
+   "type": "quantity"
+  }
+ },
+ "birdstep.max_links": {
+  "7.0": {
+   "handler": "cfg_get_long",
+   "src": "ext/odbc/birdstep.c",
+   "type": "integer"
+  },
+  "7.3": {
+   "type": null
+  }
+ },
+ "browscap": {
+  "7.0": {
+   "handler": "OnChangeBrowscap",
+   "src": "main/main.c",
+   "type": "unknown"
+  }
+ },
+ "cgi.check_shebang_line": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cgi.discard_path": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cgi.fix_pathinfo": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cgi.force_redirect": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cgi.nph": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cgi.redirect_status_env": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "string"
+  }
+ },
+ "cgi.rfc2616_headers": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "cli.pager": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/readline/readline_cli.c",
+   "type": "string"
+  }
+ },
+ "cli.prompt": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/readline/readline_cli.c",
+   "type": "string"
+  }
+ },
+ "cli_server.color": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cli/php_cli_server.c",
+   "type": "bool"
+  }
+ },
+ "com.allow_dcom": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "bool"
+  }
+ },
+ "com.autoregister_casesensitive": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "bool"
+  },
+  "7.4": {
+   "handler": "OnAutoregisterCasesensitive",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "bool"
+  }
+ },
+ "com.autoregister_typelib": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "bool"
+  }
+ },
+ "com.autoregister_verbose": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "bool"
+  }
+ },
+ "com.code_page": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "quantity"
+  }
+ },
+ "com.dotnet_version": {
+  "8.0": {
+   "handler": "NULL",
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "string"
+  }
+ },
+ "com.typelib_file": {
+  "7.0": {
+   "handler": "OnTypeLibFileUpdate",
+   "keywords": [
+    "case_insensitive",
+    "cis"
+   ],
+   "src": "ext/com_dotnet/com_extension.c",
+   "type": "custom"
+  }
+ },
+ "curl.cainfo": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/curl/interface.c",
+   "type": "string"
+  }
+ },
+ "date.default_latitude": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/date/php_date.c",
+   "type": "real"
+  }
+ },
+ "date.default_longitude": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/date/php_date.c",
+   "type": "real"
+  }
+ },
+ "date.sunrise_zenith": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/date/php_date.c",
+   "type": "real"
+  }
+ },
+ "date.sunset_zenith": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/date/php_date.c",
+   "type": "real"
+  }
+ },
+ "date.timezone": {
+  "7.0": {
+   "handler": "OnUpdate_date_timezone",
+   "src": "ext/date/php_date.c",
+   "type": "string"
+  }
+ },
+ "dba.default_handler": {
+  "7.0": {
+   "handler": "OnUpdateDefaultHandler",
+   "src": "ext/dba/dba.c",
+   "type": "string"
+  }
+ },
+ "default_charset": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "7.1": {
+   "handler": "OnUpdateDefaultCharset",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "default_mimetype": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "7.4": {
+   "handler": "OnUpdateDefaultMimeTye",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "default_socket_timeout": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/standard/file.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/standard/file.c",
+   "type": "quantity"
+  },
+  "8.7": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "disable_classes": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.5": {
+   "type": null
+  }
+ },
+ "disable_functions": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "display_errors": {
+  "7.0": {
+   "handler": "OnUpdateDisplayErrors",
+   "keywords": [
+    "on",
+    "stderr",
+    "stdout",
+    "true",
+    "yes"
+   ],
+   "parsers": [
+    "integer"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "display_startup_errors": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "doc_root": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStrNotEmpty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "docref_ext": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "docref_root": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "enable_dl": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "enable_post_data_reading": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "engine": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/apache2handler/php_functions.c",
+   "type": "bool"
+  }
+ },
+ "error_append_string": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "error_include_args": {
+  "8.6": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "error_log": {
+  "7.0": {
+   "handler": "OnUpdateErrorLog",
+   "keywords": [
+    ".",
+    "syslog"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  },
+  "8.2": {
+   "handler": "OnUpdateErrorLog",
+   "keywords": [
+    ".",
+    "nul",
+    "nul:",
+    "syslog"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "error_log_mode": {
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "error_prepend_string": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "error_reporting": {
+  "7.0": {
+   "handler": "OnUpdateErrorReporting",
+   "src": "Zend/zend.c",
+   "type": "integer"
+  }
+ },
+ "exif.decode_jis_intel": {
+  "7.0": {
+   "handler": "OnUpdateDecode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exif.decode_jis_motorola": {
+  "7.0": {
+   "handler": "OnUpdateDecode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exif.decode_unicode_intel": {
+  "7.0": {
+   "handler": "OnUpdateDecode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exif.decode_unicode_motorola": {
+  "7.0": {
+   "handler": "OnUpdateDecode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exif.encode_jis": {
+  "7.0": {
+   "handler": "OnUpdateEncode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exif.encode_unicode": {
+  "7.0": {
+   "handler": "OnUpdateEncode",
+   "src": "ext/exif/exif.c",
+   "type": "string"
+  }
+ },
+ "exit_on_timeout": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  },
+  "7.1": {
+   "type": null
+  }
+ },
+ "expose_php": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "extension_dir": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "fastcgi.error_header": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "sapi/fpm/fpm/fpm_main.c",
+   "type": "string"
+  }
+ },
+ "fastcgi.impersonate": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "fastcgi.logging": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/cgi/cgi_main.c",
+   "type": "bool"
+  }
+ },
+ "fastcgi.script_path_encoded": {
+  "8.5": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/fpm/fpm/fpm_main.c",
+   "type": "bool"
+  }
+ },
+ "fatal_error_backtraces": {
+  "8.5": {
+   "handler": "OnUpdateBool",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  }
+ },
+ "ffi.enable": {
+  "7.4": {
+   "handler": "OnUpdateFFIEnable",
+   "keywords": [
+    "preload"
+   ],
+   "parsers": [
+    "bool"
+   ],
+   "src": "ext/ffi/ffi.c",
+   "type": "custom"
+  }
+ },
+ "ffi.preload": {
+  "7.4": {
+   "handler": "OnUpdateString",
+   "src": "ext/ffi/ffi.c",
+   "type": "string"
+  }
+ },
+ "fiber.stack_size": {
+  "8.1": {
+   "handler": "OnUpdateFiberStackSize",
+   "src": "Zend/zend.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateFiberStackSize",
+   "src": "Zend/zend.c",
+   "type": "quantity"
+  }
+ },
+ "file_uploads": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "filter.default": {
+  "7.0": {
+   "handler": "UpdateDefaultFilter",
+   "src": "ext/filter/filter.c",
+   "type": "unknown"
+  }
+ },
+ "filter.default_flags": {
+  "7.0": {
+   "handler": "OnUpdateFlags",
+   "src": "ext/filter/filter.c",
+   "type": "integer"
+  }
+ },
+ "fpm.config": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "sapi/fpm/fpm/fpm_main.c",
+   "type": "string"
+  }
+ },
+ "from": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/standard/file.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStr",
+   "src": "ext/standard/file.c",
+   "type": "string"
+  }
+ },
+ "gd.jpeg_ignore_warning": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/gd/gd.c",
+   "type": "integer"
+  },
+  "8.6": {
+   "handler": "NULL",
+   "src": "ext/gd/gd.c",
+   "type": "bool"
+  }
+ },
+ "hard_timeout": {
+  "7.1": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "highlight.comment": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "highlight.default": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "highlight.html": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "highlight.keyword": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "highlight.string": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "html_errors": {
+  "7.0": {
+   "cli": "0",
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "ibase.allow_persistent": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "integer"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.dateformat": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.default_charset": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.default_db": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.default_password": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.default_user": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.max_links": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "integer"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.max_persistent": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "integer"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.timeformat": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "ibase.timestampformat": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/interbase/interbase.c",
+   "type": "string"
+  },
+  "7.4": {
+   "type": null
+  }
+ },
+ "iconv.input_encoding": {
+  "7.0": {
+   "handler": "OnUpdateInputEncoding",
+   "src": "ext/iconv/iconv.c",
+   "type": "string"
+  }
+ },
+ "iconv.internal_encoding": {
+  "7.0": {
+   "handler": "OnUpdateInternalEncoding",
+   "src": "ext/iconv/iconv.c",
+   "type": "string"
+  }
+ },
+ "iconv.output_encoding": {
+  "7.0": {
+   "handler": "OnUpdateOutputEncoding",
+   "src": "ext/iconv/iconv.c",
+   "type": "string"
+  }
+ },
+ "ignore_repeated_errors": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "ignore_repeated_source": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "ignore_user_abort": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "imap.enable_insecure_rsh": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/imap/php_imap.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "implicit_flush": {
+  "7.0": {
+   "cli": "1",
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "include_path": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "input_encoding": {
+  "7.0": {
+   "handler": "OnUpdateInputEncoding",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "internal_encoding": {
+  "7.0": {
+   "handler": "OnUpdateInternalEncoding",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "intl.default_locale": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/intl/php_intl.c",
+   "type": "string"
+  }
+ },
+ "intl.error_level": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/intl/php_intl.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/intl/php_intl.c",
+   "type": "quantity"
+  },
+  "8.5": {
+   "handler": "OnUpdateErrorLevel",
+   "src": "ext/intl/php_intl.c",
+   "type": "quantity"
+  }
+ },
+ "intl.use_exceptions": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/intl/php_intl.c",
+   "type": "bool"
+  }
+ },
+ "last_modified": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/apache2handler/php_functions.c",
+   "type": "bool"
+  }
+ },
+ "ldap.max_links": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/ldap/ldap.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/ldap/ldap.c",
+   "type": "quantity"
+  }
+ },
+ "log_errors": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "log_errors_max_len": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mail.add_x_header": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "mail.cr_lf_mode": {
+  "8.5": {
+   "handler": "OnUpdateMailCrLfMode",
+   "keywords": [
+    "crlf",
+    "lf",
+    "mixed",
+    "os"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "mail.force_extra_parameters": {
+  "7.0": {
+   "handler": "OnChangeMailForceExtra",
+   "src": "main/main.c",
+   "type": "unknown"
+  }
+ },
+ "mail.log": {
+  "7.0": {
+   "handler": "OnUpdateMailLog",
+   "keywords": [
+    "."
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  },
+  "8.2": {
+   "handler": "OnUpdateMailLog",
+   "keywords": [
+    ".",
+    "nul",
+    "nul:"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "mail.mixed_lf_and_crlf": {
+  "8.2": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "max_execution_time": {
+  "7.0": {
+   "cli": "0",
+   "handler": "OnUpdateTimeout",
+   "src": "main/main.c",
+   "type": "integer"
+  }
+ },
+ "max_file_uploads": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "integer"
+  }
+ },
+ "max_input_nesting_level": {
+  "7.0": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "max_input_time": {
+  "7.0": {
+   "cli": "-1",
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "cli": "-1",
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "max_input_vars": {
+  "7.0": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "max_memory_limit": {
+  "8.5": {
+   "handler": "OnChangeMaxMemoryLimit",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "max_multipart_body_parts": {
+  "8.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "integer"
+  }
+ },
+ "mbstring.detect_order": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_detect_order",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "unknown"
+  },
+  "8.0": {
+   "handler": "OnUpdate_mbstring_detect_order",
+   "keywords": [
+    "auto",
+    "pass"
+   ],
+   "src": "ext/mbstring/mbstring.c",
+   "type": "custom"
+  },
+  "8.3": {
+   "handler": "OnUpdate_mbstring_detect_order",
+   "keywords": [
+    "auto"
+   ],
+   "src": "ext/mbstring/mbstring.c",
+   "type": "custom"
+  }
+ },
+ "mbstring.encoding_translation": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_encoding_translation",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "bool"
+  }
+ },
+ "mbstring.func_overload": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "integer"
+  },
+  "8.0": {
+   "type": null
+  }
+ },
+ "mbstring.http_input": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_http_input",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "unknown"
+  },
+  "8.0": {
+   "handler": "OnUpdate_mbstring_http_input",
+   "keywords": [
+    "auto",
+    "pass"
+   ],
+   "src": "ext/mbstring/mbstring.c",
+   "type": "custom"
+  }
+ },
+ "mbstring.http_output": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_http_output",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "unknown"
+  },
+  "8.0": {
+   "handler": "OnUpdate_mbstring_http_output",
+   "keywords": [
+    "pass"
+   ],
+   "src": "ext/mbstring/mbstring.c",
+   "type": "custom"
+  }
+ },
+ "mbstring.http_output_conv_mimetypes": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_http_output_conv_mimetypes",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "unknown"
+  }
+ },
+ "mbstring.internal_encoding": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_internal_encoding",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "string"
+  }
+ },
+ "mbstring.language": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_language",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "unknown"
+  }
+ },
+ "mbstring.regex_retry_limit": {
+  "7.4": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "quantity"
+  }
+ },
+ "mbstring.regex_stack_limit": {
+  "7.3": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "quantity"
+  }
+ },
+ "mbstring.strict_detection": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "integer"
+  },
+  "7.3": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mbstring/mbstring.c",
+   "type": "bool"
+  }
+ },
+ "mbstring.substitute_character": {
+  "7.0": {
+   "handler": "OnUpdate_mbstring_substitute_character",
+   "keywords": [
+    "entity",
+    "long",
+    "none"
+   ],
+   "parsers": [
+    "integer"
+   ],
+   "src": "ext/mbstring/mbstring.c",
+   "type": "custom"
+  }
+ },
+ "mcrypt.algorithms_dir": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mcrypt/mcrypt.c",
+   "type": "string"
+  },
+  "7.2": {
+   "type": null
+  }
+ },
+ "mcrypt.modes_dir": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mcrypt/mcrypt.c",
+   "type": "string"
+  },
+  "7.2": {
+   "type": null
+  }
+ },
+ "memory_hard_limit_percent": {
+  "8.2": {
+   "handler": "OnChangeMemoryHardLimitPercent",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "memory_limit": {
+  "7.0": {
+   "handler": "OnChangeMemoryLimit",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnChangeMemoryLimit",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "mysqli.allow_local_infile": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "bool"
+  }
+ },
+ "mysqli.allow_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "bool"
+  }
+ },
+ "mysqli.default_host": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "string"
+  }
+ },
+ "mysqli.default_port": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "quantity"
+  },
+  "8.6": {
+   "handler": "OnUpdateDefaultPort",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  }
+ },
+ "mysqli.default_pw": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "string"
+  }
+ },
+ "mysqli.default_socket": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "string"
+  }
+ },
+ "mysqli.default_user": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "string"
+  }
+ },
+ "mysqli.local_infile_directory": {
+  "8.1": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "string"
+  }
+ },
+ "mysqli.max_links": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "quantity"
+  }
+ },
+ "mysqli.max_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "quantity"
+  }
+ },
+ "mysqli.reconnect": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "type": null
+  }
+ },
+ "mysqli.rollback_on_cached_plink": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqli/mysqli.c",
+   "type": "bool"
+  }
+ },
+ "mysqlnd.collect_memory_statistics": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "bool"
+  }
+ },
+ "mysqlnd.collect_statistics": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "bool"
+  }
+ },
+ "mysqlnd.debug": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "string"
+  }
+ },
+ "mysqlnd.debug_calloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.debug_ecalloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.debug_emalloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.debug_erealloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.debug_malloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.debug_realloc_fail_threshold": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.fetch_data_copy": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "bool"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "mysqlnd.log_mask": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "quantity"
+  }
+ },
+ "mysqlnd.mempool_default_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "quantity"
+  }
+ },
+ "mysqlnd.net_cmd_buffer_size": {
+  "7.0": {
+   "handler": "OnUpdateNetCmdBufferSize",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  }
+ },
+ "mysqlnd.net_read_buffer_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "quantity"
+  }
+ },
+ "mysqlnd.net_read_timeout": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "quantity"
+  }
+ },
+ "mysqlnd.sha256_server_public_key": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "string"
+  }
+ },
+ "mysqlnd.trace_alloc": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/mysqlnd/php_mysqlnd.c",
+   "type": "string"
+  }
+ },
+ "oci8.connection_class": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/oci8/oci8.c",
+   "type": "string"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.default_prefetch": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.events": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/oci8/oci8.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.max_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.old_oci_close_semantics": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/oci8/oci8.c",
+   "type": "bool"
+  },
+  "8.1": {
+   "handler": "OnUpdateOldCloseSemantics",
+   "src": "ext/oci8/oci8.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.persistent_timeout": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.ping_interval": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.prefetch_lob_size": {
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.privileged_connect": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/oci8/oci8.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "oci8.statement_cache_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/oci8/oci8.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "odbc.allow_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateBool",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "bool"
+  }
+ },
+ "odbc.check_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateBool",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "bool"
+  }
+ },
+ "odbc.default_cursortype": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "quantity"
+  }
+ },
+ "odbc.default_db": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "string"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "odbc.default_pw": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "string"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "odbc.default_user": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "string"
+  },
+  "8.4": {
+   "type": null
+  }
+ },
+ "odbc.defaultbinmode": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "quantity"
+  }
+ },
+ "odbc.defaultlrl": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "quantity"
+  }
+ },
+ "odbc.max_links": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "quantity"
+  }
+ },
+ "odbc.max_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/odbc/php_odbc.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.blacklist_filename": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.cache_id": {
+  "7.4": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.consistency_checks": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.1": {
+   "handler": "OnUpdateConsistencyChecks",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.3": {
+   "type": null
+  }
+ },
+ "opcache.dups_fix": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.enable": {
+  "7.0": {
+   "handler": "OnEnable",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.enable_cli": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.enable_file_override": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.error_log": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.fast_shutdown": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "type": null
+  }
+ },
+ "opcache.file_cache": {
+  "7.0": {
+   "handler": "OnUpdateFileCache",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.file_cache_consistency_checks": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.file_cache_fallback": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.file_cache_only": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.file_cache_read_only": {
+  "8.5": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.file_update_protection": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.force_restart_timeout": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.huge_code_pages": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.inherited_hack": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  },
+  "7.3": {
+   "type": null
+  }
+ },
+ "opcache.interned_strings_buffer": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateInternedStringsBuffer",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit": {
+  "8.0": {
+   "handler": "OnUpdateJit",
+   "keywords": [
+    "0",
+    "1",
+    "disable",
+    "false",
+    "function",
+    "no",
+    "off",
+    "on",
+    "tracing",
+    "true",
+    "yes"
+   ],
+   "parsers": [
+    "integer"
+   ],
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "custom"
+  }
+ },
+ "opcache.jit_bisect_limit": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_blacklist_root_trace": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_blacklist_side_trace": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_buffer_size": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_debug": {
+  "8.0": {
+   "handler": "OnUpdateJitDebug",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateJitDebug",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_hot_func": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_hot_loop": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_hot_return": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_hot_side_exit": {
+  "8.0": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCounter",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_exit_counters": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_loop_unrolls": {
+  "8.0": {
+   "handler": "OnUpdateUnrollL",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateUnrollL",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_polymorphic_calls": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_recursive_calls": {
+  "8.0": {
+   "handler": "OnUpdateUnrollC",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateUnrollC",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_recursive_returns": {
+  "8.0": {
+   "handler": "OnUpdateUnrollR",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateUnrollR",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_root_traces": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_side_traces": {
+  "8.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_max_trace_length": {
+  "8.3": {
+   "handler": "OnUpdateMaxTraceLength",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.jit_prof_threshold": {
+  "8.0": {
+   "handler": "OnUpdateReal",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "real"
+  }
+ },
+ "opcache.lockfile_path": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.log_verbosity_level": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.max_accelerated_files": {
+  "7.0": {
+   "handler": "OnUpdateMaxAcceleratedFiles",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  }
+ },
+ "opcache.max_file_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.max_wasted_percentage": {
+  "7.0": {
+   "handler": "OnUpdateMaxWastedPercentage",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  }
+ },
+ "opcache.memory_consumption": {
+  "7.0": {
+   "handler": "OnUpdateMemoryConsumption",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  }
+ },
+ "opcache.mmap_base": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.opt_debug_level": {
+  "7.1": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.optimization_level": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.preferred_memory_model": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.preload": {
+  "7.4": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.preload_user": {
+  "7.4": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.protect_memory": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.record_warnings": {
+  "8.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.restrict_api": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "string"
+  }
+ },
+ "opcache.revalidate_freq": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "quantity"
+  }
+ },
+ "opcache.revalidate_path": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.save_comments": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.use_cwd": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.validate_permission": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.validate_root": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "opcache.validate_timestamps": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/opcache/zend_accelerator_module.c",
+   "type": "bool"
+  }
+ },
+ "open_basedir": {
+  "7.0": {
+   "handler": "OnUpdateBaseDir",
+   "keywords": [
+    "."
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  },
+  "8.2": {
+   "handler": "OnUpdateBaseDir",
+   "keywords": [
+    ".",
+    "nul",
+    "nul:"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "openssl.cafile": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/openssl/openssl.c",
+   "type": "string"
+  }
+ },
+ "openssl.capath": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/openssl/openssl.c",
+   "type": "string"
+  }
+ },
+ "openssl.libctx": {
+  "8.5": {
+   "handler": "OnUpdateLibCtx",
+   "keywords": [
+    "custom",
+    "default"
+   ],
+   "src": "ext/openssl/openssl.c",
+   "type": "custom"
+  }
+ },
+ "output_buffering": {
+  "7.0": {
+   "cli": "0",
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "cli": "0",
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "output_encoding": {
+  "7.0": {
+   "handler": "OnUpdateOutputEncoding",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "output_handler": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStrNotEmpty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "pcre.backtrack_limit": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "integer"
+  },
+  "7.3": {
+   "handler": "OnUpdateBacktrackLimit",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateBacktrackLimit",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "quantity"
+  }
+ },
+ "pcre.jit": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "bool"
+  },
+  "7.3": {
+   "handler": "OnUpdateJit",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "bool"
+  }
+ },
+ "pcre.recursion_limit": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "integer"
+  },
+  "7.3": {
+   "handler": "OnUpdateRecursionLimit",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateRecursionLimit",
+   "src": "ext/pcre/php_pcre.c",
+   "type": "quantity"
+  }
+ },
+ "pdo_mysql.debug": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/pdo_mysql/pdo_mysql.c",
+   "type": "string"
+  }
+ },
+ "pdo_mysql.default_socket": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "ext/pdo_mysql/pdo_mysql.c",
+   "type": "string"
+  }
+ },
+ "pdo_odbc.connection_pooling": {
+  "7.0": {
+   "handler": "cfg_get_string",
+   "src": "ext/pdo_odbc/pdo_odbc.c",
+   "type": "string"
+  }
+ },
+ "pdo_odbc.db2_instance_name": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "ext/pdo_odbc/pdo_odbc.c",
+   "type": "string"
+  },
+  "8.0": {
+   "type": null
+  }
+ },
+ "pgsql.allow_persistent": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "bool"
+  }
+ },
+ "pgsql.auto_reset_persistent": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "bool"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "quantity"
+  }
+ },
+ "pgsql.ignore_notice": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "bool"
+  }
+ },
+ "pgsql.log_notice": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "bool"
+  }
+ },
+ "pgsql.max_links": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "quantity"
+  }
+ },
+ "pgsql.max_persistent": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/pgsql/pgsql.c",
+   "type": "quantity"
+  }
+ },
+ "phar.cache_list": {
+  "7.0": {
+   "handler": "phar_ini_cache_list",
+   "src": "ext/phar/phar.c",
+   "type": "unknown"
+  }
+ },
+ "phar.readonly": {
+  "7.0": {
+   "handler": "phar_ini_modify_handler",
+   "src": "ext/phar/phar.c",
+   "type": "bool"
+  }
+ },
+ "phar.require_hash": {
+  "7.0": {
+   "handler": "phar_ini_modify_handler",
+   "src": "ext/phar/phar.c",
+   "type": "bool"
+  }
+ },
+ "phpdbg.auth": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "sapi/phpdbg/phpdbg_rinit_hook.c",
+   "type": "string"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "phpdbg.eol": {
+  "7.0": {
+   "handler": "OnUpdateEol",
+   "src": "sapi/phpdbg/phpdbg.c",
+   "type": "unknown"
+  },
+  "7.4": {
+   "handler": "OnUpdateEol",
+   "keywords": [
+    "cr",
+    "crlf",
+    "dos",
+    "lf",
+    "mac",
+    "unix"
+   ],
+   "src": "sapi/phpdbg/phpdbg.c",
+   "type": "custom"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "phpdbg.path": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "sapi/phpdbg/phpdbg.c",
+   "type": "string"
+  },
+  "8.1": {
+   "type": null
+  }
+ },
+ "post_max_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "precision": {
+  "7.0": {
+   "handler": "OnSetPrecision",
+   "src": "main/main.c",
+   "type": "integer"
+  }
+ },
+ "realpath_cache_size": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "realpath_cache_ttl": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "register_argc_argv": {
+  "7.0": {
+   "cli": "1",
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  },
+  "8.5": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "report_memleaks": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  },
+  "8.5": {
+   "handler": "OnUpdateReportMemleaks",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "report_zend_debug": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "request_order": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "sendmail_from": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "unknown"
+  }
+ },
+ "sendmail_path": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "serialize_precision": {
+  "7.0": {
+   "handler": "OnUpdateLongGEZero",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "7.1": {
+   "handler": "OnSetSerializePrecision",
+   "src": "main/main.c",
+   "type": "integer"
+  }
+ },
+ "session.auto_start": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.cache_expire": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  }
+ },
+ "session.cache_limiter": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateSessionStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.cookie_domain": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateSessionStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.7": {
+   "handler": "OnUpdateSessionCookieDomain",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.cookie_httponly": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.cookie_lifetime": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateCookieLifetime",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateCookieLifetime",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  },
+  "8.6": {
+   "handler": "OnUpdateCookieLifetime",
+   "parsers": [
+    "numeric",
+    "quantity"
+   ],
+   "src": "ext/session/session.c",
+   "type": "numeric"
+  }
+ },
+ "session.cookie_partitioned": {
+  "8.5": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.cookie_path": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateSessionStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.7": {
+   "handler": "OnUpdateSessionCookiePath",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.cookie_samesite": {
+  "7.3": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateSessionStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateSessionSameSite",
+   "keywords": [
+    "lax",
+    "none",
+    "strict"
+   ],
+   "src": "ext/session/session.c",
+   "type": "custom"
+  }
+ },
+ "session.cookie_secure": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.entropy_file": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "7.1": {
+   "type": null
+  }
+ },
+ "session.entropy_length": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.1": {
+   "type": null
+  }
+ },
+ "session.gc_divisor": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "handler": "OnUpdateSessionDivisor",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  }
+ },
+ "session.gc_maxlifetime": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  }
+ },
+ "session.gc_probability": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionLong",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  },
+  "8.4": {
+   "handler": "OnUpdateSessionGcProbability",
+   "src": "ext/session/session.c",
+   "type": "quantity"
+  }
+ },
+ "session.hash_bits_per_character": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  },
+  "7.1": {
+   "type": null
+  }
+ },
+ "session.hash_function": {
+  "7.0": {
+   "handler": "OnUpdateHashFunc",
+   "keywords": [
+    "md5",
+    "sha1"
+   ],
+   "parsers": [
+    "integer"
+   ],
+   "src": "ext/session/session.c",
+   "type": "custom"
+  },
+  "7.1": {
+   "type": null
+  }
+ },
+ "session.lazy_write": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateLazyWrite",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.name": {
+  "7.0": {
+   "handler": "OnUpdateName",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.referer_check": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.4": {
+   "handler": "OnUpdateRefererCheck",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.save_handler": {
+  "7.0": {
+   "handler": "OnUpdateSaveHandler",
+   "src": "ext/session/session.c",
+   "type": "unknown"
+  }
+ },
+ "session.save_path": {
+  "7.0": {
+   "handler": "OnUpdateSaveDir",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.serialize_handler": {
+  "7.0": {
+   "handler": "OnUpdateSerializer",
+   "src": "ext/session/session.c",
+   "type": "unknown"
+  }
+ },
+ "session.sid_bits_per_character": {
+  "7.1": {
+   "handler": "OnUpdateSidBits",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  }
+ },
+ "session.sid_length": {
+  "7.1": {
+   "handler": "OnUpdateSidLength",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  }
+ },
+ "session.trans_sid_hosts": {
+  "7.1": {
+   "handler": "OnUpdateSessionHosts",
+   "src": "ext/standard/url_scanner_ex.c",
+   "type": "unknown"
+  },
+  "7.4": {
+   "handler": "OnUpdateSessionHosts",
+   "src": "ext/standard/url_scanner_ex.re",
+   "type": "unknown"
+  }
+ },
+ "session.trans_sid_tags": {
+  "7.1": {
+   "handler": "OnUpdateSessionTags",
+   "src": "ext/standard/url_scanner_ex.c",
+   "type": "unknown"
+  },
+  "7.4": {
+   "handler": "OnUpdateSessionTags",
+   "src": "ext/standard/url_scanner_ex.re",
+   "type": "unknown"
+  }
+ },
+ "session.upload_progress.cleanup": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.upload_progress.enabled": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.upload_progress.freq": {
+  "7.0": {
+   "handler": "OnUpdateRfc1867Freq",
+   "src": "ext/session/session.c",
+   "type": "integer"
+  }
+ },
+ "session.upload_progress.min_freq": {
+  "7.0": {
+   "handler": "OnUpdateReal",
+   "src": "ext/session/session.c",
+   "type": "real"
+  }
+ },
+ "session.upload_progress.name": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.upload_progress.prefix": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/session/session.c",
+   "type": "string"
+  },
+  "8.5": {
+   "handler": "OnUpdateStr",
+   "src": "ext/session/session.c",
+   "type": "string"
+  }
+ },
+ "session.use_cookies": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.use_only_cookies": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "handler": "OnUpdateUseOnlyCookies",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.use_strict_mode": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "session.use_trans_sid": {
+  "7.0": {
+   "handler": "OnUpdateTransSid",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "8.2": {
+   "handler": "OnUpdateSessionBool",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  },
+  "8.4": {
+   "handler": "OnUpdateUseTransSid",
+   "src": "ext/session/session.c",
+   "type": "bool"
+  }
+ },
+ "short_open_tag": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "smtp_port": {
+  "7.0": {
+   "handler": "NULL",
+   "src": "main/main.c",
+   "type": "unknown"
+  }
+ },
+ "soap.wsdl_cache": {
+  "7.0": {
+   "handler": "OnUpdateCacheMode",
+   "src": "ext/soap/soap.c",
+   "type": "integer"
+  }
+ },
+ "soap.wsdl_cache_dir": {
+  "7.0": {
+   "handler": "OnUpdateCacheDir",
+   "src": "ext/soap/soap.c",
+   "type": "string"
+  }
+ },
+ "soap.wsdl_cache_enabled": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "ext/soap/soap.c",
+   "type": "bool"
+  }
+ },
+ "soap.wsdl_cache_limit": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/soap/soap.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/soap/soap.c",
+   "type": "quantity"
+  }
+ },
+ "soap.wsdl_cache_ttl": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/soap/soap.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/soap/soap.c",
+   "type": "quantity"
+  }
+ },
+ "sql.safe_mode": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  },
+  "7.2": {
+   "type": null
+  }
+ },
+ "sqlite3.defensive": {
+  "7.1": {
+   "handler": "OnUpdateBool",
+   "src": "ext/sqlite3/sqlite3.c",
+   "type": "bool"
+  }
+ },
+ "sqlite3.extension_dir": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/sqlite3/sqlite3.c",
+   "type": "string"
+  },
+  "8.7": {
+   "handler": "OnUpdateStr",
+   "src": "ext/sqlite3/sqlite3.c",
+   "type": "string"
+  }
+ },
+ "sys_temp_dir": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStrNotEmpty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "syslog.facility": {
+  "7.3": {
+   "handler": "OnSetFacility",
+   "keywords": [
+    "auth",
+    "authpriv",
+    "cron",
+    "daemon",
+    "ftp",
+    "kern",
+    "local0",
+    "local1",
+    "local2",
+    "local3",
+    "local4",
+    "local5",
+    "local6",
+    "local7",
+    "log_auth",
+    "log_authpriv",
+    "log_cron",
+    "log_daemon",
+    "log_ftp",
+    "log_internal_mark",
+    "log_kern",
+    "log_local0",
+    "log_local1",
+    "log_local2",
+    "log_local3",
+    "log_local4",
+    "log_local5",
+    "log_local6",
+    "log_local7",
+    "log_lpr",
+    "log_mail",
+    "log_news",
+    "log_syslog",
+    "log_user",
+    "log_uucp",
+    "lpr",
+    "mail",
+    "mark",
+    "news",
+    "security",
+    "syslog",
+    "user",
+    "uucp"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  },
+  "8.3": {
+   "handler": "OnSetFacility",
+   "keywords": [
+    "auth",
+    "authpriv",
+    "cron",
+    "daemon",
+    "ftp",
+    "kern",
+    "local0",
+    "local1",
+    "local2",
+    "local3",
+    "local4",
+    "local5",
+    "local6",
+    "local7",
+    "log_auth",
+    "log_authpriv",
+    "log_cron",
+    "log_daemon",
+    "log_ftp",
+    "log_internal_mark",
+    "log_kern",
+    "log_local0",
+    "log_local1",
+    "log_local2",
+    "log_local3",
+    "log_local4",
+    "log_local5",
+    "log_local6",
+    "log_local7",
+    "log_lpr",
+    "log_mail",
+    "log_news",
+    "log_syslog",
+    "log_user",
+    "log_uucp",
+    "lpr",
+    "mail",
+    "mark",
+    "news",
+    "security",
+    "syslog",
+    "uucp"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "syslog.filter": {
+  "7.3": {
+   "handler": "OnSetLogFilter",
+   "keywords": [
+    "all",
+    "ascii",
+    "no-ctrl",
+    "raw"
+   ],
+   "src": "main/main.c",
+   "type": "custom"
+  }
+ },
+ "syslog.ident": {
+  "7.3": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "sysvshm.init_mem": {
+  "7.0": {
+   "handler": "cfg_get_long",
+   "src": "ext/sysvshm/sysvshm.c",
+   "type": "integer"
+  }
+ },
+ "tidy.clean_output": {
+  "7.0": {
+   "handler": "php_tidy_set_clean_output",
+   "src": "ext/tidy/tidy.c",
+   "type": "bool"
+  }
+ },
+ "tidy.default_config": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/tidy/tidy.c",
+   "type": "string"
+  }
+ },
+ "track_errors": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  },
+  "8.0": {
+   "type": null
+  }
+ },
+ "unserialize_callback_func": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStr",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "unserialize_max_depth": {
+  "7.4": {
+   "handler": "OnUpdateLong",
+   "src": "ext/standard/var.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/standard/var.c",
+   "type": "quantity"
+  }
+ },
+ "upload_max_filesize": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "upload_tmp_dir": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "url_rewriter.hosts": {
+  "7.1": {
+   "handler": "OnUpdateOutputHosts",
+   "src": "ext/standard/url_scanner_ex.c",
+   "type": "unknown"
+  },
+  "7.4": {
+   "handler": "OnUpdateOutputHosts",
+   "src": "ext/standard/url_scanner_ex.re",
+   "type": "unknown"
+  }
+ },
+ "url_rewriter.tags": {
+  "7.0": {
+   "handler": "OnUpdateTags",
+   "src": "ext/standard/url_scanner_ex.c",
+   "type": "unknown"
+  },
+  "7.1": {
+   "handler": "OnUpdateOutputTags",
+   "src": "ext/standard/url_scanner_ex.c",
+   "type": "unknown"
+  },
+  "7.4": {
+   "handler": "OnUpdateOutputTags",
+   "src": "ext/standard/url_scanner_ex.re",
+   "type": "unknown"
+  }
+ },
+ "user_agent": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "ext/standard/file.c",
+   "type": "string"
+  },
+  "8.6": {
+   "handler": "OnUpdateStr",
+   "src": "ext/standard/file.c",
+   "type": "string"
+  }
+ },
+ "user_dir": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "user_ini.cache_ttl": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "user_ini.filename": {
+  "7.0": {
+   "handler": "OnUpdateString",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "variables_order": {
+  "7.0": {
+   "handler": "OnUpdateStringUnempty",
+   "src": "main/main.c",
+   "type": "string"
+  }
+ },
+ "windows.show_crt_warning": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "xbithack": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "sapi/apache2handler/php_functions.c",
+   "type": "bool"
+  }
+ },
+ "xmlrpc_error_number": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "main/main.c",
+   "type": "quantity"
+  }
+ },
+ "xmlrpc_errors": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "main/main.c",
+   "type": "bool"
+  }
+ },
+ "zend.assertions": {
+  "7.0": {
+   "handler": "OnUpdateAssertions",
+   "src": "Zend/zend.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateAssertions",
+   "src": "Zend/zend.c",
+   "type": "quantity"
+  }
+ },
+ "zend.detect_unicode": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  }
+ },
+ "zend.enable_gc": {
+  "7.0": {
+   "handler": "OnUpdateGCEnabled",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  }
+ },
+ "zend.exception_ignore_args": {
+  "7.4": {
+   "handler": "OnUpdateBool",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  }
+ },
+ "zend.exception_string_param_max_len": {
+  "8.0": {
+   "handler": "OnSetExceptionStringParamMaxLen",
+   "src": "Zend/zend.c",
+   "type": "integer"
+  }
+ },
+ "zend.max_allowed_stack_size": {
+  "8.3": {
+   "handler": "OnUpdateMaxAllowedStackSize",
+   "src": "Zend/zend.c",
+   "type": "quantity"
+  }
+ },
+ "zend.multibyte": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  }
+ },
+ "zend.reserved_stack_size": {
+  "8.3": {
+   "handler": "OnUpdateReservedStackSize",
+   "src": "Zend/zend.c",
+   "type": "quantity"
+  }
+ },
+ "zend.script_encoding": {
+  "7.0": {
+   "handler": "OnUpdateScriptEncoding",
+   "src": "Zend/zend.c",
+   "type": "unknown"
+  }
+ },
+ "zend.signal_check": {
+  "7.0": {
+   "handler": "OnUpdateBool",
+   "src": "Zend/zend.c",
+   "type": "bool"
+  },
+  "8.7": {
+   "type": null
+  }
+ },
+ "zlib.output_compression": {
+  "7.0": {
+   "handler": "OnUpdate_zlib_output_compression",
+   "keywords": [
+    "off",
+    "on"
+   ],
+   "parsers": [
+    "integer"
+   ],
+   "src": "ext/zlib/zlib.c",
+   "type": "custom"
+  },
+  "8.2": {
+   "handler": "OnUpdate_zlib_output_compression",
+   "keywords": [
+    "off",
+    "on"
+   ],
+   "parsers": [
+    "quantity"
+   ],
+   "src": "ext/zlib/zlib.c",
+   "type": "custom"
+  }
+ },
+ "zlib.output_compression_level": {
+  "7.0": {
+   "handler": "OnUpdateLong",
+   "src": "ext/zlib/zlib.c",
+   "type": "integer"
+  },
+  "8.2": {
+   "handler": "OnUpdateLong",
+   "src": "ext/zlib/zlib.c",
+   "type": "quantity"
+  }
+ },
+ "zlib.output_handler": {
+  "7.0": {
+   "handler": "OnUpdate_zlib_output_handler",
+   "src": "ext/zlib/zlib.c",
+   "type": "string"
+  }
+ }
+}
