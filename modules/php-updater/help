@@ -170,7 +170,7 @@ $(separator --sanitized dP)
 
   $(Y)You should uninstall all meta- and dependency packages.
 
-  $(format_string "Metapackages, when installed, guarantee that at least one of the four server-side versions of the PHP interpreter is installed." 2 W)
+  $(W; format_string "Metapackages, when installed, guarantee that at least one of the four server-side versions of the PHP interpreter is installed." 2)
   $(W)Removing such a package won't remove PHP from your system.
 
   $(W)Dependency packages are dependent on the latest stable PHP version.
