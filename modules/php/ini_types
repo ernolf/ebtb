@@ -1,0 +1,34 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${INI_TYPES_BASHLIB:-_} && return
+INI_TYPES_BASHLIB=:
+
+. <(lrequire data)
+
+# built daily from the php-src source of every PHP minor by .github/workflows/ini-types.yml
+data_load_ php/ini_types.json php-data '.output_buffering."8.2".type == "quantity"'
+INI_TYPES_JSON="$DATA_JSON"
+
+# ini_types <php version>
+# one line per directive php-src declares in that version: name, type, keywords, parsers, cli, handler, src,
+# tab separated, lists comma separated, "-" for an empty field (read with IFS=$'\t' would merge empty fields).
+# The record of a directive is the latest one listed for a minor up to the version; the minors are compared
+# as numbers, as 8.10 would sort before 8.2 as text. A directive that is not declared (PECL, removed) has no line.
+ini_types(){
+    [ -n "$1" ] || return 1
+    ${X[jq]} -r --arg pv "$1" '
+        ($pv | split(".") | map(tonumber)) as $v
+        | to_entries[] | .key as $name
+        | [.value | to_entries[] | .k = (.key | split(".") | map(tonumber)) | select(.k <= $v)]
+        | sort_by(.k) | last // empty | .value | select(.type != null)
+        | [$name, .type, ((.keywords // []) | join(",")), ((.parsers // []) | join(",")),
+           (if has("cli") then (if .cli == "" then "\"\"" else .cli end) else "" end), (.handler // ""), (.src // "")]
+        | map(if . == "" then "-" else . end) | @tsv' <<<"$INI_TYPES_JSON" 2>$NUL
+}
