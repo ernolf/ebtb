@@ -47,6 +47,11 @@ message_(){
     fi
 }
 
+# the one wording for every message that leaves a change of a line to the admin
+editor_of_choice_(){
+    printf '%s' "in an editor of your choice"
+}
+
 detect_(){
     required_args 2 "$@"
     local selector ini_file
@@ -102,8 +107,8 @@ check_invalid_sections(){
     local -i line
     local -a invalid_sections failed_ini_files
     pv="$1" xtmp="$(tf)" itmp="$(tf)"
-    infstr="Section titles in a PHP configuration (.ini) file must always be enclosed in square brackets ('[' and ']') without additional content outside these brackets. Invalid section titles might result from manual changes or file corruption. You can either fix these issues manually and restart this script or allow the script to correct the invalid section titles by adding missing brackets where required. This change will ensure the file is parsed correctly."
-    errstr="This has been recognized as an error, but the attempt to fix it failed. No working routine for fixing this specific error has been implemented yet. Please correct the corresponding line manually and run this script again."
+    infstr="Section titles in a PHP configuration (.ini) file must always be enclosed in square brackets ('[' and ']') without additional content outside these brackets. Invalid section titles might result from manual changes or file corruption. You can either fix these issues manually $(editor_of_choice_) and restart this script or allow the script to correct the invalid section titles by adding missing brackets where required. This change will ensure the file is parsed correctly."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. No working routine for fixing this specific error has been implemented yet. Please correct the corresponding line manually $(editor_of_choice_) and run this script again."
     for sapi in $(${X[phpquery]} -v "$pv" -S); do
         ini_file="/etc/php/$pv/$sapi/php.ini"
         mapfile -t invalid_sections < <(detect_ invalid_sections "$ini_file")
@@ -188,10 +193,14 @@ detect_scanner_words(){
 
 # Sorts the lines of detect_scanner_words by what the directive makes of the word, after the record php-src
 # declares for it in this version (ini_types, built from the handler of every directive):
-#   zero     quoted word on a number directive: read as a number without leading digits, i.e. 0
-#   comment  quoted word on a numeric directive: rejected, the value set before stays
-#   report   as zero, but on a directive this script leaves to the admin
+#   zero     quoted false, off, no, none or null on a number directive: read as a number without leading
+#            digits, the same as 0, which is also what the word means without quotes
+#   choose   quoted true, on or yes on a number directive, where PHP reads 0 but the word means 1, and any
+#            quoted word on memory_limit and opcache.jit: the admin chooses the value
+#   comment  quoted word that the directive rejects or ignores, so that its default applies
 #   quote    unquoted word that the scanner turns into "", where the directive means the word itself
+# mbstring.substitute_character and opcache.jit take a number only if strtol() consumes the whole text, so a
+# word is not 0 for them, unlike for the other custom directives with a number fallback.
 # Directives php-src does not declare (PECL, removed) and quoted keywords of the directive are left alone,
 # as well as a directive in cli/ that php-cli sets itself (HARDCODED_INI, it overrides php.ini).
 # Expects the records in the associative arrays itype, ikeywords, iparsers and icli of the caller.
@@ -204,7 +213,8 @@ classify_scanner_words(){
         lw="${w,,}" class=''
         if [ "$q" = "-" ]; then
             case "$key:$lw" in
-                session.cookie_samesite:none|mbstring.substitute_character:none) class=quote
+                session.cookie_samesite:none|mbstring.substitute_character:none)
+                    class=quote
             esac
         else
             case "${itype["$key"]}" in
@@ -216,18 +226,343 @@ classify_scanner_words(){
                     ;;
                 custom)
                     if [[ ",${ikeywords["$key"]}," != *",$lw,"* ]]; then
-                        case ",${iparsers["$key"]}," in
-                            *,numeric,*)
-                                class=comment ;;
-                            *,quantity,*|*,integer,*)
-                                class=zero
+                        case "$key" in
+                            mbstring.substitute_character)
+                                class=comment
+                                ;;
+                            opcache.jit)
+                                class=choose
+                                ;;
+                            *)
+                                case ",${iparsers["$key"]}," in
+                                    *,numeric,*)
+                                        class=comment
+                                        ;;
+                                    *,quantity,*|*,integer,*)
+                                        class=zero
+                                esac
                         esac
                     fi
             esac
-            [[ "$class" == "zero" && "$key" == "memory_limit" ]] && class=report
+            if [ "$class" = "zero" ]; then
+                case "$key:$lw" in
+                    memory_limit:*|*:true|*:on|*:yes)
+                        class=choose
+                esac
+            fi
         fi
         [ -n "$class" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$class" "$file" "$n" "$key" "$q" "$w" "$raw"
     done < <(detect_scanner_words "$pv")
+}
+
+# comment_out_expr_ <line> <reason> [<on> <off>]
+# The one sed -E expression ext_config comments out a line with: a ; in front and a marker at the end, so the admin
+# can find the line later. The marker starts with ; as well: once the ; in front is removed, PHP would read a # and
+# all after it as part of the value. on and off wrap the added parts, the FIX preview passes colors, the fix passes nothing.
+# reason is fixed text of this module and must not contain /, & or \.
+comment_out_expr_(){
+    printf '%s' "${1}s/^(.*)\$/${3:-};${4:-}\\1${3:-} ; Commented out by php-updater script ${2}.${4:-}/"
+}
+
+# scanner_value_hint_ <kind>
+# what a value of that kind looks like, for the prompt and for the message on a rejected value
+scanner_value_hint_(){
+    case "$1" in
+        integer)
+            printf '%s' "a whole number, such as 0 or 100"
+            ;;
+        quantity)
+            printf '%s' "a whole number, optionally followed by K, M or G, such as 128M"
+            ;;
+        real)
+            printf '%s' "a number, such as 0.5"
+            ;;
+        memory)
+            printf '%s' "-1 for no limit, or a size with K, M or G, such as 512M"
+            ;;
+        char)
+            printf '%s' "the number of a character, written in decimal, such as 63 for ?"
+            ;;
+        jit)
+            # php-src rejects the trigger 4 (functions tagged @jit in doc comments) from PHP 8.2 on
+            if scanner_pv_ge_ 8.2; then
+                printf '%s' "a JIT mode number of up to four digits CRTO, such as 1254: C 0 or 1, R 0 to 2, T 0 to 3 or 5, O 1 to 5"
+            else
+                printf '%s' "a JIT mode number of up to four digits CRTO, such as 1254: C 0 or 1, R 0 to 2, T 0 to 5, O 1 to 5"
+            fi
+    esac
+}
+
+# scanner_pv_ge_ <major.minor>
+# true if pv of the caller is that version or a later one, compared as numbers
+scanner_pv_ge_(){
+    local -i major minor want_major want_minor
+    IFS=. read -r major minor <<<"$pv"
+    IFS=. read -r want_major want_minor <<<"$1"
+    (( major > want_major || ( major == want_major && minor >= want_minor ) ))
+}
+
+# scanner_value_valid_ <kind> <value>
+# Accepts only values that PHP reads as written in every version, the subset without signs where no negative
+# value is meant and without leading zeros: from PHP 8.2 on, a quantity with a leading 0 is read as octal.
+# The value is written into the configuration file with sed, so nothing outside these patterns may pass.
+scanner_value_valid_(){
+    local kind value
+    local -i num
+    kind="$1" value="$2"
+    case "$kind" in
+        integer)
+            [[ "$value" =~ ^-?(0|[1-9][0-9]*)$ ]]
+            ;;
+        quantity)
+            [[ "$value" =~ ^-?(0|[1-9][0-9]*)[KkMmGg]?$ ]]
+            ;;
+        real)
+            [[ "$value" =~ ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$ ]]
+            ;;
+        memory)
+            # a bare number would be bytes, never what is meant for a memory limit
+            [[ "$value" =~ ^(-1|[1-9][0-9]*[KkMmGg])$ ]]
+            ;;
+        char)
+            # strtol() with base 0 reads a leading 0 as octal and 0x as hex, so only decimal without leading zeros
+            # passes; 0 would make NUL the substitute, above 1114111 (U+10FFFF) there is no Unicode character
+            [[ "$value" =~ ^[1-9][0-9]{0,6}$ ]] && (( 10#$value <= 1114111 ))
+            ;;
+        jit)
+            # the digits are checked as zend_jit_parse_config_num() does, from the right: O, T, R, C
+            [[ "$value" =~ ^[0-9]{1,4}$ ]] || return 1
+            num=$(( 10#$value ))
+            (( num == 0 )) && return 0
+            (( num % 10 >= 1 && num % 10 <= 5 )) || return 1
+            (( num / 10 % 10 <= 5 )) || return 1
+            (( num / 10 % 10 == 4 )) && scanner_pv_ge_ 8.2 && return 1
+            (( num / 100 % 10 <= 2 && num / 1000 <= 1 ))
+            ;;
+        *)
+            return 1
+    esac
+}
+
+# scanner_value_input_ <kind>
+# Reads a value until scanner_value_valid_ accepts it and leaves it in SCANNER_VALUE.
+# s returns 1, the line is kept unchanged, q quits the script, as in the menu before.
+scanner_value_input_(){
+    local kind hint
+    kind="$1" hint="$(scanner_value_hint_ "$1")"
+    declare -g SCANNER_VALUE
+    while :; do
+        SCANNER_VALUE=''
+        cursor_ show
+        read -rp "$(pf)Enter $hint ($(button s) to keep this line unchanged or $(q2q)): " SCANNER_VALUE
+        cursor_ hide
+        mh "$(fn_ln) input: $SCANNER_VALUE"
+        case "$SCANNER_VALUE" in
+            s)
+                return 1
+                ;;
+            q)
+                f
+                exit0
+        esac
+        scanner_value_valid_ "$kind" "$SCANNER_VALUE" && return 0
+        echo "$(pf; R)$(format_string "$(C)$SCANNER_VALUE$(R) is not $hint." 3; N)"
+    done
+}
+
+# Lets the admin choose the value of one line of the class choose or quote and writes it with sed.
+# Expects pv, file, n, key, q, w, raw, itype, ikeywords and iparsers of the caller. Returns 1 if the line is kept unchanged.
+choose_scanner_value_(){
+    local otf kind value pat jit_buffer label_1 label_0 comment_label recommended
+    otf="$(tf)"
+    comment_label="comment the line out, PHP then uses the default, in a pool file the value of the .ini files"
+    recommended="$(lG)(recommended)$(W)"
+    case "$key" in
+        session.cookie_samesite)
+            kind=samesite
+            ;;
+        mbstring.substitute_character)
+            kind=char
+            ;;
+        memory_limit)
+            kind=memory
+            ;;
+        opcache.jit)
+            kind=jit
+            ;;
+        *)
+            case "${itype["$key"]}" in
+                quantity|integer|real)
+                    kind="${itype["$key"]}"
+                    ;;
+                custom)
+                    case ",${iparsers["$key"]}," in
+                        *,quantity,*)
+                            kind=quantity
+                            ;;
+                        *)
+                            kind=integer
+                    esac
+            esac
+    esac
+    declare -g MENU_CHOICE='' MENU_RESULT=''
+    case "$kind" in
+        memory)
+            ${X[cat]} <<OPTS >"$otf"
+    title="Value for $key"
+    prompt="Choose the value"
+    items=("-1" "enter")
+    descr=(
+        ["-1"]="-1, no limit"
+        ["enter"]="enter a size, such as 512M"
+    )
+    x_items=(
+        [s]="keep this line unchanged"
+    )
+OPTS
+            ;;
+        samesite)
+            # php_is_valid_samesite_value() accepts Strict, Lax and None, so there is nothing to enter
+            ${X[cat]} <<OPTS >"$otf"
+    title="Value for $key"
+    prompt="Choose the value"
+    items=("None" "Strict" "Lax" "comment")
+    descr=(
+        ["None"]="\"None\", SameSite=None, what $w means here, browsers accept it only with session.cookie_secure = 1 $recommended"
+        ["Strict"]="\"Strict\", the cookie is sent only with requests from the same site"
+        ["Lax"]="\"Lax\", the cookie is also sent when a link on another site leads here"
+        ["comment"]="$comment_label"
+    )
+    x_items=(
+        [s]="keep this line unchanged"
+    )
+OPTS
+            ;;
+        char)
+            ${X[cat]} <<OPTS >"$otf"
+    title="Value for $key"
+    prompt="Choose the value"
+    items=("none" "long" "entity" "enter" "comment")
+    descr=(
+        ["none"]="\"none\", invalid characters are dropped, what $w means here $recommended"
+        ["long"]="\"long\", invalid characters are written as their code, such as U+3000"
+        ["entity"]="\"entity\", invalid characters are written as an HTML entity, such as &#x200;"
+        ["enter"]="enter the number of the character that replaces invalid characters"
+        ["comment"]="$comment_label"
+    )
+    x_items=(
+        [s]="keep this line unchanged"
+    )
+OPTS
+            ;;
+        jit)
+            # before PHP 8.4 opcache.jit_buffer_size defaults to 0, and with 0 opcache switches the JIT off at startup
+            scanner_pv_ge_ 8.4 || jit_buffer=", if opcache.jit_buffer_size is above 0, its default is 0"
+            ${X[cat]} <<OPTS >"$otf"
+    title="Value for $key"
+    prompt="Choose the value"
+    items=("tracing" "function" "0" "disable" "enter")
+    descr=(
+        ["tracing"]="tracing, JIT on, compiles traced hot code paths, the same as on (1254)$jit_buffer"
+        ["function"]="function, JIT on, compiles the functions of a script when it is loaded (1205)$jit_buffer"
+        ["0"]="0, JIT off, can be switched on at runtime$jit_buffer"
+        ["disable"]="disable, JIT off, cannot be switched on at runtime"
+        ["enter"]="enter a JIT mode number"
+    )
+    x_items=(
+        [s]="keep this line unchanged"
+    )
+OPTS
+            ;;
+        *)
+            # a directive with the keywords on and off reads 1 and 0 the same way
+            if [[ ",${ikeywords["$key"]}," == *,on,* && ",${ikeywords["$key"]}," == *,off,* ]]; then
+                label_1="1, on" label_0="0, off, what PHP reads now"
+            else
+                case "$key" in
+                    output_buffering)
+                        # main.c: 1 starts the buffer without a chunk size, a larger number is the chunk size
+                        label_1="1, on, the output is buffered without a size limit, what $w means without the quotes"
+                        ;;
+                    *)
+                        # the unit depends on the directive, a size or a count, so 1 is named only as a number
+                        label_1="1, the number 1, not on, what $w means without the quotes"
+                esac
+                label_0="0, what PHP reads now"
+            fi
+            ${X[cat]} <<OPTS >"$otf"
+    title="Value for $key"
+    prompt="Choose the value"
+    items=("1" "0" "enter")
+    descr=(
+        ["1"]="$label_1"
+        ["0"]="$label_0"
+        ["enter"]="enter another value"
+    )
+    x_items=(
+        [s]="keep this line unchanged"
+    )
+OPTS
+    esac
+    menu "$otf" || exit1
+    case "$MENU_RESULT" in
+        s)
+            return 1
+            ;;
+        comment)
+            haul echo "${X[sed]} -E -i '$(comment_out_expr_ "$n" "as chosen by the admin")' '$file'"
+            ${X[sed]} -E -i "$(comment_out_expr_ "$n" "as chosen by the admin")" "$file"
+            echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "$(comment_out_expr_ 1 "as chosen by the admin" "$(lG)" "$(dG)")" <<<"$raw")$(N)"
+            return 0
+            ;;
+        enter)
+            scanner_value_input_ "$kind" || return 1
+            value="$SCANNER_VALUE"
+            ;;
+        *)
+            value="$MENU_RESULT"
+    esac
+    # a keyword is written in quotes, so the INI scanner passes it on as text
+    case "$kind" in
+        samesite|char)
+            [[ "$value" =~ ^[0-9]+$ ]] || value="\"$value\""
+    esac
+    # the value passed scanner_value_valid_ or is one of the items above, so it holds no sed metacharacter
+    # q is - for an unquoted word, the class quote
+    if [ "$q" != "-" ]; then
+        pat="=([[:space:]]*).$w."
+    else
+        pat="=([[:space:]]*)$w"
+    fi
+    haul echo "${X[sed]} -E -i '${n}s/$pat/=\\1$value/' '$file'"
+    ${X[sed]} -E -i "${n}s/$pat/=\\1$value/" "$file"
+    # where only quotes are added, only the quotes are the change
+    if [ "$value" = "\"$w\"" ]; then
+        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/=\\1$(lG)\"$(dG)$w$(lG)\"$(dG)/" <<<"$raw")$(N)"
+    else
+        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/=\\1$(lG)$value$(dG)/" <<<"$raw")$(N)"
+    fi
+}
+
+# choose_scanner_line_ <finding> <text>
+# Shows one finding right above its menu, lets the admin choose and reports the result.
+# Expects errstr and the arrays of check_scanner_words.
+choose_scanner_line_(){
+    local class file key q w raw
+    local -i n
+    IFS=$'\t' read -r class file n key q w raw <<<"$1"
+    bundle echo "$2"
+    if choose_scanner_value_; then
+        # recheck the line: it is still found if the value could not be written
+        if classify_scanner_words | ${X[gawk]} -F'\t' -v f="$file" -v n="$n" '$2 == f && $3 == n { found = 1 } END { exit !found }'; then
+            something_went_wrong "$errstr"
+            bundle echo "$(C)$file$(N), $(C)Line $(printf "%5d" $n):$(N) $(R)$raw$(N)"
+        else
+            bundle echo "$(rpf; lG)The line was successfully corrected."; N
+        fi
+    else
+        bundle echo "$(rpf; R)you chose $(box s), nothing changed."; N
+    fi
 }
 
 check_scanner_words(){
@@ -235,12 +570,12 @@ check_scanner_words(){
     kill_spinner
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
-    local pv xtmp qtmp itmp infstr scstr errstr name type keywords parsers cli handler src class file key q w raw fixes classes fixfile question default
-    local -i n
+    local pv xtmp qtmp itmp xinf qinf btmp infstr errstr name type keywords parsers cli handler src class file key q w raw pat fixed wcol otf question
+    local -i n count i groups=0
     local finding
-    local -a findings remaining
+    local -a findings remaining choices choice_texts quotes
     local -A itype ikeywords iparsers icli ihandler isrc
-    pv="$1" xtmp="$(tf)" qtmp="$(tf)" itmp="$(tf)"
+    pv="$1" xtmp="$(tf)" qtmp="$(tf)" itmp="$(tf)" xinf="$(tf)" qinf="$(tf)" btmp="$(tf)"
     while IFS=$'\t' read -r name type keywords parsers cli handler src; do
         itype["$name"]="$type" ikeywords["$name"]="${keywords#-}" iparsers["$name"]="${parsers#-}"
         icli["$name"]="$cli" ihandler["$name"]="$handler" isrc["$name"]="$src"
@@ -248,78 +583,228 @@ check_scanner_words(){
     (( ${#itype[@]} )) || return 0
     mapfile -t findings < <(classify_scanner_words)
     (( ${#findings[@]} )) || return 0
-    scstr="The INI scanner of PHP converts unquoted words only: $(C)true$(W), $(C)on$(W) and $(C)yes$(W) become \"1\", $(C)false$(W), $(C)off$(W), $(C)no$(W), $(C)none$(W) and $(C)null$(W) become an empty value. A word in double or single quotes is passed to the directive as text."
-    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line manually and run this script again."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line manually $(editor_of_choice_) and run this script again."
     echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" >>"$itmp"
-    echo -e "\n$(ipfl; format_string "$scstr" 6; N)" >>"$itmp"
+    # colored like brief_help, so the info text stands apart from the explanations of the findings
+    echo -e "\n$(bY)info$(W): $(dY)How PHP reads a value in its configuration files:$(N)" >>"$itmp"
+    echo "$(es6; dY)- $(format_string "Written without quotes, the words $(dB)On$(dY), $(dB)Yes$(dY) and $(dB)True$(dY) are converted to 1 before the directive sees them, and $(dB)Off$(dY), $(dB)No$(dY), $(dB)False$(dY), $(dB)None$(dY) and $(dB)Null$(dY) to an empty value." 8; N)" >>"$itmp"
+    echo "$(es6; dY)- $(format_string "In quotes, as in $(lB)\"$(dB)Off$(lB)\"$(dY) or $(lB)'$(dB)Off$(lB)'$(dY), nothing is converted and the directive receives the text itself." 8; N)" >>"$itmp"
+    echo "$(es6; dY)- $(format_string "A directive that expects a number does not read such a text the way it reads the unquoted word." 8; N)" >>"$itmp"
+    echo "$(es6; dY; format_string "What that means for each line is explained below." 6; N)" >>"$itmp"
+
+    # each finding goes to the group that decides on it, so it is shown right before its question or menu
     for finding in "${findings[@]}"; do
         IFS=$'\t' read -r class file n key q w raw <<<"$finding"
-        echo -e "\n   - $(O)Line $(C)$n$(O) in $(C)$file$(O):\n\n$(R)$raw$(N)\n" >>"$itmp"
+        fixed=''
+        >"$btmp"
+        # the lines of one finding stay together, a light line separates it from what comes before
+        echo "$(separator5 --sanitized)" >>"$btmp"
+        echo "   - $(O)Line $(C)$n$(O) in $(C)$file$(O):$(N)" >>"$btmp"
+        echo "$(Rbg)IS :$(N) $(R)$raw$(N)" >>"$btmp"
         case "$class" in
-            zero|report)
-                case "${itype["$key"]}" in
-                    quantity) infstr="$(Y)$key$(W) is a number directive, read as a quantity $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP warns \"Invalid quantity\" and uses 0.";;
-                    integer)  infstr="$(Y)$key$(W) is a number directive, read as an integer $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP silently uses 0.";;
-                    real)     infstr="$(Y)$key$(W) is a number directive, read as a floating point number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP silently uses 0.";;
-                    custom)   infstr="$(Y)$key$(W) knows the keywords $(C)${ikeywords["$key"]//,/, }$(W), anything else is read as a number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is none of the keywords and has no leading digits, so PHP uses 0."
-                esac
-                case "${w,,}" in
-                    true|on|yes)
-                        infstr+=" Without the quotes, $(C)$w$(W) would be 1."
-                        [ "$key" = "output_buffering" ] && infstr+=" If this server runs Nextcloud, 1 would conflict with it: Nextcloud requires output_buffering to be 0."
+            zero|choose)
+                case "$key" in
+                    memory_limit)
+                        infstr="$(Y)$key$(W) is a number directive $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP reads it as 0, and a $(Y)$key$(W) of 0 does not mean no limit, that is -1."
                         ;;
-                    *)  infstr+=" Without the quotes, $(C)$w$(W) would be 0 as well."
+                    opcache.jit)
+                        infstr="$(Y)$key$(W) knows the keywords $(C)${ikeywords["$key"]//,/, }$(W), anything else must be a JIT mode number such as 1255 $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is neither, so PHP warns \"Invalid opcache.jit setting\" and disables the JIT."
+                        # php-src reads an empty opcache.jit as off from PHP 8.2 on, as disable before
+                        if scanner_pv_ge_ 8.2; then
+                            infstr+=" Without the quotes, $(C)$w$(W) would be an empty value, which PHP reads as off."
+                        else
+                            infstr+=" Without the quotes, $(C)$w$(W) would be an empty value, which PHP $pv reads as disable."
+                        fi
+                        ;;
+                    *)
+                        case "${itype["$key"]}" in
+                            quantity)
+                                infstr="$(Y)$key$(W) is a number directive, read as a quantity $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP warns \"Invalid quantity\" and reads it as 0."
+                                ;;
+                            integer)
+                                infstr="$(Y)$key$(W) is a number directive, read as an integer $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP reads it as 0."
+                                ;;
+                            real)
+                                infstr="$(Y)$key$(W) is a number directive, read as a floating point number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) has no leading digits, so PHP reads it as 0."
+                                ;;
+                            custom)
+                                infstr="$(Y)$key$(W) knows the keywords $(C)${ikeywords["$key"]//,/, }$(W), anything else is read as a number $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is none of the keywords and has no leading digits, so PHP reads it as 0."
+                        esac
+                        case "${w,,}" in
+                            true|on|yes)
+                                infstr+=" Without the quotes, $(C)$w$(W) would be 1."
+                                [ "$key" = "output_buffering" ] && infstr+=" If this server runs Nextcloud, 1 would conflict with it: Nextcloud requires output_buffering to be 0."
+                                ;;
+                            *)
+                                infstr+=" Without the quotes, $(C)$w$(W) would be 0 as well."
+                        esac
                 esac
                 if [ "$class" = "zero" ]; then
-                    infstr+=" The fix writes 0, the value PHP uses now, so nothing changes in effect. If you meant another value, enter it as a number."
-                    echo "${X[sed]} -E -i '${n}s/=([[:space:]]*).$w./=\\10/' '$file'" >>"$xtmp"
+                    infstr+=" The fix writes $(C)0$(W), which PHP reads the same way, so nothing changes in effect."
+                    pat="=([[:space:]]*).$w."
+                    echo "${X[sed]} -E -i '${n}s/$pat/=\\10/' '$file'" >>"$xtmp"
+                    fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)0$(dG)/" <<<"$raw")"
                 else
-                    infstr+=" This script does not change $(Y)$key$(W), please enter the value you want as a number."
+                    infstr+=" Which value is meant cannot be told from the line, so you choose it below."
                 fi
                 ;;
             comment)
-                infstr="$(Y)$key$(W) accepts numeric strings only $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is rejected with a warning and the value set before stays in effect, the default or the one of a file loaded earlier. The fix comments the line out, which keeps that value without the warning."
-                echo "${X[sed]} -i '${n}s/^/;/' '$file'" >>"$xtmp"
+                case "$key" in
+                    mbstring.substitute_character)
+                        infstr="$(Y)$key$(W) knows the keywords $(C)${ikeywords["$key"]//,/, }$(W), anything else must be the number of a character $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is neither, so PHP ignores it and replaces invalid characters with the substitute character set before, by default ?. Writing 0 instead would make the character with the number 0 the substitute. The fix comments the line out, which has the same effect, unless another file sets $(Y)$key$(W) as well."
+                        ;;
+                    *)
+                        infstr="$(Y)$key$(W) accepts numeric strings only $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is rejected with a warning, and PHP uses the default instead, in a pool file the value of the .ini files. The fix comments the line out, which has the same effect without the warning, unless another file sets $(Y)$key$(W) as well."
+                esac
+                echo "${X[sed]} -E -i '$(comment_out_expr_ "$n" "due to an invalid value")' '$file'" >>"$xtmp"
+                fixed="$(${X[sed]} -E "$(comment_out_expr_ 1 "due to an invalid value" "$(lG)" "$(dG)")" <<<"$raw")"
                 ;;
             quote)
                 case "$key" in
                     session.cookie_samesite)
                         infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty $(Y)$key$(W), PHP sends no SameSite attribute at all, not SameSite=None $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For SameSite=None the value must be quoted, and browsers expect the Secure attribute with it, so $(Y)session.cookie_secure$(W) must be 1 as well. Quoting it sends SameSite=None from then on, which changes the behaviour of the session cookie. The fix writes $(C)\"None\"$(W)."
-                        echo "${X[sed]} -E -i '${n}s/=([[:space:]]*)$w/=\\1\"None\"/' '$file'" >>"$qtmp"
+                        pat="=([[:space:]]*)$w"
+                        echo "${X[sed]} -E -i '${n}s/$pat/=\\1\"None\"/' '$file'" >>"$qtmp"
+                        # only the quotes are added, the word is changed as well only if its case differs
+                        if [ "$w" = "None" ]; then
+                            wcol="$(dG)"
+                        else
+                            wcol="$(lG)"
+                        fi
+                        fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)\"${wcol}None$(lG)\"$(dG)/" <<<"$raw")"
                         ;;
                     mbstring.substitute_character)
                         infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty value, $(Y)$key$(W) keeps the current substitute character (by default ?) instead of switching to the mode none, which drops invalid characters $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For the mode none the value must be quoted. The fix writes $(C)\"none\"$(W)."
-                        echo "${X[sed]} -E -i '${n}s/=([[:space:]]*)$w/=\\1\"none\"/' '$file'" >>"$qtmp"
+                        pat="=([[:space:]]*)$w"
+                        echo "${X[sed]} -E -i '${n}s/$pat/=\\1\"none\"/' '$file'" >>"$qtmp"
+                        # only the quotes are added, the word is changed as well only if its case differs
+                        if [ "$w" = "none" ]; then
+                            wcol="$(dG)"
+                        else
+                            wcol="$(lG)"
+                        fi
+                        fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)\"${wcol}none$(lG)\"$(dG)/" <<<"$raw")"
                 esac
         esac
-        echo "$(es6; W; format_string "$infstr" 6; N)" >>"$itmp"
+        echo "$(es6; W; format_string "$infstr" 6; N)" >>"$btmp"
+        # the line as the fix leaves it, the changed part in light green
+        [ -z "$fixed" ] || echo "$(bGbg)FIX:$(N) $(dG)$fixed$(N)" >>"$btmp"
+        case "$class" in
+            zero|comment)
+                ${X[cat]} "$btmp" >>"$xinf"
+                ;;
+            quote)
+                ${X[cat]} "$btmp" >>"$qinf"
+                quotes+=("$finding")
+                ;;
+            choose)
+                choices+=("$finding")
+                choice_texts+=("$(<"$btmp")")
+        esac
     done
     separator
     bundle cat "$itmp"
-    # the quoting changes what the directive does, so it is asked for separately and defaults to no
-    for fixes in "zero|comment:$xtmp:Do you want to apply this fix:$YES" "quote:$qtmp:Do you want to quote these values:$NO"; do
-        IFS=: read -r classes fixfile question default <<<"$fixes"
-        uniq_lines "$fixfile"
-        (( $(${X[wc]} -c <"$fixfile") )) || continue
+    # the fixes that change nothing in effect, asked for together
+    uniq_lines "$xtmp"
+    if (( $(${X[wc]} -c <"$xtmp") )); then
+        groups+=1
+        count=$(${X[wc]} -l <"$xtmp")
+        if (( count > 1 )); then
+            question="Do you want to apply these fixes"
+        else
+            question="Do you want to apply this fix"
+        fi
+        bundle cat "$xinf"
+        bundle echo "$(separator5 --sanitized)"
         f
-        haul cat "$fixfile"
-        if ask "$(qpf)$question" "$default"; then
-            . "$fixfile"
+        haul cat "$xtmp"
+        if ask "$(qpf)$question" "$YES"; then
+            . "$xtmp"
             # recheck the result and list the lines that are still found
-            mapfile -t remaining < <(classify_scanner_words | ${X[grep]} -E "^($classes)"$'\t')
+            mapfile -t remaining < <(classify_scanner_words | ${X[grep]} -E "^(zero|comment)"$'\t')
             if (( ${#remaining[@]} )); then
                 something_went_wrong "$errstr"
                 for finding in "${remaining[@]}"; do
                     IFS=$'\t' read -r class file n key q w raw <<<"$finding"
                     bundle echo "$(C)$file$(N), $(C)Line $(printf "%5d" $n):$(N) $(R)$raw$(N)"
                 done
-            else
+            elif (( count > 1 )); then
                 bundle echo "$(rpf; lG)All lines successfully corrected."; N
+            else
+                bundle echo "$(rpf; lG)The line was successfully corrected."; N
             fi
         else
             bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
         fi
-    done
+    fi
+    # the quoting changes what PHP does, so it is never asked for with a plain yes or no
+    if (( ${#quotes[@]} )); then
+        # a full separator between the groups, the light line only between the findings of one group
+        if (( groups++ )); then
+            separator
+            bundle echo "$(${X[sed]} 1d "$qinf")"
+        else
+            bundle cat "$qinf"
+        fi
+        f
+        bundle echo "$(pf; Y; format_string "Quoting changes what PHP does: it then reads the value as written, as explained above for each line." 3; N)"
+        MENU_RESULT=each
+        if (( ${#quotes[@]} > 1 )); then
+            otf="$(tf)"
+            declare -g MENU_CHOICE='' MENU_RESULT=''
+            ${X[cat]} <<OPTS >"$otf"
+    title="Quote the values"
+    prompt="Choose"
+    items=("all" "each" "none")
+    descr=(
+        ["all"]="quote all ${#quotes[@]} lines as shown $(lG)(recommended)$(W)"
+        ["each"]="go through the lines one by one, each can be quoted, set to another value, commented out or kept"
+        ["none"]="change nothing $(R)(NOT recommended)$(W), the next run of this script asks again"
+    )
+OPTS
+            menu "$otf" || exit1
+        fi
+        case "$MENU_RESULT" in
+            all)
+                uniq_lines "$qtmp"
+                haul cat "$qtmp"
+                . "$qtmp"
+                mapfile -t remaining < <(classify_scanner_words | ${X[grep]} -E "^quote"$'\t')
+                if (( ${#remaining[@]} )); then
+                    something_went_wrong "$errstr"
+                    for finding in "${remaining[@]}"; do
+                        IFS=$'\t' read -r class file n key q w raw <<<"$finding"
+                        bundle echo "$(C)$file$(N), $(C)Line $(printf "%5d" $n):$(N) $(R)$raw$(N)"
+                    done
+                else
+                    bundle echo "$(rpf; lG)All lines successfully corrected."; N
+                fi
+                ;;
+            each)
+                for finding in "${quotes[@]}"; do
+                    IFS=$'\t' read -r class file n key q w raw <<<"$finding"
+                    # the explanation is right above, the menu needs only the line itself
+                    choose_scanner_line_ "$finding" "$(separator5 --sanitized)
+   - $(O)Line $(C)$n$(O) in $(C)$file$(O):$(N)
+$(Rbg)IS :$(N) $(R)$raw$(N)"
+                done
+                ;;
+            none)
+                bundle echo "$(rpf; R)you chose $(box $(( MENU_CHOICE + 1 ))), nothing changed."; N
+        esac
+    fi
+    # the lines of the class choose, each with its own menu right below it, after the questions that need no choice
+    if (( ${#choices[@]} )); then
+        if (( groups )); then
+            separator
+        else
+            f
+        fi
+        bundle echo "$(pf; W; format_string "Choose the value for each of the following lines. $(button s) keeps a line unchanged, the next run of this script asks again. $(button q) quits the script, the next run comes back to this point." 3; N)"
+        for i in "${!choices[@]}"; do
+            choose_scanner_line_ "${choices[i]}" "${choice_texts[i]}"
+        done
+    fi
     anykey
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
@@ -335,8 +820,8 @@ ext_missing_equalsigns(){
     local -a missing_equalsigns failed_ini_files
     pv="$1" xtmp="$(tf)" itmp="$(tf)"
     infstr="Extension definitions in this file always consist of a name and its value with an '=' in between. The value can be empty, but the '=' sign must not be missing. Such lines can arise due to unintentional changes that were made to the file.
-You can either fix it manually and restart this script, or let the script comment out the problematic line. It will then be marked with: \"$(GRAY)# Commented out by php-updater script due to missing = sign.$(W)\". This allows you to see exactly what was changed in case you want to review or modify the file(s) later on."
-    errstr="This has been recognized as an error, but the attempt to fix it failed. No working routine for fixing this specific error has been implemented yet. Please correct the corresponding line manually and run this script again."
+You can either fix it manually $(editor_of_choice_) and restart this script, or let the script comment out the problematic line. It will then be marked with: \"$(GRAY); Commented out by php-updater script due to missing = sign.$(W)\". This allows you to see exactly what was changed in case you want to review or modify the file(s) later on."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. No working routine for fixing this specific error has been implemented yet. Please correct the corresponding line manually $(editor_of_choice_) and run this script again."
     for sapi in $(${X[phpquery]} -v $pv -S); do
         ini_file="/etc/php/$pv/$sapi/php.ini"
         mapfile -t missing_equalsigns< <(detect_ missing_equalsigns "$ini_file")
@@ -350,7 +835,7 @@ You can either fix it manually and restart this script, or let the script commen
                 echo "${X[sed]} -i '$(${X[gawk]} -v pattern="^\\\s*$ext\\\s*$" '
                     $0 ~ pattern {
                         print NR "s/^/;/"
-                        print NR "s/$/ # Commented out by php-updater script due to missing = sign./"
+                        print NR "s/$/ ; Commented out by php-updater script due to missing = sign./"
                     }
                 ' "$ini_file")' $ini_file" >> "$xtmp"
             done
@@ -406,7 +891,7 @@ ext_double_definitions(){
     local -i i rep
     local -a double_definitions failed_ini_files
     pv="$1" xtmp="$(tf)" itmp="$(tf)"
-    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line(s) manually and run this script again."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line(s) manually $(editor_of_choice_) and run this script again."
     for sapi in $(${X[phpquery]} -v $pv -S); do
         ini_file="/etc/php/$pv/$sapi/php.ini"
         mapfile -t double_definitions< <(detect_ ini_double_definitions "$ini_file")
@@ -416,7 +901,7 @@ ext_double_definitions(){
             else
                 plu='' be='is'
             fi
-            infstr="Extensions that are defined more than once are always a misconfiguration. While PHP itself simply takes the last value read for the extension, it interferes with the functionality of this script. The extension$plu that $be defined multiple times will therefore be commented out (not deleted) without further prompt, and marked with \"$(GRAY)# Commented out by php-updater script due to multiple definitions.$(W)\" This makes it possible for you to see exactly what happened in case you want to change things later on. The last definition is kept, so that PHP's behavior remains unchanged."
+            infstr="Extensions that are defined more than once are always a misconfiguration. While PHP itself simply takes the last value read for the extension, it interferes with the functionality of this script. The extension$plu that $be defined multiple times will therefore be commented out (not deleted) without further prompt, and marked with \"$(GRAY); Commented out by php-updater script due to multiple definitions.$(W)\" This makes it possible for you to see exactly what happened in case you want to change things later on. The last definition is kept, so that PHP's behavior remains unchanged."
             > $xtmp; > $itmp
             echo -e "\n   - $(O)Double definition$plu detected in $(C)$ini_file$(O):\n" >> $itmp
             for i in ${!double_definitions[@]}; do
@@ -431,7 +916,7 @@ ext_double_definitions(){
                         count++;
                         if (count < n) {
                             print NR "s/^/;/";
-                            print NR "s/$/ # Commented out by php-updater script due to multiple definitions./";
+                            print NR "s/$/ ; Commented out by php-updater script due to multiple definitions./";
                         }
                     }' $ini_file)' $ini_file" >> $xtmp
             done
