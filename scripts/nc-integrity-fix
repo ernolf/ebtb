@@ -33,7 +33,7 @@ B[debug]=_
 
 aio_not_supported
 
-declare affected_app affected_file abspath this be pl1 pl2 one integritycheck_json scan_result question 
+declare affected_app affected_file abspath this be pl1 pl2 one integritycheck_json scan_result question web_cache
 declare -a shipped_apps affected_apps FILE_MISSING INVALID_HASH EXTRA_FILE EXCEPTION leftover
 
 integritycheck_json="$(tf)" scan_result="$(tf)"
@@ -43,18 +43,93 @@ prune_arrays(){ FILE_MISSING=() INVALID_HASH=() EXTRA_FILE=() EXCEPTION=(); }
 mapfile -t shipped_apps< <(occ app:list --shipped=true --output=json | ${X[jq]}  -r '.enabled | keys | sort []')
 is_shipped_(){ [[ " ${shipped_apps[@]} " =~ " $1 " ]]; }
 
+# the copy of the results in the database, as the last check left it
 db_integritycheck_(){
     database_call
-    local db_query
-    case "$1" in
-        cull)
-            db_query="SELECT configvalue FROM ${DB[pref]}appconfig WHERE appid = 'core' AND configkey = 'oc.integritycheck.checker';"
-            db_raw_exec_ "$db_query"
-            ;;
-        clean)
-            db_query="DELETE FROM ${DB[pref]}appconfig WHERE ${DB[pref]}appconfig.appid = 'core' AND ${DB[pref]}appconfig.configkey = 'oc.integritycheck.checker';"
-            db_exec_ "$db_query"
-    esac
+    db_raw_exec_ "SELECT configvalue FROM ${DB[pref]}appconfig WHERE appid = 'core' AND configkey = 'oc.integritycheck.checker';"
+}
+
+# php as the nextcloud user, with the apcu setting occ gets
+nc_php_(){
+    if ${B[rt]}; then
+        ${X[sudo]} -u "${NC[u]}" $phpcli "$@"
+    else
+        $phpcli "$@"
+    fi
+}
+
+# The check the overview runs, done by the server's own checker: it clears the stored results, in the database and in the
+# distributed cache, and checks core and every app anew. Stored results can be stale or gone from one of the two copies.
+# The results go into the file $1, since the spinner writes to stdout.
+integrity_check_(){
+    local out
+    spinner C " . Checking the integrity of core and all apps, this can take some minutes ." &
+    out="$(nc_php_ -r '
+        ini_set("display_errors", "stderr");
+        chdir($argv[1]);
+        require_once "lib/base.php";
+        $s = \OC::$server;
+        $c = method_exists($s, "get") ? $s->get(\OC\IntegrityCheck\Checker::class) : $s->query(\OC\IntegrityCheck\Checker::class);
+        $c->runInstanceVerification();
+        echo "\n", json_encode($c->getResults() ?: new stdClass), "\n";
+    ' -- "${NC[d]}" 2>$NUL)"
+    kill_spinner
+    # anything nextcloud printed while booting stays before the last line
+    out="${out##*$'\n'}"
+    ${X[jq]} -e 'type == "object"' <<< "$out" &>$NUL || return 1
+    echo "$out" > "$1"
+}
+
+# The overview reads the results from the distributed cache first. Redis and Memcached are shared with occ, so the checks
+# of this script have updated them already. APCu lives in the shared memory of the web server's php, out of reach for occ:
+# there the stale entry is deleted through the FastCGI socket of php-fpm, and the overview falls back to the database.
+web_cache_(){
+    local cache socket file tempfile
+    cache="$(nc_configkey memcache.distributed)"
+    [ -n "$cache" ] || cache="$(nc_configkey memcache.local)"
+    if [[ $cache != *APCu ]]; then
+        web_cache='shared'
+        return 0
+    fi
+    web_cache='stale'
+    . <(lrequire php/fpm)
+    # php-fpm runs only a file it can read: it is placed in the nextcloud directory and removed right after
+    file="${NC[d]}/.ebtb-apcu-$$.php" tempfile="$(tf)"
+    echo '<?php
+$n = 0;
+if (class_exists("APCUIterator")) {
+    foreach (new APCUIterator("#/oc\.integritycheck\.checkeroc\.integritycheck\.checker$#", APC_ITER_KEY) as $e) {
+        apcu_delete($e["key"]) && $n++;
+    }
+    echo "ebtb-apcu:$n";
+}' > "$tempfile"
+    place_file_ "$tempfile" "$file" || return 0
+    # every fpm socket is asked: each php-fpm master has its own apcu, and a pool that cannot run the file just fails
+    for socket in $(fpm_sockets); do
+        ${X[php]} -r '
+            $s = @stream_socket_client("unix://" . $argv[1], $errno, $errstr, 5) or exit(1);
+            stream_set_timeout($s, 10);
+            $rec = function ($type, $content) { return pack("CCnnCx", 1, $type, 1, strlen($content), 0) . $content; };
+            $len = function ($n) { return $n < 128 ? chr($n) : pack("N", $n | 0x80000000); };
+            $params = "";
+            foreach (["GATEWAY_INTERFACE" => "CGI/1.1", "REQUEST_METHOD" => "GET", "SERVER_PROTOCOL" => "HTTP/1.1",
+                      "SCRIPT_FILENAME" => $argv[2], "SCRIPT_NAME" => "/" . basename($argv[2]),
+                      "REQUEST_URI" => "/" . basename($argv[2]), "DOCUMENT_ROOT" => dirname($argv[2]), "QUERY_STRING" => ""] as $k => $v) {
+                $params .= $len(strlen($k)) . $len(strlen($v)) . $k . $v;
+            }
+            fwrite($s, $rec(1, pack("nCx5", 1, 0)) . $rec(4, $params) . $rec(4, "") . $rec(5, ""));
+            $out = "";
+            while (strlen($h = stream_get_contents($s, 8)) === 8) {
+                $r = unpack("Cversion/Ctype/nid/nlength/Cpadding/Creserved", $h);
+                $content = $r["length"] ? stream_get_contents($s, $r["length"]) : "";
+                $r["padding"] && stream_get_contents($s, $r["padding"]);
+                if ($r["type"] === 6) $out .= $content;
+                if ($r["type"] === 3) break;
+            }
+            echo $out;
+        ' -- "$socket" "$file" 2>$NUL | ${X[grep]} -qs 'ebtb-apcu:[0-9]' && web_cache='cleared'
+    done
+    ${X[rm]} -f -- "$file"
 }
 
 json_2_array(){
@@ -202,7 +277,10 @@ nc_download_archive_(){
     ${X[rm]} -fr -- "$dir"
 }
 
-db_integritycheck_ cull > $integritycheck_json
+if ! integrity_check_ $integritycheck_json; then
+    echo "$(pf; format_string "The integrity check could not be run here, the results stored by the last check are used instead." 3; N)"
+    db_integritycheck_ > $integritycheck_json
+fi
 
 ${B[debug]} && { echo "integritycheck_json:"; ${X[jq]} '.' $integritycheck_json; anykey; }
 
@@ -296,15 +374,21 @@ ${B[debug]} && { echo "scan_result:"; ${X[cat]} $scan_result; anykey; }
         fi
         separator
     done
-    db_integritycheck_ clean
+    web_cache_
     echo
-    echo "$(pf; format_string "You should now return to the 'settings/admin/overview' tab in the browser frontend of your Nextcloud server and check if all warnings are resolved. If you are still getting complaints, you should do a rescan from within that error message (wait for it to complete) and run this script again." 3; N)"
+    if [ "$web_cache" = 'stale' ]; then
+        echo "$(pf; format_string "The web server keeps the results in APCu, which this script could not reach. To see the new results in the 'settings/admin/overview' tab of your Nextcloud server, click 'Rescan' in the integrity warning there and wait for it to complete. Without that, the old results expire within 24 hours." 3; N)"
+    else
+        echo "$(pf; format_string "The 'settings/admin/overview' tab of your Nextcloud server shows the new results now, reload it to see them. If warnings remain there, run this script again." 3; N)"
+    fi
     f
     anykey
     contribute_
 else
+    web_cache_
     echo
     echo "$(pf; format_string "This script could not find any integrity warnings to resolve." 3; N)"
+    [ "$web_cache" = 'stale' ] && echo "$(pf; format_string "If the 'settings/admin/overview' tab of your Nextcloud server still shows integrity warnings, they are old results the web server keeps in APCu, out of reach for this script: click 'Rescan' in the warning there." 3; N)"
     exit 0
 fi
 
