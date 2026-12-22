@@ -12,8 +12,8 @@ cd "$ca_dir/.."
 
 # source common functions
 source tools/common_build_functions
-# source LATEST_EOL:
-source <(${X[tail]} -n +21 modules/nc/versions | ${X[head]} -n 2)
+# source LATEST_EOL: the two lines are found by their content, by line number they moved away with any change above them
+source <(${X[grep]} -E '^(declare -ga LATEST_EOL|LATEST_EOL=)' modules/nc/versions)
 
 appstore_api='https://apps.nextcloud.com/api/v1'
 
