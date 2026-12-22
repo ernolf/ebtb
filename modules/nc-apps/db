@@ -38,7 +38,8 @@ db="${D[apps]}/apps.db"
 # earlier versions left the database with mode 666, so a database that is not this account's own and writable only by it is dropped
 db_ok_(){
     [[ -e $db || -L $db ]] || return 0
-    [[ ! -L $db && $(${X[stat]} -c '%u %F %a' "$db") =~ ^${I[u]}\ regular\ file\ [0-7]?[0-7][0145][0145]$ ]] && return 0
+    # -f, not stat %F: %F calls an empty file "regular empty file"
+    [[ ! -L $db && -f $db && $(${X[stat]} -c '%u %a' "$db") =~ ^${I[u]}\ [0-7]?[0-7][0145][0145]$ ]] && return 0
     ${X[rm]} -f -- "$db" "$db"-* &> >(log_trace)
 }
 db_ok_

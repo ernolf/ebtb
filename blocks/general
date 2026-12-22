@@ -63,9 +63,11 @@ log(){
             [[ -L ${F[log]} || ( -e ${F[log]} && ( ! -f ${F[log]} || $(${C[s]} -c %u "${F[log]}") != 0 ) ) ]] && ${C[r]} "${F[log]}"
         }
         # in the sticky log dir the name can be planted again right after any check, so the opened file itself must be this account's
-        # own regular file without other links, reached under its own name and not through a symlink
+        # own regular file without other links, reached under its own name and not through a symlink;
+        # the type is tested with -f, as stat %F calls an empty file "regular empty file" and a new log would never get its first line;
+        # the path is compared quoted, unquoted the [uid:N] of the name would be a bracket expression and never match itself
         exec 8>> "${F[log]}" || exit
-        [[ $(${C[s]} -L -c '%u %F %h' /proc/$BASHPID/fd/8) == "${I[u]} regular file 1" && $(${C[rp]} /proc/$BASHPID/fd/8) == $(${C[rp]} "${D[log]}")/${F[log]##*/} ]] || exit
+        [[ -f /proc/$BASHPID/fd/8 && $(${C[s]} -L -c '%u %h' /proc/$BASHPID/fd/8) == "${I[u]} 1" && $(${C[rp]} /proc/$BASHPID/fd/8) == "$(${C[rp]} "${D[log]}")/${F[log]##*/}" ]] || exit
         echo "$(ts) - ${M[b]}-${M[e]} - $(fp)$@" >&8
     ) 200>>"${D[l]}/log" 2> $NUL
 }
