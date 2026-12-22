@@ -75,9 +75,15 @@ ts(){
     printf "%(%s-(%F_%R_%Z))T"
 }
 fp(){
-    local v
-    # the file is shared, only an exactly matching value is used
-    [ -f "${F[fp]:=${D[vt]}/fp}" ] && read -r v < "${F[fp]}" && [[ $v =~ ^:[0-9a-f]{4}[0-9]:$ ]] && printf '%s' "$v"
+    local f v
+    # the files are shared, only an exactly matching value is used; until root has written fp, the one the calling account
+    # keeps as fp<uid> is taken, under sudo that of the account that called sudo;
+    # the value has no trailing newline, so read returns 1 although it has read the value, and its status is not tested
+    for f in "${F[fp]:=${D[vt]}/fp}" "${F[fp]}${SUDO_UID:-${I[u]}}"; do
+        v=''
+        [ -f "$f" ] && read -r v < "$f"
+        [[ $v =~ ^:[0-9a-f]{4}[0-9]:$ ]] && printf '%s' "$v" && break
+    done
     printf "${M[pid]}:"
 }
 c(){

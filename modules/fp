@@ -53,45 +53,42 @@ machine_id(){
 declare MACHINE_ID
 MACHINE_ID="$(machine_id 2>&1)"
 
-fp(){
-    local fingerprint f
-    if [[ -f ${F[fp]:-} ]]; then
-        local -i fpttl fpe # fpo
-        fpttl=86400
-        fpe=$(${X[stat]} -c %Z "${F[fp]}")
-# TODO 1 -->
-#        fpo=$(${X[stat]} -c %u%g "${F[fp]}")
-#        (( fpo == ${I[u]}${I[g]} && T[rte] - fpe > fpttl )) && > "${F[fp]}"
-# TODO 1 <--
-        # an outdated file is ignored instead of truncated, the file is shared and only an exactly matching value is used
-        (( T[rte] - fpe > fpttl )) || read -r fingerprint < "${F[fp]}"
-        [[ $fingerprint =~ ^:[0-9a-f]{4}[0-9]:$ ]] || fingerprint=''
-    fi
-    if (( ${#fingerprint} == 7 )); then
-        echo -n "$fingerprint${M[pid]}:"
-        return 0
-    else
-        local decimal_number
-        local -i digit checksum
-        if [ -n "${X[python3]}" ]; then
-            decimal_number=$(${X[python3]} -c "print(int('$MACHINE_ID', 16))")
+# computed once per run: four hex digits of the machine id and the digit sum of the whole id as a decimal number, repeated down
+# to one digit; that sum is the remainder of the id modulo 9 (9 for a remainder of 0), which bash takes digit by digit without big numbers
+fp_init_(){
+    local f v
+    local -i i r
+    [[ $MACHINE_ID =~ ^[0-9a-f]{32}$ ]] || return 0
+    for (( i=0; i<32; i++ )); do
+        r=$(( (r * 16 + 16#${MACHINE_ID:i:1}) % 9 ))
+    done
+    (( r )) || r=9
+    FINGERPRINT=":${MACHINE_ID:14:4}$r:"
+    : "${F[fp]:=${D[vt]}/fp}"
+    # temp file plus mv -T, so a planted file or symlink is replaced instead of written through
+    if ${B[rt]}; then
+        # root writes the shared file on every run, so a value copied from another machine does not stay;
+        # the file the account that called sudo kept for the first lines is no longer needed then
+        if f="$(${X[mktemp]} "${F[fp]}.XXXXXXXXXX")" && echo -n "$FINGERPRINT" > "$f" && ${X[chmod]} 644 "$f" && ${X[mv]} -fT "$f" "${F[fp]}"; then
+            [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ ]] && ${X[rm]} -f -- "${F[fp]}$SUDO_UID"
         else
-            decimal_number=$(${X[php]} -r "printf('%.0f', hexdec('$MACHINE_ID'));")
+            ${X[rm]} -f -- ${f:+"$f"}
         fi
-        while (( ${#decimal_number} > 1 )); do
-            checksum=0
-            for (( i=0; i<${#decimal_number}; i++ )); do
-                digit="${decimal_number:i:1}"
-                checksum=$((checksum + digit))
-            done
-            decimal_number=$checksum
-        done
-        fingerprint=":${MACHINE_ID:14:4}${checksum}:"
-        echo -n "$fingerprint"
-        echo -n "${M[pid]}:"
-        # only root keeps the shared file; temp file plus mv -T, so a planted file or symlink is replaced instead of written through
-        ${B[rt]} && f="$(${X[mktemp]} "${F[fp]}.XXXXXXXXXX")" && echo -n "$fingerprint" > "$f" && ${X[chmod]} 644 "$f" && ${X[mv]} -fT "$f" "${F[fp]}" || ${X[rm]} -f -- ${f:+"$f"}
+    else
+        # as long as root has not written the shared file, the account keeps its own, read by fp() before this module is loaded
+        [ -f "${F[fp]}" ] && read -r v < "${F[fp]}"
+        [[ $v == "$FINGERPRINT" ]] && return 0
+        v=''
+        [ -f "${F[fp]}${I[u]}" ] && read -r v < "${F[fp]}${I[u]}"
+        [[ $v == "$FINGERPRINT" ]] && return 0
+        f="$(${X[mktemp]} "${F[fp]}${I[u]}.XXXXXXXXXX")" && echo -n "$FINGERPRINT" > "$f" && ${X[chmod]} 644 "$f" && ${X[mv]} -fT "$f" "${F[fp]}${I[u]}" || ${X[rm]} -f -- ${f:+"$f"}
     fi
+}
+declare FINGERPRINT=''
+fp_init_
+
+fp(){
+    echo -n "$FINGERPRINT${M[pid]}:"
 }
 
 detect_hashed_file(){
