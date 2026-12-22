@@ -34,7 +34,7 @@ B[debug]=_
 aio_not_supported
 
 declare affected_app affected_file abspath this be pl1 pl2 one integritycheck_json scan_result question 
-declare -a shiped_apps affected_apps FILE_MISSING INVALID_HASH EXTRA_FILE EXCEPTION
+declare -a shipped_apps affected_apps FILE_MISSING INVALID_HASH EXTRA_FILE EXCEPTION leftover
 
 integritycheck_json="$(tf)" scan_result="$(tf)"
 
@@ -74,7 +74,7 @@ occ_integritycheck_(){
 if ${B[debug]}; then
             occ integrity:check-core
 else
-            spinner C " . Rescaning server core ." &
+            spinner C " . Rescanning server core ." &
             occ integrity:check-core --quiet
 fi
             ;;
@@ -82,16 +82,31 @@ fi
 if ${B[debug]}; then
             occ integrity:check-app $1
 else
-            spinner C " . Rescaning $1 app ." &
+            spinner C " . Rescanning $1 app ." &
             occ integrity:check-app --quiet -- $1
 fi
     esac
 ${B[debug]} || kill_spinner
 }
 
+# expected sha512 of a file, as the checker took it from the verified signature.json
+expected_hash_(){ ${X[jq]} -r --arg a "$1" --arg t "$2" --arg f "$3" '.[$a][$t][$f].expected // empty' "$integritycheck_json"; }
+
+# files are written as the nextcloud user, so root never writes into a tree another account owns
+place_file_(){
+    local src dst
+    src="$1" dst="$2"
+    if ${B[rt]}; then
+        ${X[sudo]} -u "${NC[u]}" ${X[mkdir]} -p -- "${dst%/*}" && ${X[sudo]} -u "${NC[u]}" ${X[tee]} -- "$dst" < "$src" >$NUL
+    else
+        ${X[mkdir]} -p -- "${dst%/*}" && ${X[tee]} -- "$dst" < "$src" >$NUL
+    fi
+}
+
 nc_download_default(){
-    local app_id file version_tag path url url1 url2 tempfile src code
-    app_id="$1" file="$2" path="$2" # yes, here $2 is both, file and path
+    local app_id type file version_tag path url url1 url2 tempfile src code hash
+    app_id="$1" type="$2" file="$3" path="$3" # yes, here $3 is both, file and path
+    hash="$(expected_hash_ "$app_id" "$type" "$file")"
     version_tag="v${NC[version_tag]}"
     tempfile=$(tf)
     case "$app_id" in
@@ -102,18 +117,14 @@ nc_download_default(){
                 url1="${NC[github_raw]}/server/$version_tag/apps/$app_id/$file"
                 url2="${NC[github_raw]}/$app_id/$version_tag/$file"
             else
-                xml_f="${NC[d]}/apps/$app_id/appinfo/info.xml"
+                xml_f="$abspath/appinfo/info.xml"
                 repo="$(${X[xmls]} -v "//info/repository" "$xml_f")"; repo="${repo%%$'\n'*}"; repo="${repo%.git}"
                 if [ -z "$repo" ]; then
                     issueTracker="$(${X[xmls]} -v "//info/bugs" "$xml_f")"; issueTracker="${issueTracker%%$'\n'*}"
                     repo="${issueTracker%/}"; repo="${repo%/issues}"
                 fi
-                if [[ "$repo" =~ github.com ]]; then
-                    url="${repo/github/raw.githubusercontent}"
-                else
-                    echo "download of '$path' failed. You must check this one yourself"
-                    return 1
-                fi
+                [[ "$repo" =~ github.com ]] || return 1
+                url="${repo/github/raw.githubusercontent}"
                 version_tag="$(${X[xmls]} -v "//info/version" "$xml_f")"; version_tag="${version_tag%%$'\n'*}"
                 path="apps/$app_id/$file"
                 url1="$url/$version_tag/$file"
@@ -127,15 +138,68 @@ ${B[debug]} && { echo -e "app_id = $app_id\nfile = $file\npath = $path\nversion_
     for src in "$url1" "$url2"; do
         [ -n "$src" ] || continue
         code="$(${X[curl]} -so "$tempfile" -w '%{http_code}' "$src")"
-        if [ "$code" = 200 ]; then
-            mv "$tempfile" "${NC[d]}/$path"
-            chown "${NC[u]}:${NC[g]}" "${NC[d]}/$path"
+        # a 404 is the normal case for a built file, which then comes from the release archive
+        if [ "$code" = 404 ]; then
+            continue
+        elif [ "$code" != 200 ]; then
+            echo "download of '$file' from '$src' failed (http code ${code:-none})"
+        elif [[ -z $hash || $(${X[sha512sum]} < "$tempfile") != "$hash "* ]]; then
+            echo "download of '$file' from '$src' does not have the expected hash"
+        elif place_file_ "$tempfile" "$abspath/$file"; then
             echo "download of '$file' from '$src' succeeded"
             return 0
+        else
+            # the archive would give the same file, so it is not tried
+            echo "'$abspath/$file' could not be written by ${NC[u]}. You must check this one yourself"
+            return 0
         fi
-        echo "download of '$file' from '$src' failed (http code ${code:-none})"
     done
-    echo "download of '$path' failed. You must check this one yourself"
+    return 1
+}
+
+# built files (js, 3rdparty) are not in the git tree, so they are taken from the release archive of the installed version
+nc_download_archive_(){
+    local app_id type top url version dir file f hash rc pl
+    app_id="$1" type="$2"
+    shift 2
+    (( $# > 1 )) && pl='s' || pl=''
+    echo "$# file$pl not available from the git tree, trying the release archive"
+    if [[ $app_id == core ]] || is_shipped_ "$app_id"; then
+        [[ $app_id == core ]] && top='nextcloud' || top="nextcloud/apps/$app_id"
+        [[ ${NC[version_tag]} =~ ^[0-9.]+$ ]] && url='releases' || url='prereleases'
+        url="https://download.nextcloud.com/server/$url/nextcloud-${NC[version_tag]}.tar.bz2"
+    else
+        top="$app_id"
+        version="$(${X[xmls]} -v "//info/version" "$abspath/appinfo/info.xml")"; version="${version%%$'\n'*}"
+        # the download URLs of one app, for every platform, from ernolf/mirror instead of the rate limited App Store
+        url="$(${X[curl]} --compressed -fsL "https://ernolf.github.io/mirror/appstore/ext/v1/downloads/$app_id.json" | ${X[jq]} -r --arg v "$version" '.[$v] // .[$v + "-nightly"] // empty')"
+    fi
+    if [ -z "$url" ]; then
+        for file in "$@"; do echo "no release archive found for '$file'. You must check this one yourself"; done
+        return 1
+    fi
+    dir="$(${X[mktemp]} -d -p "${D[td]}")"
+    spinner C " . Extracting from ${url##*/} ." &
+    # tar fails on every requested member the archive does not hold, so only the exit code of curl counts
+    ${X[curl]} -fsL "$url" | ${X[tar]} -x$([[ $url == *.bz2 ]] && echo j || echo z)f - -C "$dir" --no-same-owner --no-same-permissions --no-wildcards -- "${@/#/$top/}" 2>$NUL
+    rc=${PIPESTATUS[0]}
+    kill_spinner
+    if (( rc )); then
+        ${X[rm]} -fr -- "$dir"
+        echo "download of '$url' failed (curl exit code $rc). You must check these files yourself"
+        return 1
+    fi
+    for file in "$@"; do
+        f="$dir/$top/$file" hash="$(expected_hash_ "$app_id" "$type" "$file")"
+        if ! [[ -f $f && ! -L $f && -n $hash && $(${X[sha512sum]} < "$f") == "$hash "* ]]; then
+            echo "'$file' with the expected hash is not in '$url'. You must check this one yourself"
+        elif place_file_ "$f" "$abspath/$file"; then
+            echo "'$file' taken from '$url'"
+        else
+            echo "'$abspath/$file' could not be written by ${NC[u]}. You must check this one yourself"
+        fi
+    done
+    ${X[rm]} -fr -- "$dir"
 }
 
 db_integritycheck_ cull > $integritycheck_json
@@ -177,11 +241,13 @@ ${B[debug]} && { echo "scan_result:"; ${X[cat]} $scan_result; anykey; }
             for affected_file in ${FILE_MISSING[@]}; do
                 pf; echo "$affected_file"
             done
-            question="$(qpf; format_string "Do you want to download t$this missing file$pl1 for your version from github" 3; N)"
+            question="$(qpf; format_string "Do you want to download t$this missing file$pl1 for your version" 3; N)"
             if ask "$question" "$YES"; then
+                leftover=()
                 for affected_file in ${FILE_MISSING[@]}; do
-                    nc_download_default $affected_app $affected_file
+                    nc_download_default $affected_app FILE_MISSING $affected_file || leftover+=($affected_file)
                 done
+                (( ${#leftover[@]} )) && nc_download_archive_ $affected_app FILE_MISSING "${leftover[@]}"
                 occ_integritycheck_ $affected_app
             fi
         fi
@@ -213,11 +279,13 @@ ${B[debug]} && { echo "scan_result:"; ${X[cat]} $scan_result; anykey; }
             for affected_file in ${INVALID_HASH[@]}; do
                 pf; echo "$affected_file"
             done
-            question="$(qpf; format_string "Do you want to replace t$this invalid file$pl1 with$one file$pl1 downloaded from github for your version" 3; N)"
+            question="$(qpf; format_string "Do you want to replace t$this invalid file$pl1 with$one file$pl1 downloaded for your version" 3; N)"
             if ask "$question" "$YES"; then
+                leftover=()
                 for affected_file in ${INVALID_HASH[@]}; do
-                    nc_download_default $affected_app $affected_file
+                    nc_download_default $affected_app INVALID_HASH $affected_file || leftover+=($affected_file)
                 done
+                (( ${#leftover[@]} )) && nc_download_archive_ $affected_app INVALID_HASH "${leftover[@]}"
                 occ_integritycheck_ $affected_app
             fi
         fi
@@ -230,7 +298,7 @@ ${B[debug]} && { echo "scan_result:"; ${X[cat]} $scan_result; anykey; }
     done
     db_integritycheck_ clean
     echo
-    echo "$(pf; format_string "You should now return to the 'settings/admin/overview' tab in the browser frontend of your nextcloud server and check if all warnings are resolved. If you are still geting complaints, you should do a rescan from within that error message (wait for it to complete) and run this script again." 3; N)"
+    echo "$(pf; format_string "You should now return to the 'settings/admin/overview' tab in the browser frontend of your Nextcloud server and check if all warnings are resolved. If you are still getting complaints, you should do a rescan from within that error message (wait for it to complete) and run this script again." 3; N)"
     f
     anykey
     contribute_
