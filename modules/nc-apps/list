@@ -271,6 +271,12 @@ list(){
 
     # Categories
     if [ -n "$categories" ]; then
+        # ids from the App Store come as "a, b", from info.xml as "a b "; both are shown as the names in $lang, else in en
+        local category_names translated
+        category_names="$(r_db "SELECT json_data_file FROM category_names;")"
+        if [ -f "$category_names" ] && translated="$(${X[jq]} -r --arg c "$categories" --arg lang "$lang" '. as $m | [$c | scan("[^, ]+") | . as $id | $m[$id][$lang] // $m[$id].en // $id] | join(", ")' "$category_names")"; then
+            categories="$translated"
+        fi
         echo "${in}Categories$(Y)$mid$(${bool[md]} || es 6)$categories"
     fi
 

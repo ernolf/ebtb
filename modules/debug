@@ -169,3 +169,30 @@ log_trace(){
         done
     fi
 }
+
+# bench_start <name> … bench_stop <name> [note]: writes the time between the two markers as "bench <name>: <s> s" into the log
+# file of the script; a background job inherits the running clocks, so start and stop must be in the same job or before it
+declare -gA BENCH
+
+# microseconds since the epoch; EPOCHREALTIME (bash 5.0+) carries the decimal sign of the locale, so only its digits are kept
+bench_now_(){
+    local t="${EPOCHREALTIME:-}"
+    t="${t//[!0-9]/}"
+    [ -n "$t" ] && echo "$t" || ${X[date]} +%s%6N
+}
+
+bench_start(){
+    required_args 1 "$@"
+    BENCH[$1]="$(bench_now_)"
+}
+
+bench_stop(){
+    required_args 1 "$@"
+    local start now
+    local -i us
+    now="$(bench_now_)" start="${BENCH[$1]:-}"
+    [ -n "$start" ] || { log "$(fn_ln 1) bench $1: bench_stop without bench_start"; return 0; }
+    unset "BENCH[$1]"
+    us=$(( now - start ))
+    log "$(fn_ln 1) bench $1: $(( us / 1000000 )).$(printf '%06d' $(( us % 1000000 ))) s${2:+ ($2)}"
+}
