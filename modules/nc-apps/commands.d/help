@@ -72,8 +72,6 @@ $(nextcloud_logo)
 
   Usage:
     $ME -h|--help [ --nopager ]
-    $ME -H|--filters
-    $ME install_overwrite [ -u [ --allow-unstable ]]
     $ME shipped [ *'section' ] [ --version=NC-VER ] [ --min_version=NC-VER ]$phpversionoption [ --nopager ]
     $ME not_shipped [ *'section' ] [ --version=NC-VER ] [ --min_version=NC-VER ]$phpversionoption [ --(un)supported ] [ --markdown ] [ --nopager ]
     $ME all_apps [ *'section' ] [ --version=NC-VER ] [ --min_version=NC-VER ]$phpversionoption [ --(un)supported ] [ --markdown ] [ --nopager ]
@@ -82,7 +80,7 @@ $(nextcloud_logo)
     $ME lang=[ISO 639-1]
     $ME updatable [ *'section' ] [ --version=NC-VER ] [ --min_version=NC-VER ]$phpversionoption
     $ME update [ *'section' ] [ --allow-unstable ]$phpversionoption
-    $ME rebuild_db
+    $ME --rebuild_db
     $ME integrity_check$(r_b)
 
   Options:
@@ -95,13 +93,6 @@ $(nextcloud_logo)
                             all      - all sections
 
    -h | --help              this page
-
-   -H | --filters           examples of JSON filters (for experts)
-
-   install_overwrite [ -u [ --allow-unstable ]]
-                            write actual 'app_install_overwrite' array in config/*config.php file.
-                            If invoked with -u, it will first perform an update of al installed apps.
-                            This script supports multiple *.config.php files.
 
    shipped [section*)]      list shipped apps (no 'store' section)
 
@@ -119,7 +110,7 @@ $(nextcloud_logo)
 
    update [section*)]       update enabled, disabled or local apps
 
-   --allow-unstable         allow updating to unstable releases (only for update and install_overwrite with option -u)
+   --allow-unstable         allow updating to unstable releases (only for update)
 
    --supported              only list apps supported by version
 
@@ -155,10 +146,9 @@ HELP
    --version=NC-VER*)       simulates an assumed nextcloud version instead of actual installed real nextcloud version.
    --min_version=NC-VER*)   simulates an assumed minimum nextcloud version. Defaults to ${NC[min_version]%%.*}
                             example: --version=26 and/or --min_version=25
-                            '--(min_)version=' has no effect on install_overwrite, shipped and update
+                            '--(min_)version=' has no effect on shipped and update
 
-   rebuild_db               Delete database and create new from scratch.
-                            Use this after updates, (de)installation of packages or simply when results start to get weird.
+   --rebuild_db             Delete database and create new from scratch. Use this when results start to get weird.
 
    --firstrun               re-run the firstrun wizard
 
@@ -193,10 +183,6 @@ BACKUP
 
    $(W)Update all updatable apps, allow to update to unstable (beta) app-versions:
     $(G)user@box:~# $(B)$ME update local --allow-unstable
-
-   $(W)Update all apps, allowing unstable versions and re-create the "apps_install_overwrite'
-   $(W)array in config/config.php:
-    $(G)user@box:~# $(B)$ME install_overwrite -u --allow-unstable
 
    $(W)List all apps with the pattern “text” in App-Id:
     $(G)user@box:~# $(B)$ME id=text

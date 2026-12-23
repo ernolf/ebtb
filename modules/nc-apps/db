@@ -18,8 +18,12 @@ DB_BASHLIB=:
 # used (globaly) by database:
 B[database_created]=_
 
-declare runtime_etag db
+declare runtime_etag db mirror_index
 runtime_etag="${T[rte]}.000000"
+# ready-made lists for nc-apps, built by github.com/ernolf/mirror; index.json names each file with its sha256
+NC[mirror]='https://ernolf.github.io/mirror/appstore/ext/v1/nc-apps'
+# the mirror's copy of the App Store API, for categories.json, which has no ready-made list
+NC[mirror_api]='https://ernolf.github.io/mirror/appstore/api/v1'
 D[apps]="${D[vt]}/nc-apps-data/${NC[d]//\//_}"
 
 # the database names the json files that are read and deleted, so every account uses only a dir nobody else can write to:
@@ -50,6 +54,30 @@ db_ok_
 q0 declare -p db_sleep || declare -r db_sleep=0.1
 q0 declare -p db_max_attempts || declare -ri db_max_attempts=10
 
+# background jobs write to the database at the same time, so a locked database is waited for up to 5 s instead of failing at once;
+# in WAL mode a commit needs no sync with synchronous=NORMAL, the database stays consistent, a crash can lose only the last commits
+sqlite_(){
+    ${X[sqlite3]} -cmd '.timeout 5000' -cmd 'PRAGMA synchronous=NORMAL' "$db" "$@"
+}
+
+# WAL lets readers go on while a background job writes; the mode is kept in the database file,
+# this switches a database built by an earlier version, PRAGMA journal_mode prints the mode, hence >$NUL
+[ -f "$db" ] && q2 sqlite_ 'PRAGMA journal_mode=WAL;' >$NUL
+
+# $1=file: its sha256 from the mirror index, fails if the index is not loaded or does not list the file
+mirror_sha_(){
+    required_args 1 "$@"
+    [ -n "$mirror_index" ] && ${X[jq]} -er --arg f "$1" '.[$f].sha256 // empty' <<< "$mirror_index"
+}
+
+# $1=file $2=target: download a file from the mirror, fails unless it matches the sha256 of the index
+mirror_get_(){
+    required_args 2 "$@"
+    local sha
+    sha="$(mirror_sha_ "$1")" || return 1
+    ${X[curl]} -fsL --compressed -o "$2" "${NC[mirror]}/$1" && [ "$(${X[sha256sum]} "$2" | ${X[gawk]} '{print $1}')" = "$sha" ]
+}
+
 jsontf(){
     local t
     t="$(${X[mktemp]} -p ${D[apps]} -t json_data_XXXXXXXXXXXX 2> >(log_trace))"
@@ -73,15 +101,70 @@ init_db(){
     local mode=600
     ${B[rt]} && mode=644
     db_ok_
-    ${X[sqlite3]} "$db" <<SQL && ${X[chmod]} $mode "$db"
+    sqlite_ <<SQL >$NUL && ${X[chmod]} $mode "$db"
+    PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS versions (platform TEXT PRIMARY KEY, major INTEGER, minor INTEGER, version TEXT, versionstring TEXT, tag TEXT, meta TEXT);
     CREATE TABLE IF NOT EXISTS shipped (platform TEXT PRIMARY KEY, json_data BLOB);
-    CREATE TABLE IF NOT EXISTS categories (etag TEXT, lang TEXT, json_data TEXT);
     CREATE TABLE IF NOT EXISTS app_ids (section TEXT PRIMARY KEY, etag TEXT, ids BLOB);
     CREATE TABLE IF NOT EXISTS app_lists (section TEXT PRIMARY KEY, etag TEXT, json_data TEXT);
     CREATE TABLE IF NOT EXISTS apps (platform TEXT PRIMARY KEY, etag TEXT, json_data_file TEXT);
     CREATE TABLE IF NOT EXISTS filtered_apps (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT, lang TEXT, etag TEXT, json_data_file TEXT, UNIQUE(platform, lang));
+    CREATE TABLE IF NOT EXISTS db_stamp (nc_version TEXT, versions_sha TEXT);
+    CREATE TABLE IF NOT EXISTS category_names (source TEXT PRIMARY KEY, json_data_file TEXT);
 SQL
+}
+
+# the columns w_db writes, in the order of its arguments; kept in step with init_db and database_created,
+# so that no write needs an extra sqlite3 call for PRAGMA table_info (filtered_apps: id is set by the database)
+declare -gA db_fields=(
+    [versions]='platform,major,minor,version,versionstring,tag,meta'
+    [shipped]='platform,json_data'
+    [app_ids]='section,etag,ids'
+    [app_lists]='section,etag,json_data'
+    [apps]='platform,etag,json_data_file'
+    [filtered_apps]='platform,lang,etag,json_data_file'
+    [database_created]='runtime_etag'
+    [db_stamp]='nc_version,versions_sha'
+    [category_names]='source,json_data_file'
+)
+
+# what the database is built for: "<version of this instance>|<sha256 of versions.json in the mirror index>",
+# the sha256 is empty without the index
+db_stamp_(){
+    echo "${NC[version_long]}|$(mirror_sha_ versions.json)"
+}
+
+# $1=stamp: prints why the database does not fit the stamp, fails if it does;
+# without the index the releases are not compared, a mirror that is not reachable does not make the database too old
+db_outdated_(){
+    required_args 1 "$@"
+    local stored
+    # q2 sqlite_, not r_db: a database without db_stamp is an answer, not an error to retry
+    stored="$(q2 sqlite_ "SELECT nc_version || '|' || versions_sha FROM db_stamp;")"
+    # category_names came later than db_stamp; a table that is there but empty means only that the mirror was not reachable
+    if [ -z "$stored" ] || ! q2 sqlite_ "SELECT source FROM category_names LIMIT 1;" >$NUL; then
+        echo 'built by an earlier nc-apps'
+    elif [ "${stored%%|*}" != "${1%%|*}" ]; then
+        echo "built for Nextcloud ${stored%%|*}, this is ${1%%|*}"
+    elif [ -n "${1#*|}" ] && [ "${stored#*|}" != "${1#*|}" ]; then
+        echo 'the mirror lists other Nextcloud releases'
+    else
+        return 1
+    fi
+}
+
+# the apps of this instance as occ lists them; written when the database is built and again on every run by stock_up_arrays,
+# since apps are installed, removed, enabled and disabled outside of nc-apps
+write_local_applist(){
+    local local_applist
+    bench_start 'local app list'
+    local_applist="$(occ app:list --output=json)"
+    if [ -n "$local_applist" ]; then
+        w_db 'app_lists' 'local' "$runtime_etag" "$local_applist"
+    else
+        log "$(fn_ln) occ app:list returned nothing, the local app list in the database is kept"
+    fi
+    bench_stop 'local app list'
 }
 # function to read the database
 r_db(){
@@ -89,25 +172,27 @@ r_db(){
     db_attempts="$db_max_attempts"
     while ((db_attempts)); do
         ((db_attempts--))
-        q2 ${X[sqlite3]} "$db" "$1" && break || ${X[sleep]} "$db_sleep"
+        q2 sqlite_ "$1" && break || ${X[sleep]} "$db_sleep"
     done
 }
 
 # function to write in the database
 w_db(){
-    local table arg fields
+    required_args 2 "$@"
+    local table arg fields q="'"
     local -i db_attempts
     local -a values
     local table="$1"
     shift
+    # a quote in a value is doubled, else it ends the SQL string and the INSERT fails
     for arg in "$@"; do
-        values+=(\'$arg\')
+        values+=("$q${arg//$q/$q$q}$q")
     done
-    fields="$(r_db "PRAGMA table_info($table);" | ${X[gawk]} -F\| '{print $2}' | ${X[paste]} -sd, - | ${X[sed]} 's/id,//')"
+    fields="${db_fields[$table]}"
     db_attempts=$db_max_attempts
     while ((db_attempts)); do
         ((db_attempts--))
-        q2 ${X[sqlite3]} "$db" <<SQL && break || ${X[sleep]} "$db_sleep"
+        q2 sqlite_ <<SQL && break || ${X[sleep]} "$db_sleep"
         BEGIN;
         INSERT OR REPLACE INTO $table ($fields)
         VALUES ($(IFS=,;echo "${values[*]}"));
@@ -131,7 +216,7 @@ w_f2b_db(){
     db_attempts=$db_max_attempts
     while ((db_attempts)); do
         ((db_attempts--))
-        q2 ${X[sqlite3]} "$db" <<SQL && break || ${X[sleep]} "$db_sleep"
+        q2 sqlite_ <<SQL && break || ${X[sleep]} "$db_sleep"
         BEGIN;
         INSERT OR REPLACE INTO $table ($fields)
         VALUES ($(IFS=,;echo "${values[*]}"));
@@ -141,47 +226,91 @@ SQL
 }
 
 create_database(){
-    ${B[database_created]} && return 0
+    # loaded on every run, not only when the database is built, since every list is checked against it;
+    # without the index every list comes from the App Store and GitHub
+    if [ -z "$mirror_index" ]; then
+        bench_start 'mirror index.json'
+        mirror_index="$(q2 ${X[curl]} -fsL --compressed "${NC[mirror]}/index.json" | q2 ${X[jq]} -c '.files // empty')"
+        bench_stop 'mirror index.json' "$([ -n "$mirror_index" ] && echo "$(${X[jq]} length <<< "$mirror_index") files" || echo "not loaded from ${NC[mirror]}")"
+    fi
+    local outdated
+    # a database that does not fit this instance any more is built again
+    if ${B[database_created]}; then
+        outdated="$(db_outdated_ "$(db_stamp_)")" || return 0
+        log "$(fn_ln) database too old ($outdated), it is created again"
+        delete_db
+        B[database_created]=_
+    fi
+    bench_start 'create database'
 
     local -l latest
-    local meta version_php version versionstring major minor item
+    local meta version_php version versionstring shipped major minor item stamp
+    stamp="$(db_stamp_)"
 
-    write_local_ids(){
-        local local_applist="$(occ app:list --output=json)"
-        w_db 'app_lists' 'local' "$runtime_etag" "$local_applist" & local -i job_id=$!
-        local local_ids="$(echo "$local_applist" | ${X[jq]} -r '.enabled + .disabled|keys_unsorted[]' | ${X[base64]} -w 0)"
-        w_db 'app_ids' 'local' "$runtime_etag" "$local_ids"
-        wait "$job_id"
-    }
-
+    # the json object of the language is created in the same job, so that create_json_objects need not check every list again
     write_appstore_ids(){
         local platform="$1"
         appstore "platform=$platform" 'ids' 'map(.id)|.[]'
+        appstore "platform=$platform" 'new'
     }
 
     database_created(){
-        ${X[sqlite3]} "$db" "CREATE TABLE IF NOT EXISTS database_created (runtime_etag TEXT PRIMARY KEY);"
+        sqlite_ "CREATE TABLE IF NOT EXISTS database_created (runtime_etag TEXT PRIMARY KEY);"
+    }
+
+    # the name of each category in every language, {"<id>":{"<lang>":"<name>"}}; the file gets a random name, as the
+    # other json files, so that nobody can prepare a file at a known path; without the mirror the ids stay as they are
+    write_category_names(){
+        local json_data_file
+        json_data_file="$(jsontf)"
+        if q2 ${X[curl]} -fsL --compressed "${NC[mirror_api]}/categories.json" | q2 ${X[jq]} -c 'map({key: .id, value: (.translations|map_values(.name))})|from_entries' > "$json_data_file" && [ -s "$json_data_file" ]; then
+            w_db category_names categories.json "$json_data_file"
+        else
+            ${X[rm]} -f -- "$json_data_file"
+        fi
+    }
+
+    # one line per release: tag|version|versionstring|shipped (base64); the mirror gives all of it, GitHub only the tags
+    # the local version keeps its own release, as list_latest does, unless the mirror has the same one
+    list_releases(){
+        local versions_json
+        versions_json="$(tf)"
+        if mirror_get_ versions.json "$versions_json"; then
+            ${X[jq]} -r --arg key "${NC[key]}" --arg tag "v${NC[version_tag]}" '.[]|
+                if "\(.major).\(.minor)" == $key and .tag != "master" and .tag != $tag then $tag
+                else "\(.tag)|\(.version)|\(.versionstring)|\(.shipped|tojson + "\n"|@base64)" end' "$versions_json"
+        else
+            printf '%s\n' $(list_latest) master
+        fi
     }
 
 # TODO 1 -->
 #TODO: create tests if up to date
 #    [ -f "$db" ] && return 0
 # TODO 1 <--
-    spinner GRAY " . . . . . . . . . . . . . . .  create  database  . . . . . . . . . . . . . . ." &
+    # the reason is the spinner text, so that it goes when the spinner goes, as every other message
+    if [ -n "$outdated" ]; then
+        spinner GRAY "  Database too old ($outdated), creating it again." &
+    else
+        spinner GRAY " . . . . . . . . . . . . . . .  create  database  . . . . . . . . . . . . . . ." &
+    fi
     init_db
 
     if ${B[bgjobs]}; then
         write_appstore_ids 'all' & local job_ids="$!"
-        write_local_ids & job_ids="$job_ids $!"
+        write_local_applist & job_ids="$job_ids $!"
+        write_category_names & job_ids="$job_ids $!"
     else
         write_appstore_ids 'all'
-        write_local_ids
+        write_local_applist
+        write_category_names
     fi
 
-    for latest in $(list_latest) master; do
+    # fd 3, since a command in the loop reading stdin would take the list
+    while IFS='|' read -r -u 3 latest version versionstring shipped; do
         meta="stable"
 
-        case $latest in
+        [ -n "$version" ] || case $latest in
             # Fixes for wrong github labels:
             v17.0.10) version="17.0.10" versionstring="17.0.10";; # https://github.com/nextcloud/server/blob/v17.0.10/version.php#L35
             v18.0.14) version="18.0.14" versionstring="18.0.14";; # https://github.com/nextcloud/server/blob/v18.0.14/version.php#L35
@@ -221,20 +350,26 @@ create_database(){
         if ${B[bgjobs]}; then
             write_appstore_ids "$version" & job_ids="$job_ids $!"
             w_db versions "$version" "$major" "$minor" "$version" "$versionstring" "$latest" "$meta" & job_ids="$job_ids $!"
-            w_db shipped "$version" "$(${X[curl]} -s "${NC[github_raw]}/server/$latest/core/shipped.json" | ${X[jq]} -c '.' | ${X[base64]} -w 0)" & job_ids="$job_ids $!"
+            w_db shipped "$version" "${shipped:-$(${X[curl]} -s "${NC[github_raw]}/server/$latest/core/shipped.json" | ${X[jq]} -c '.' | ${X[base64]} -w 0)}" & job_ids="$job_ids $!"
         else
             write_appstore_ids "$version"
             w_db versions "$version" "$major" "$minor" "$version" "$versionstring" "$latest" "$meta"
-            w_db shipped "$version" "$(${X[curl]} -s "${NC[github_raw]}/server/$latest/core/shipped.json" | ${X[jq]} -c '.' | ${X[base64]} -w 0)"
+            w_db shipped "$version" "${shipped:-$(${X[curl]} -s "${NC[github_raw]}/server/$latest/core/shipped.json" | ${X[jq]} -c '.' | ${X[base64]} -w 0)}"
         fi
-    done
-    database_created && w_db database_created $runtime_etag && B[database_created]=:
+    done 3< <(list_releases)
     if ${B[bgjobs]}; then
         wait $job_ids
+    fi
+    # marked only once every job has written: a run that is stopped before leaves a database that the next run builds again
+    database_created && w_db db_stamp "${stamp%%|*}" "${stamp#*|}" && w_db database_created $runtime_etag && B[database_created]=:
+    # this run has the local app list and the json objects already, stock_up_arrays does not make them again
+    B[db_built]=:
+    if ${B[bgjobs]}; then
         kill_spinner_te0
         if ${B[pager]}; then
             echo "  database   created"
             line '=' N 80
         fi
     fi
+    bench_stop 'create database'
 }

@@ -36,7 +36,7 @@ contribute_(){
 [[ "$(r_db .tables;)" =~ database_created ]] && B[database_created]=:
 
 declare -a availupd
-bools=(secondrun nopager markdown supported unsupported use_json_all update_first allow_unstable)
+bools=(secondrun nopager markdown supported unsupported use_json_all allow_unstable)
 for x in ${bools[@]}; do B[$x]=_; done
 shopt -s extglob
 for x in "$@"; do
@@ -54,7 +54,6 @@ for x in "$@"; do
           ?(-)-supported) B[supported]=:                       ;;
         ?(-)-unsupported) B[unsupported]=: B[use_json_all]=:   ;;
                    --alt) B[use_json_all]=:                    ;;
- -u|--update?([_-])first) B[update_first]=:                    ;;
   --allow?([_-])unstable) B[allow_unstable]=:                  ;;
         ?(min_)version=*) NC[${x%=*}]="${x#*=}"                ;;
    @(|-|--)rebuild[-_]db) ${B[database_created]} && rebuild_db ;;
@@ -75,19 +74,6 @@ fi
 
 while (( $# )); do
     case "$1" in
-        appstore)
-            shift
-            create_database
-#            stock_up_arrays filtered_appstore=_ all=:
-            appstore platform=all "$@"
-            exit0
-            ;;
-        install_overwrite)
-            B[database_created]=: B[nopager]=: V[command]="$1"
-            ${B[update_first]} && V[command]="$1 -u"
-            ${B[update_first]} && ${B[allow_unstable]} && V[command]="$1 -u --allow-unstable"
-            break 2
-            ;;
         ?(not_)shipped|all_apps|updat@(e|able))
             case "$1" in
                 shipped|updat@(e|able))
@@ -146,10 +132,6 @@ while (( $# )); do
             assumed_version_set ${1#*=}
             shift
             ;;
-        -H|--filters)
-            V[command]=filters
-            break 2
-            ;;
         -h|--help)
             V[command]=print_help
             ${B[nopager]} && V[command]='print_help --cat'
@@ -185,7 +167,6 @@ elif ${B[unsupported]}; then
 fi
 
 [[ "${V[command]:=print_help}" =~ print_help ]] && B[nopager]=:
-[[ "${V[command]}" =~ filters ]] && B[nopager]=:
 # yes, this must be "updat", since it must match with "update" AND "updatable"
 # TODO 8 -->
 #echo ${V[command]} | ${X[grep]} -qs updat && B[nopager]=:

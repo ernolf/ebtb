@@ -16,6 +16,7 @@ APPSTORE_BASHLIB=:
 dl_appstore_json_db(){
     local unit appstore_api platform etag platformdir appstore_url unix_etag response new_etag new_unix_etag
     local -i http_code
+    local mirror_etag
     unit="$1" appstore_api='https://apps.nextcloud.com/api/v1'
 
     # etag to unix, with check if the string is in hexadecimal format (lowercase only)
@@ -43,6 +44,22 @@ dl_appstore_json_db(){
 
     if [ "$unit" = 'apps' ]; then
         unix_etag="$(r_db "SELECT etag FROM apps WHERE platform = '$platform';")" # try to fetch ETag from database
+        # a list the mirror serves is loaded from there only when its sha256 changed, the sha256 stands in for the ETag
+        if mirror_etag="$(mirror_sha_ "apps/$platform.json")"; then
+            mirror_etag="mirror-$mirror_etag"
+            [ "$unix_etag" = "$mirror_etag" ] && { echo 304:$mirror_etag; return 0; } || :
+            local json_data_file="$(jsontf)"
+            if mirror_get_ "apps/$platform.json" "$json_data_file"; then
+                cleanup "$(r_db "SELECT json_data_file FROM apps WHERE platform == '$platform' AND etag == '$unix_etag'")"
+                w_db apps "$platform" "$mirror_etag" "$json_data_file"
+                echo 200:$mirror_etag
+                return 0
+            fi
+            cleanup "$json_data_file"
+            log "$(fn_ln) mirror apps/$platform.json: download failed or its sha256 differs from index.json, the App Store is asked instead"
+        else
+            log "$(fn_ln) mirror apps/$platform.json: $([ -n "$mirror_index" ] && echo 'not listed in index.json' || echo 'index.json not loaded'), the App Store is asked instead"
+        fi
         if [ "$platform" != "all" ]; then
             if [ 0$(v2i "$platform") -le 0$(v2i "${LATEST_EOL[${#LATEST_EOL[@]}-1]}") ]; then
                 if (( $(r_db "SELECT COUNT(*) FROM apps WHERE platform == '$platform';") )); then
@@ -67,11 +84,8 @@ dl_appstore_json_db(){
         unix_etag="$(r_db "SELECT etag FROM $unit;")"
     fi
     appstore_url="$appstore_api$platformdir"
-    # donwload the apps.json objects for EOL Plattforms from ${M[home]} server
-    if [[ " ${LATEST_EOL[*]} " =~ (^|[[:space:]])$platform($|[[:space:]]) ]]; then
-        appstore_url="${M[home]}$platformdir"
-    fi
-    etag="\"$(u2e $unix_etag)\""
+    # an etag from the mirror means nothing to the App Store
+    etag="\"$(u2e "${unix_etag/#mirror-*/}")\""
     response="$(${X[curl]} --compressed -D - -H "If-None-Match: $etag" -Ls $appstore_url/$unit.json)"
     new_etag="$(echo "$response" | ${X[grep]} -ioPs 'etag: "\K[^"]+')"
     # we search the last HTTP status code since the first one can be a 302 redirect
@@ -158,7 +172,10 @@ appstore(){
         echo -e "==TRACE=end===\n" >$TTY
     fi
 
+    bench_start "apps $platform"
     response=$(dl_appstore_json_db apps $platform 2>$TTY)
+    # the note shows where the list came from: an etag "mirror-…" is the mirror, "reuse:" the database, any other the App Store
+    bench_stop "apps $platform" "$response"
     http_code=${response%:*} unix_etag=${response#*:}
     json_data_file="$(r_db "SELECT json_data_file FROM apps WHERE platform == '$platform' AND etag == '$unix_etag'")"
 
@@ -222,6 +239,14 @@ appstore(){
         latestPlatformVersion: (.releases|sort_by(.created)|last|.rawPlatformVersionSpec),
     })|map(. + (extract_php_versions)|del(.phpVersionSpec))|map(. + (extract_version)|del(.latestPlatformVersion))
 JQ
+    if ${bool[ids]}; then
+        # only the ids are kept, so the apps with a release are enough and the rest of the filter is not run;
+        # a list from the mirror holds only apps with a release
+        [[ $unix_etag == mirror-* ]] && jq_filter='.' || jq_filter='map(select(.releases|length > 0))'
+    elif [[ $unix_etag == mirror-* ]]; then
+        # a list from the mirror comes filtered already, only name and summary are still taken from its translations
+        jq_filter='map({id, name: ((.l10n[$lang] // .l10n.en).name), summary: ((.l10n[$lang] // .l10n.en).summary)} + del(.id, .l10n))'
+    fi
     [ -z "$extra_jq" ] || jq_filter="$jq_filter|$extra_jq"
     ${bool[new]} && (( $(r_db "SELECT COUNT(*) FROM filtered_apps WHERE platform == '$platform' AND etag == '$unix_etag' AND lang == '$lang';") )) && return 0
     if ${bool[new]}; then
@@ -239,23 +264,3 @@ JQ
     exit 0
 }
 
-# TODO: Fix this or throw it out?
-categories(){
-    local jq_filter extra_jq="$*" query json_data
-    dl_appstore_json_db categories 2>$TTY
-    read -rd '' jq_filter << 'JQ'
-      # Define a function to get the translation for a given language
-        def get_translation($lang):
-          .translations[$lang] // .translations["en"];
-        map({
-          id,
-          name: (get_translation($lang)|.name),
-          description: (get_translation($lang)|.description)
-        })
-JQ
-    [ -z "$extra_jq" ] || jq_filter="$jq_filter|$extra_jq"
-    query="SELECT json_data FROM categories;"
-    json_data="$(q2 r_db "$query")"
-    ${X[jq]} --arg lang "$lang" -f <(echo "$jq_filter") <<< "$json_data" # "$TMPDIR/${basename_me}_categories.json"
-    exit 0
-}

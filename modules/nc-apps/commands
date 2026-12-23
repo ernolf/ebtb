@@ -22,11 +22,13 @@ COMMANDS_BASHLIB=:
 # TODO 0 <--
 ${X[mkdir]} -p ${D[lo]:-${D[li]}}/nc-apps/commands.d
 
-. <(lrequire nc-apps/commands.d/install_overwrite)
 . <(lrequire nc-apps/commands.d/help)
-. <(lrequire nc-apps/commands.d/filters)
 
+# called once per app, but list() stops the spinner only when it prints an app, so a new one is started only
+# on the first call and after each printed app, not as a background job per app that finds the spinner running
 search_matching_spinner(){
+    [ "${V[appcount]}" = "${V[spinner_appcount]:-}" ] && return 0
+    V[spinner_appcount]="${V[appcount]}"
     ${B[pager]} || spinner GRAY " . . . . . . . . . . .   searching  for  matching  apps   . . . . . . . . . . ." &
 }
 
@@ -121,12 +123,14 @@ updatable(){
 
 id(){
     stock_up_arrays filtered_appstore=: all=:
+    bench_start 'id output'
     local app
     for app in $(apps_ all); do
         search_matching_spinner
         [[ "${app,,}" =~ ${V[app_id],,} ]] && list "$app" "$@" use_json_all=:
     done
     summary
+    bench_stop 'id output'
 }
 
 ids(){
