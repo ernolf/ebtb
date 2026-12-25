@@ -1,0 +1,67 @@
+name: sury key
+
+on:
+  schedule:
+    - cron: '57 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sury-pk
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GNUPGHOME: ${{ runner.temp }}/gnupg
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the key and verify it on the php repository
+        run: |
+          mkdir -m 700 "$GNUPGHOME"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/keyring.deb" https://packages.sury.org/debsuryorg-archive-keyring.deb
+          dpkg-deb -x "$RUNNER_TEMP/keyring.deb" "$RUNNER_TEMP/deb"
+          gpg --batch --quiet --import "$RUNNER_TEMP/deb/usr/share/keyrings/debsuryorg-archive-keyring.gpg"
+          # one Debian and one Ubuntu codename: the key has to sign both
+          for codename in trixie noble; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/InRelease" "https://packages.sury.org/php/dists/$codename/InRelease"
+            gpg --batch --verify "$RUNNER_TEMP/InRelease"
+          done
+          gpg --batch --armor --export > "$RUNNER_TEMP/sury.asc"
+          test "$(gpg --batch --with-colons --show-keys "$RUNNER_TEMP/sury.asc" | grep -c '^pub:')" = 1
+
+      - name: Update sury_pk
+        id: update
+        run: |
+          python3 -I .github/tools/update_sury_pk.py modules/php/sury_pk "$RUNNER_TEMP/sury.asc" > "$RUNNER_TEMP/pr.md"
+          if git diff --quiet modules/php/sury_pk; then
+            echo 'no change'
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or refresh the pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: chore/sury-pk
+          TITLE: 'chore(php): update the Sury key in sury_pk'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q -c "$BRANCH"
+          git add modules/php/sury_pk
+          git commit -q -m "$TITLE"
+          # the branch always starts at main: a key change on a later day replaces the commit of an earlier one
+          git push -q -f origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/pr.md" \
+              --label dependencies --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
