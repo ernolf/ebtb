@@ -16,12 +16,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    env:
-      GNUPGHOME: ${{ runner.temp }}/gnupg
     steps:
       - uses: actions/checkout@v7
 
       - name: Fetch the key and verify it on the php repository
+        env:
+          GNUPGHOME: ${{ runner.temp }}/gnupg
         run: |
           mkdir -m 700 "$GNUPGHOME"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/keyring.deb" https://packages.sury.org/debsuryorg-archive-keyring.deb
@@ -37,6 +37,8 @@ jobs:
 
       - name: Update sury_pk
         id: update
+        env:
+          GNUPGHOME: ${{ runner.temp }}/gnupg
         run: |
           python3 -I .github/tools/update_sury_pk.py modules/php/sury_pk "$RUNNER_TEMP/sury.asc" > "$RUNNER_TEMP/pr.md"
           if git diff --quiet modules/php/sury_pk; then
