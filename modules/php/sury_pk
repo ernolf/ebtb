@@ -1,0 +1,430 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${PHP_SURY_PK_BASHLIB:-_} && return
+PHP_SURY_PK_BASHLIB=:
+
+. <(lrequire gpg)
+
+# Ondřej Surý's public keys. sury_pk signs packages.sury.org for Debian and Ubuntu; the sury_pk_old_* keys signed
+# it, or the former launchpad PPA, before and sign nothing any more. A key in a sources file that is neither the
+# current one nor one of the old ones makes root fetch the key of debsuryorg-archive-keyring.deb again, so a new
+# key reaches every host before a new version of this module is released.
+
+sury_pk(){
+    ${X[cat]} << PUBLIC_KEY_ASC
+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
+dIWqjhhcyJCHsdyUkP0=
+=uUxL
+PUBLIC_KEY_ASC
+}
+
+# former key of packages.sury.org
+sury_pk_old_1(){
+    ${X[cat]} << PUBLIC_KEY_ASC
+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
+=BOnL
+PUBLIC_KEY_ASC
+}
+
+# key of packages.sury.org before sury_pk_old_1
+sury_pk_old_2(){
+    ${X[cat]} << PUBLIC_KEY_ASC
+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
+zgGtPj/bMFg=
+=FhGb
+PUBLIC_KEY_ASC
+}
+
+# key of the former launchpad PPA ondrej/php
+sury_pk_old_3(){
+    ${X[cat]} << PUBLIC_KEY_ASC
+mQINBGYo0vEBEAC0Semxy5I2b8exRUxJfTKkHR4f5uyS0dTd9vYgMI5T3gsa7ypH
+HtE+GiZC+T9m/F9h66+XJMxhuNsKRs7T2In5NSeso9H/ytlSTayUaBtCFfRp6y6b
+6ozuRBfqYJGxhjAnIzvNF/Wpp2BvfQm3OrQ7uJJrt5IvzLDC4jPxl/Xs3sTT+Hbk
+bkKKprZ3xmy2enuwBaNWR/CUtAz3hbkzL1kGbhX9m3QidFJagVVdDw3aNEwo8ush
+djWfF+BajNvpDFYJKBGQbCeagB753Baa5yIN62x+THLnLiKTMDS1e7U0ZDiV9671
+noTbtN5TeZeyfsEmeZ8X60x11JIP3yYHYZT70/DyTYX3WC9yQFyIgVOfRlGklMKI
+k3TLMmtq8w5Hz1vovwzV7PzaQnmY+uNP2ZbAP4fJ3iFAj0L+u0i1nOFgTy0Lq058
+O/FjRrQxuceDDCF+9ThspXMw3Puvz8giuBDCdEda84uC7XWMdqgz/maLfFQjAmyP
+Ixi1EMxMlHYyZajpR1cdCfrAIQlnQjHSWmyeCFgXPPfRA71aCcJ7oSrDjogW6Ahd
+HRkQRKf1FF9BFzycgSQotfR+7CKfPQh1kghufM9W/spARzA709nGZjXJzgEJLQd3
+CDB6dIIxT/0YI36h3Qgfmiiw4twO24MMEqEEPIELz2WJKeWGkdQdcekpxQARAQAB
+tB9MYXVuY2hwYWQgUFBBIGZvciBPbmTFmWVqIFN1csO9iQJOBBMBCgA4FiEEuNx+
+U5RmVu+85MHdcdrqq0rUyrYFAmYo0vECGwMFCwkIBwIGFQoJCAsCBBYCAwECHgEC
+F4AACgkQcdrqq0rUyrYOPQ/+IArA4s1J3op/w7cXek0ieFHWHFDrxPYS+78/LF/J
+LoYZw0nIU5Ovr+LzehFMIQU6esgPXwbeCVgwLwat57augAkAYWT0UzH5dE6RKAGr
+C2vsHWVfPhQn6UndfzwXc0mTLGQni25aQaZ6k60Dbm/vblejrTQrtAUWoMO3Z1cr
+NDGJ3Z9DCxtr2o9gRYUI6HwLHJtobTIeI5xsr5x+GvXiIAVCPa3ZEuRL6jMQfqfS
+C43mpuiS1kGgsnQLs2DbN7EFCfiJoNX1QzZu25zg+IS9PXbCJnheZWnH0rwUSb/N
+hZPcSefGlNlhr824OfT30v79hQnw59XbsfV270O9jPbD4kttN+OiszbU66zsuiOh
+BO46XCckQPqDkBMw56GPFuVrQgGb1thXvn67URJgPyJhwauBWKPNAJ9Ojuo+yVq/
+hdR1VNWThXQbZgaGSWrbjt6FdYtQb9VX88uu5gFDmr180HogHNUDUcqNLLdnjfFs
+4DyJlusQ5I/a7cQ7nlkNgxAmHszwO/mGLBuGljDUYkwZDW9nqP1Q5Q2jMtrhgXvR
+2SOtufvecUbB7+eoRSaOnu7CNMATG6LocFEMzhKUde1uZTfWSqnYEcdqoFJMi46y
+qaNxhiNLsQ5OBMbgSp2zCbQxRBdITMVvBR5YjCetUIGEs6T1yQ5wh5Xpoi34ShHn
+v38=
+=kFlZ
+PUBLIC_KEY_ASC
+}
+
+# key of the launchpad PPA ondrej/php before sury_pk_old_3
+sury_pk_old_4(){
+    ${X[cat]} << PUBLIC_KEY_ASC
+xo0ESX35nAEEALKDCUDVXvmW9n+T/+3G1DnTpoWh9/1xNaz/RrUH6fQKhHr568F8
+hfnZP/2CGYVYkW9hxP9LVW9IDvzcmnhgIwK+ddeaPZqh3T/FM4OTA7Q78HSvR81m
+Jpf2iMLm/Zvh89ZsmP2sIgZuARiaHo8lxoTSLtmKXsM3FsJVlusyewHfABEBAAHN
+H0xhdW5jaHBhZCBQUEEgZm9yIE9uZMWZZWogU3Vyw73CtgQTAQIAIAUCSX35nAIb
+AwYLCQgHAwIEFQIIAwQWAgMBAh4BAheAAAoJEE9OoKrlJnpsQjYD/jW1NlIFAlT6
+EvF2xfVbkhERii9MapjaUsSso4XLCEmZdEGX54GQ01svXnrivwnd/kmhKvyxCqiN
+LDY/dOaK8MK//bDI6mqdKmG8XbP2vsdsxhifNC+GH/OwaDPvn1TyYB653kwyruCG
+FjEnCreZTcRUu2oBQyolORDl+BmF4DjLwsBzBBABCgAdFiEECvaBvTqO/UqmWMI/
+thEcm0xImQEFAmXTV0AACgkQthEcm0xImQGTTggAhuMHGeBZlRUAsZE7jJM7Mf06
+/WIhcgUfBfSFnJFlFH+xdEe/GFYyVk9kingDsPh90Ecnt4n8DJHTlsuUV1+SPBIO
+JfbQTUjx1n/+Ck+TVKzRByvrpRXtiZQ214m3zbhZpme2eBBMItZByjG7g925NUIq
+rL+R5ZoEcZvVlYscfsA0Sr8yJTsGJPefuLYI6eJkNDa1QkzBkSSW4XaCfNIxNBRs
+zN/qGe3xy0bibOaC4T2TcbZPSAVP855ahNbLAdqkyfAutiEWcKZmQpR9qNh4482k
+0pXVlQJ8UB860gVFHjwjFm/MsCeX8yfeAi38ZyInWL2OSG2pDx5ZzNESwnCPIg==
+=3DzI
+PUBLIC_KEY_ASC
+}
+
+# fingerprints, creation and expiry of the primary key, the subkeys and the uids: a prolonged key keeps its
+# fingerprint but not this
+# sury_pk_identity_ $1=file, function name or armor
+sury_pk_identity_(){
+    require_arg "$1"
+    gpg_extract_ raw "$1" | ${X[gawk]} -F: '$1 ~ /^(pub|sub|fpr|uid)$/ { print $1, $4, $5, $6, $7, $10 }'
+}
+
+# true when identity $1 (see sury_pk_identity_) is the one of a sury_pk_old_* key. sury_pk_old_1 is sury_pk before its
+# prolongation and has the same fingerprint, so a fingerprint cannot tell old from current.
+# sury_pk_id_is_old_ $1=identity
+sury_pk_id_is_old_(){
+    local old
+    [[ -n $1 ]] || return 1
+    sury_pk_load_
+    for old in "${SURY_PK_OLD_IDS[@]}"; do
+        [[ $1 == "$old" ]] && return 0
+    done
+    return 1
+}
+
+# every identity starts gpg and the checks of the sources files run in subshells, so the identities of the old keys
+# and the current key are built once in the calling shell, and the subshells inherit them; $1=: builds them again
+# sury_pk_load_ [$1=:]
+sury_pk_load_(){
+    local cache id old
+    ${1:-_} || [[ -z $SURY_PK_LOADED ]] || return 0
+    SURY_PK_LOADED=: SURY_PK_OLD_IDS=() SURY_PK_SRC=sury_pk
+    for old in $(compgen -A function sury_pk_old_); do
+        SURY_PK_OLD_IDS+=("$(sury_pk_identity_ $old)")
+    done
+    SURY_PK_KEY="$(sury_pk)" SURY_PK_ID="$(sury_pk_identity_ sury_pk)"
+    if cache="$(sury_pk_cache_)" && [[ -s $cache ]]; then
+        id="$(sury_pk_identity_ "$cache")"
+        if [[ -n $id ]] && ! sury_pk_id_is_old_ "$id"; then
+            SURY_PK_KEY="$(${X[cat]} "$cache")" SURY_PK_ID="$id" SURY_PK_SRC="$cache"
+        else
+            mh "$(fn_ln) $cache rejected: $([[ -n $id ]] && echo 'one of the old keys' || echo 'no valid key')"
+        fi
+    fi
+    mh "$(fn_ln) current key $(${X[gawk]} '$1 == "fpr" { print $2; exit }' <<< "$SURY_PK_ID") from $SURY_PK_SRC"
+}
+
+# root keeps the fetched key in its own home, which privdir_ has checked; other accounts have no cache and use sury_pk
+sury_pk_cache_(){
+    ${B[rt]:-_} && [[ $HOME == "${D[vt]}/home/0" ]] && echo "$HOME/.gnupg/sury.asc"
+}
+
+# fetch the key of debsuryorg-archive-keyring.deb into the cache. It is kept only when it verifies the InRelease file
+# of the php repository for codename $1, so an error page or a key that does not sign the repository never gets in.
+# sury_pk_fetch_ $1=codename
+sury_pk_fetch_(){
+    require_arg "$1"
+    local cache dir step
+    local -i r=1
+    cache="$(sury_pk_cache_)" || { mh "$(fn_ln) no cache for this account, nothing fetched"; return 1; }
+    dir="$(${X[mktemp]} -d)" || { mh "$(fn_ln) mktemp failed, nothing fetched"; return 1; }
+    bench_start 'sury_pk fetch'
+    if step='temporary gpg home' && ${X[mkdir]} -m 700 "$dir/home" \
+        && step='download of debsuryorg-archive-keyring.deb' \
+        && ${X[curl]} -fsL --connect-timeout 5 --max-time 20 -o "$dir/keyring.deb" https://packages.sury.org/debsuryorg-archive-keyring.deb \
+        && step='extraction of the keyring' && q0 ${X[dpkg]} -x "$dir/keyring.deb" "$dir/deb" \
+        && step='import of the keyring' \
+        && q0 ${X[gpg]} --homedir "$dir/home" --batch --quiet --import "$dir/deb/usr/share/keyrings/debsuryorg-archive-keyring.gpg" \
+        && step="download of InRelease for $1" \
+        && ${X[curl]} -fsL --connect-timeout 5 --max-time 20 -o "$dir/InRelease" "https://packages.sury.org/php/dists/$1/InRelease" \
+        && step="verification of InRelease for $1" && q0 ${X[gpg]} --homedir "$dir/home" --batch --verify "$dir/InRelease" \
+        && step='export of the key' && q2 ${X[gpg]} --homedir "$dir/home" --batch --armor --export > "$dir/sury.asc" && [[ -s $dir/sury.asc ]] \
+        && step="write of $cache" && ${X[mkdir]} -p -m 700 "${cache%/*}" && tfmv "$cache" ${X[cat]} "$dir/sury.asc"; then
+        r=0
+        mh "$(fn_ln) fetched key $(gpg_extract_ fpr "$cache") into $cache"
+    else
+        mh "$(fn_ln) fetching the key failed at the $step, ${SURY_PK_SRC:-sury_pk} stays the current key"
+    fi
+    cleanup "$dir"
+    bench_stop 'sury_pk fetch' "$( (( r )) && echo failed || echo fetched)"
+    (( r )) || sury_pk_load_ :
+    return $r
+}
+
+# fetch the key when root has no usable cache (missing, invalid or one of the old keys, e.g. after a newer sury_pk was
+# released) or when the cache is older than a week
+# sury_pk_ensure_ $1=codename
+sury_pk_ensure_(){
+    require_arg "$1"
+    (( T[rte] )) || { printf -v T[rte] "%(%s)T" -2; }
+    local cache
+    local -i ttl=604800
+    sury_pk_load_
+    cache="$(sury_pk_cache_)" || return 0
+    if [[ $SURY_PK_SRC != "$cache" ]]; then
+        mh "$(fn_ln) no usable $cache, fetching the key"
+        sury_pk_fetch_ "$1"
+    elif (( T[rte] - $(${X[stat]} -c %Y "$cache") > ttl )); then
+        mh "$(fn_ln) $cache is older than $(( ttl / 86400 )) days, fetching the key"
+        sury_pk_fetch_ "$1"
+    fi
+}
+
+# print the key that signs packages.sury.org now: root's cache, else sury_pk
+sury_pk_current_(){
+    sury_pk_load_
+    printf '%s\n' "$SURY_PK_KEY"
+}
+
+# judge the key embedded in a deb822 sources file; prints ok, old or unknown. A key is old when it is one of the
+# sury_pk_old_* keys; any other key that differs from the current one makes root fetch the key again, and if it still
+# differs it is unknown (also a stale copy of the current key, e.g. before a prolongation). Without a successful fetch
+# such a key gets no verdict: it might be newer than any key known here.
+# sury_pk_state_ $1=file, $2=codename
+sury_pk_state_(){
+    required_args 2 "$@"
+    local id state reason
+    id="$(sury_pk_identity_ "$1")"
+    sury_pk_load_
+    if [[ -z $id ]]; then
+        # Signed-By names a keyring file: nothing to judge here
+        state=ok reason='no embedded key'
+    elif [[ $id == "$SURY_PK_ID" ]]; then
+        state=ok reason='current key'
+    elif sury_pk_id_is_old_ "$id"; then
+        state=old reason='one of the old keys'
+    elif sury_pk_fetch_ "$2"; then
+        [[ $id == "$SURY_PK_ID" ]] && state=ok reason='current key after fetch' || state=unknown reason='differs from the fetched key'
+    else
+        state=ok reason="unknown key $(gpg_extract_ fpr "$1"), but the current key could not be fetched: no verdict"
+    fi
+    [[ $reason == 'current key' || $reason == 'no embedded key' ]] || mh "$(fn_ln) $1: $state ($reason)"
+    echo $state
+}
