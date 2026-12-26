@@ -16,7 +16,7 @@ sysinf_id(){
         [[ $1 ]] && bool[$1]=:
         shift
     done
-    ${bool[spinner]} && {
+    ${bool[spinner]:-_} && {
         kill_spinner
         spinner Yi " . determine system informations - machine_id ." &
     }

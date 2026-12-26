@@ -266,7 +266,7 @@ sysinf_php(){
         shift
     done
     ${bool[php]:-_} && {
-        ${bool[spinner]} && {
+        ${bool[spinner]:-_} && {
             kill_spinner
             spinner Yi " . determine system informations - php ." &
         }

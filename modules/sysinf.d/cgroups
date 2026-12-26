@@ -18,7 +18,7 @@ sysinf_cgroups(){
         shift
     done
     ${bool[ff]:-_} || {
-        ${bool[spinner]} && {
+        ${bool[spinner]:-_} && {
             kill_spinner
             spinner Yi " . determine system informations - cgroups ." &
         }
