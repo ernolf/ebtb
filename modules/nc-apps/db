@@ -244,7 +244,8 @@ create_database(){
     bench_start 'create database'
 
     local -l latest
-    local meta version_php version versionstring shipped major minor item stamp
+    local meta version_php version versionstring shipped major minor item stamp release
+    local -a releases
     stamp="$(db_stamp_)"
 
     # the json object of the language is created in the same job, so that create_json_objects need not check every list again
@@ -306,8 +307,9 @@ create_database(){
         write_category_names
     fi
 
-    # fd 3, since a command in the loop reading stdin would take the list
-    while IFS='|' read -r -u 3 latest version versionstring shipped; do
+    mapfile -t releases< <(list_releases)
+    for release in "${releases[@]}"; do
+        IFS='|' read -r latest version versionstring shipped <<<"$release"
         meta="stable"
 
         [ -n "$version" ] || case $latest in
@@ -356,7 +358,7 @@ create_database(){
             w_db versions "$version" "$major" "$minor" "$version" "$versionstring" "$latest" "$meta"
             w_db shipped "$version" "${shipped:-$(${X[curl]} -s "${NC[github_raw]}/server/$latest/core/shipped.json" | ${X[jq]} -c '.' | ${X[base64]} -w 0)}"
         fi
-    done 3< <(list_releases)
+    done
     if ${B[bgjobs]}; then
         wait $job_ids
     fi

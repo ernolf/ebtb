@@ -152,13 +152,15 @@ save_favorites() {
 # the keys end up unquoted in the menu file that menu sources, so only keys as sanitize makes them are taken
 load_favorites_(){
     local key val
+    local -a keys
     [[ -f ${F[occf]} ]] || return 1
     ${X[jq]} -e 'type == "object"' "${F[occf]}" &>$NUL || return 1
-    while IFS= read -r key; do
+    mapfile -t keys< <(${X[jq]} -r 'keys[]' "${F[occf]}")
+    for key in "${keys[@]}"; do
         [[ $key =~ ^[a-zA-Z0-9_-]+$ ]] || continue
         val="$(${X[jq]} -r --arg k "$key" '.[$k] | strings' "${F[occf]}")"
         [[ -n $val ]] && NC_OCC_FAVORITES[$key]="$val"
-    done < <(${X[jq]} -r 'keys[]' "${F[occf]}")
+    done
     return 0
 }
 

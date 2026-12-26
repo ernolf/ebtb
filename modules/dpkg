@@ -80,6 +80,7 @@ check_lockfiles(){
 # is deleted and it goes on as if nothing had happened, q quits the script
 apt_wait_lock_(){
     local warning plain line cursor_status
+    local -a lines
     local -l choice
     local -i start cols rows i
     warning="$(check_lockfiles)" && return 0
@@ -90,9 +91,10 @@ apt_wait_lock_(){
     # rows the warning takes up, including wrapped lines. The offset of o3 is a cursor movement and counts as 3 columns
     cols=$(${X[tput]} cols) rows=0 i=0 start=$(now) choice='' cursor_status='show'
     plain="${warning//"$(o3)"/   }"
-    while IFS= read -r line; do
+    mapfile -t lines< <(${X[ansifilter]} <<< "${plain//$'\r'/}")
+    for line in "${lines[@]}"; do
         rows+=$(( ${#line} > cols ? (${#line} - 1) / cols + 1 : 1 ))
-    done < <(${X[ansifilter]} <<< "${plain//$'\r'/}")
+    done
     if [ -f "${F[cursor]}" ]; then
         if ${X[grep]} -qsw 'hide' "${F[cursor]}"; then
             cursor_status='hide'

@@ -205,9 +205,12 @@ detect_scanner_words(){
 # as well as a directive in cli/ that php-cli sets itself (HARDCODED_INI, it overrides php.ini).
 # Expects the records in the associative arrays itype, ikeywords, iparsers and icli of the caller.
 classify_scanner_words(){
-    local file key q w raw class lw
+    local finding file key q w raw class lw
     local -i n
-    while IFS=$'\t' read -r file n key q w raw; do
+    local -a findings
+    mapfile -t findings< <(detect_scanner_words "$pv")
+    for finding in "${findings[@]}"; do
+        IFS=$'\t' read -r file n key q w raw <<<"$finding"
         [[ -v itype["$key"] ]] || continue
         [[ "$file" == /etc/php/$pv/cli/* && "${icli["$key"]}" != "-" ]] && continue
         lw="${w,,}" class=''
@@ -252,7 +255,7 @@ classify_scanner_words(){
             fi
         fi
         [ -n "$class" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$class" "$file" "$n" "$key" "$q" "$w" "$raw"
-    done < <(detect_scanner_words "$pv")
+    done
 }
 
 # comment_out_expr_ <line> <reason> [<on> <off>]
@@ -572,14 +575,16 @@ check_scanner_words(){
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     local pv xtmp qtmp itmp xinf qinf btmp infstr errstr name type keywords parsers cli handler src class file key q w raw pat fixed wcol otf question
     local -i n count i groups=0
-    local finding
-    local -a findings remaining choices choice_texts quotes
+    local record finding
+    local -a records findings remaining choices choice_texts quotes
     local -A itype ikeywords iparsers icli ihandler isrc
     pv="$1" xtmp="$(tf)" qtmp="$(tf)" itmp="$(tf)" xinf="$(tf)" qinf="$(tf)" btmp="$(tf)"
-    while IFS=$'\t' read -r name type keywords parsers cli handler src; do
+    mapfile -t records< <(ini_types "$pv")
+    for record in "${records[@]}"; do
+        IFS=$'\t' read -r name type keywords parsers cli handler src <<<"$record"
         itype["$name"]="$type" ikeywords["$name"]="${keywords#-}" iparsers["$name"]="${parsers#-}"
         icli["$name"]="$cli" ihandler["$name"]="$handler" isrc["$name"]="$src"
-    done < <(ini_types "$pv")
+    done
     (( ${#itype[@]} )) || return 0
     mapfile -t findings < <(classify_scanner_words)
     (( ${#findings[@]} )) || return 0
