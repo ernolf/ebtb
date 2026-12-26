@@ -286,8 +286,8 @@ if ${B[supported]}; then
         . "${F[php]}"
         anykey
         separator
-        if ask "$(qpf)Do you want to install a new php-version now" "$YES"; then
-            SUGGESTION="$(i_ver "$OLD")" || { no_higher_candidate;SUGGESTION="$(d_ver "$OLD")"; }
+        if ask "$(qpf)Do you want to install another minor version of php now, which takes over the settings of php$OLD" "$YES"; then
+            SUGGESTION="$(suggest_ver "$OLD")" || no_higher_candidate
             rs1="$(o3)please enter a new, not yet installed php-version…"
             list_candidates
             while :; do
@@ -330,7 +330,7 @@ if ${B[supported]}; then
             change_sapi
             remove_dependency_packages
             remove_meta_packages
-            kill_spinner
+            kill_spinner keep
             cursor_ hide
             spinner C " . check_config() searching known configuration errors ." &
             check_config "$OLD"

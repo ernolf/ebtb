@@ -30,13 +30,14 @@ no_php(){
     fi
 }
 
+# usage: versions_iterate <function> [keep], see kill_spinner for keep
 versions_iterate(){
     local job php_version
     job="$1"
     for php_version in $(${X[phpquery]} -V | ${X[sort]}); do
         $job $php_version
     done
-    kill_spinner
+    kill_spinner "${2:-}"
 }
 
 declare -gA EXG &>$NUL || declare -A EXG
@@ -102,6 +103,14 @@ d_ver(){
         fi
     done
     return $r
+}
+
+# echo the next higher candidate, or the next lower one and fail if there is no higher one
+suggest_ver(){
+    require_arg $@
+    i_ver "$1" && return 0
+    d_ver "$1"
+    return 1
 }
 
 # end_of_ life & end_of_ support

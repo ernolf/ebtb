@@ -100,7 +100,7 @@ detect_(){
 
 check_invalid_sections(){
     require_arg "$@"
-    kill_spinner
+    kill_spinner keep
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     local pv xtmp itmp infstr errstr sapi ini_file plu invalid_section content
@@ -570,7 +570,7 @@ choose_scanner_line_(){
 
 check_scanner_words(){
     require_arg "$@"
-    kill_spinner
+    kill_spinner keep
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     local pv xtmp qtmp itmp xinf qinf btmp infstr errstr name type keywords parsers cli handler src class file key q w raw pat fixed wcol otf question
@@ -817,7 +817,7 @@ $(Rbg)IS :$(N) $(R)$raw$(N)"
 
 ext_missing_equalsigns(){
     require_arg "$@"
-    kill_spinner
+    kill_spinner keep
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     local pv xtmp itmp infstr errstr sapi ini_file plu ext
@@ -889,7 +889,7 @@ You can either fix it manually $(editor_of_choice_) and restart this script, or 
 
 ext_double_definitions(){
     require_arg "$@"
-    kill_spinner
+    kill_spinner keep
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
     local pv xtmp itmp infstr sapi ini_file plu be ext
@@ -1460,7 +1460,7 @@ check_config(){
     # get rid of words in quotes where a number is meant, and the other way round
     check_scanner_words "$pv"
 
-    kill_spinner
+    kill_spinner keep
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: uncommented priority definitions ." &
     # get rid of uncommented priority definitions
@@ -1514,7 +1514,7 @@ check_config(){
 
     mapfile -t am_ini_files< <(${X[ls]} "$amdir" | ${X[gawk]} -F. '/\.ini$/{print$1}')
     for am in core ${am_ini_files[@]}; do
-        kill_spinner
+        kill_spinner keep
         cursor_ hide
         spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
         ext_double_loaders $pv $am

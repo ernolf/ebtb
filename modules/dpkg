@@ -270,6 +270,14 @@ apt_available(){
         $1 == "Candidate:" && $2 != installed && $2 != "(none)" {print pkg "/" $2}'
 }
 
+# print what else the update of the given packages would do: "new/<package>" or "remove/<package>"
+apt_upgrade_side_effects_(){
+    required_args 1 "$@"
+    ${X[apt-get]} -s -q --ignore-hold --allow-change-held-packages --no-install-recommends --only-upgrade install "$@" 2> >(log_trace) | ${X[gawk]} '
+        $1 == "Inst" && $3 !~ /^\[/ {print "new/" $2}
+        $1 == "Remv" {print "remove/" $2}'
+}
+
 # command: install remove or purge
 apt_(){
     apt_wait_lock_

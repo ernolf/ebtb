@@ -165,7 +165,10 @@ _assign(){
         ${B[trace]:-_} && log_trace "$(declare -p ${dpkg_package//[.:-]/_})"
         $3 && mapfile -t _exts_dpkg < <(p_nosort ${_exts_dpkg[@]}; ${X[dpkg]} -L $dpkg_package | ${X[grep]} "\.so$" | ${X[sort]}) || :
     done
-    [[ ${_search:-} = apache2 ]] || kill_spinner
+    if [[ ${_search:-} != apache2 ]]; then
+        # with $3 the search for the extensions installed by admin follows
+        $3 && kill_spinner keep || kill_spinner
+    fi
 }
 
 detect_and_assign_extensions(){
@@ -179,7 +182,7 @@ detect_and_assign_extensions(){
         for pv in $(${X[phpquery]} -V); do
             mapfile -t exts_all < <(p_nosort ${exts_all[@]};detect_extensions_in_ "/usr/lib/php/${EXG[$pv]%%;*}")
         done
-        kill_spinner
+        kill_spinner keep
         _assign search exts_dpkg :
         # EXTENSIONS_INSTALLED_BY_ADMIN
         spinner C " . detect extensions installed by admin ." &
@@ -187,7 +190,8 @@ detect_and_assign_extensions(){
         mapfile -t EXTS_ADMIN < <(${X[comm]} -23 <(p_sort ${exts_all[@]}) <(p_sort ${exts_dpkg[@]}))
         (( ${#EXTS_ADMIN[@]} )) && mapfile -t EXTS_ADMIN < <(p_sort_trim ${EXTS_ADMIN[@]})
         ${B[trace]:-_} && log_trace "$(declare -p EXTS_ADMIN)"
-        kill_spinner
+        # the search for packaged versions of these extensions follows
+        (( ${#EXTS_ADMIN[@]} )) && kill_spinner keep || kill_spinner
     fi
 }
 
@@ -218,7 +222,7 @@ search_candidates_4_extensions_installed_by_admin(){
         fi
     done
     ${bool[sort]} && mapfile -t EIBY4_pv< <(p_sort ${EIBY4_pv[@]})
-    kill_spinner
+    kill_spinner keep
 }
 
 extension_is_(){
@@ -284,7 +288,7 @@ ext_state(){
     nonullglob "$vlpm/*" || return
     case "$1" in
         cleanup)
-            kill_spinner
+            kill_spinner keep
             cursor_ hide
             spinner C " . etx_state() cleanup orphaned entries from extensions state registry ." &
             for dir in $vlpm/*; do
@@ -293,7 +297,7 @@ ext_state(){
             return
             ;;
         fix)
-            kill_spinner
+            kill_spinner keep
             cursor_ hide
             spinner C " . etx_state() fix extensions state registry /var/lib/php/modules ." &
             [[ -f "${F[php]:=${D[vt]}/php}" ]] && . "${F[php]}"
