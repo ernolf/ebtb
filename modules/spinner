@@ -131,6 +131,18 @@ spinner(){
     N
 }
 
+# screwball [color] [column]: spinner that turns on the spot and leaves the rest of the line untouched.
+# Each call draws one frame, a loop that waits in the foreground calls it again and again. It is no background job, so there is
+# nothing to kill. The caller hides the cursor.
+screwball(){
+    local frames='-\|/'
+    declare -gi SCREWBALL
+    o ${2:-0}
+    ${1:-GRAY}
+    printf '%s' "${frames:$(( SCREWBALL++ % 4 )):1}"
+    N
+}
+
 # kill and clean up  spinner:
 kill_spinner(){
     ${B[bg]:-_} && return 0

@@ -44,7 +44,7 @@ check_lockfile(){
         fuser_output=$(q2 ${X[fuser]} "$lockfile")
         if [ -n "$fuser_output" ]; then
             processstring="$(listify_ Yi R "$(for pid in $fuser_output; do echo "$(${X[ps]} -p $pid -o comm=) (pid:$pid)"; done)")"
-            o3; R; echo "- Lockfile '$(C)$lockfile$(R)' is used by: $processstring";N
+            o3; R; echo "- Lockfile '$(C)$lockfile$(R)' is used by: $processstring$(N)"
 # TODO 1 -->
 #            for pid in $fuser_output; do echo "$(ps -p $pid -o comm=) (pid:$pid))"; done
 # TODO 1 <--
@@ -68,14 +68,68 @@ check_lockfiles(){
             echo "${checked_lockfiles[i]}"
         done
     elif (( ${#checked_lockfiles[@]} )); then
-        bundle echo "$(xpf; R) WARNING: dpkg and/or apt is locked:"; N
-        for i in ${!checked_lockfiles[@]}; do
-            bundle echo "${checked_lockfiles[i]}"
-        done
+        # one call for all lines, since each one waits for a spinner to kill
+        bundle echo "$(xpf; R) WARNING: dpkg and/or apt is locked:$(N; printf '\n%s' "${checked_lockfiles[@]}")"
         return 1
     else
         return 0
     fi
+}
+
+# halt while another process, e.g. an open synaptic window, uses one of the lockfiles. As soon as they are free, the warning
+# is deleted and it goes on as if nothing had happened, q quits the script
+apt_wait_lock_(){
+    local warning plain line cursor_status
+    local -l choice
+    local -i start cols rows i
+    warning="$(check_lockfiles)" && return 0
+    echo "$warning"
+    # nobody could close the other program or quit
+    [[ -t 0 && -t 1 ]] || exit1
+    mh "$(fn_ln 1)$(fn_ln) waiting for the release of the lock"
+    # rows the warning takes up, including wrapped lines. The offset of o3 is a cursor movement and counts as 3 columns
+    cols=$(${X[tput]} cols) rows=0 i=0 start=$(now) choice='' cursor_status='show'
+    plain="${warning//"$(o3)"/   }"
+    while IFS= read -r line; do
+        rows+=$(( ${#line} > cols ? (${#line} - 1) / cols + 1 : 1 ))
+    done < <(${X[ansifilter]} <<< "${plain//$'\r'/}")
+    if [ -f "${F[cursor]}" ]; then
+        if ${X[grep]} -qsw 'hide' "${F[cursor]}"; then
+            cursor_status='hide'
+        fi
+    fi
+    cursor_ hide
+    awm_ off
+    o3; printf '%s' "- waiting for the release of the lock or $(q2q; N)"
+    while (( i++ % 5 )) || q0 ${X[fuser]} "${DPKG_LOCKFILES[@]}"; do
+        screwball C 1
+        read -rsn 1 -t .1 choice
+        [ "$choice" = 'q' ] && break
+    done
+    awm_ on
+    cursor_ $cursor_status
+    if [ "$choice" = 'q' ]; then
+        mh "$(fn_ln 1)$(fn_ln) quit after $(( $(now) - start )) s, still locked"
+        te1
+        exit1
+    fi
+    mh "$(fn_ln 1)$(fn_ln) released after $(( $(now) - start )) s"
+    te0 $rows
+}
+
+# time of the last successful apt-get update, 0 if unknown
+apt_last_update_(){
+    q2 ${X[stat]} -c %Y /var/lib/apt/periodic/update-success-stamp || echo 0
+}
+
+# $1 = time of the last update as known before the question
+# apt-get update writes the stamp while it still holds the lock, so a newer one is the finished work of another process
+apt_updated_elsewhere_(){
+    required_args 1 "$@"
+    (( $(apt_last_update_) > $1 )) || return 1
+    bundle echo "$(pf; format_string "It looks like the APT package index files have just been resynchronized by another process, so there is no need to do it again." 3)"
+    separator
+    return 0 # separator fails if there was no spinner to kill
 }
 
 # helper: process_apt_output <array‑name> <var_repo> <var_field> <var_from> <var_to>
@@ -103,6 +157,7 @@ process_apt_update_output(){
 apt_update(){
     local repository changedreleaseinfo changedreleaseinfofrom changedreleaseinfoto
     local -a output
+    apt_wait_lock_
     spinner C " .  resynchronizing the APT package index files  ." &
     mapfile -t output < <(${X[apt-get]} -q0 update 2>&1 | ${X[grep]} '^[EWN]: ')
     kill_spinner
@@ -123,6 +178,8 @@ apt_update(){
                 separator
                 return 1
             fi
+        elif [[ "${output[*]}" == *'/var/lib/apt/lists/lock'* ]]; then
+            exit1
         else
             anykey_noquit
             separator
@@ -133,9 +190,10 @@ apt_update(){
 }
 
 apt_need_update(){
-    check_lockfiles || exit1
-    local -i ttl
+    local -i ttl last_update
     ttl=${1:-4} # the ttl of the apt-cache defaults to 4 hours
+    apt_wait_lock_
+    last_update=$(apt_last_update_)
     if [[ -f /var/lib/apt/periodic/update-success-stamp ]]; then
         timestampsource=/var/lib/apt/periodic/update-success-stamp
     elif [[ -d /var/lib/apt/lists/partial ]]; then
@@ -143,7 +201,8 @@ apt_need_update(){
     else
         bundle echo "$(pf; format_string "This script requires up-to-date APT package indexes to function correctly. No previous update timestamp could be found since the file $(C)/var/lib/apt/periodic/update-success-stamp$(N) as well as the directory $(C)/var/lib/apt/lists/partial$(N) which normaly contains the last update time beared in the time of last data modification could not be found." 3)"
         if ask "$(qpf)Do you want to resynchronize the APT package index files now" "$YES"; then
-            apt_update
+            apt_wait_lock_
+            apt_updated_elsewhere_ $last_update || apt_update
         else
             te0 3
         fi
@@ -153,7 +212,8 @@ apt_need_update(){
         f
         echo "$(pf; format_string "The APT package indexes are synchronized more than $ttl hours ago. This script requires up-to-date indexes to function correctly." 3)"
         if ask "$(qpf)Do you want to resynchronize the APT package index files now" "$YES"; then
-            apt_update
+            apt_wait_lock_
+            apt_updated_elsewhere_ $last_update || apt_update
         else
             te0 3
         fi
@@ -201,7 +261,7 @@ apt_exist(){
 
 # command: install remove or purge
 apt_(){
-    check_lockfiles || exit1
+    apt_wait_lock_
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     [ -z "${PHP[v]}" ] || switch_php_to_ "${PHP[v]}"
     [[ ${FUNCNAME[1]} == apt_install ]] && level=2 || level=1
@@ -231,7 +291,7 @@ apt_(){
 # prechecking wrapper for php-module-builder
 apt_install(){
     apt_need_update
-    check_lockfiles || exit1
+    apt_wait_lock_
     local p ps yes='-y'
     ${B[step]:-_} && yes=''
     for p in $@; do
