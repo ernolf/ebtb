@@ -207,12 +207,29 @@ $(separator --sanitized dP)
   $(B)Running this script
 $(separator --sanitized dP)
 
+  $(Y)What this script does, and what your package manager does
+
+  $(W; format_string "This script switches between $(C)minor$(W) versions of php, e.g. from 8.4 to 8.5. Packages have to be replaced, extensions installed for the new version, settings migrated and the web server switched over. The package manager does none of this on its own." 2)
+
+  $(W; format_string "A $(C)patch$(W) update stays within the same minor version, e.g. from 8.5.12 to 8.5.14, and is an ordinary package update. Your package manager installs it together with all other updates of the system:" 2)
+
+$(G;prompt -su;B) $sudo apt-get update && $sudo apt-get dist-upgrade
+
+  $(W; format_string "Run it regularly, patch updates often fix security issues. You do not need this script for that. But if it finds updates for the installed php packages, it offers to install them." 2)
+
   $(Y)execute the script simply by calling it:
 
 $(G;prompt -su;B) $ME
 
-  $(W; format_string "it looks for installed php-versions and installation candidates from the Apt sources. If only one php Version is installed, it will offer you to install a new version of your choice." 2)
-  $(W)After installation, it migrates all settings one by one from $(GRAY)*\`$(B)php$(C)<OLD>$(GRAY)\`*$(W):
+  $(W)It goes through these steps and asks before it installs or removes any packages:
+
+    $(W)- $(format_string "It lists the installed php packages. The column \"Available\" shows the updates." 6)
+    $(W)- $(format_string "It looks for things that could cause trouble and offers to fix them: extensions that were not installed by the package manager, SAPIs that are not needed, dependency packages and meta packages." 6)
+    $(W)- $(format_string "It searches the php configuration for known errors." 6)
+    $(W)- $(format_string "If there are updates, it offers to install them. Configuration files you have changed remain as they are." 6)
+    $(W)- $(format_string "If only one minor version is installed, it offers to install another one of your choice. If several are installed, it shows the calls for changing from one to another. If the updates were all you wanted, you can stop here." 6)
+
+  $(W)After the installation it migrates all settings one by one from $(GRAY)*\`$(B)php$(C)<OLD>$(GRAY)\`*$(W):
 
     $(W)- php.ini for each SAPI
 
