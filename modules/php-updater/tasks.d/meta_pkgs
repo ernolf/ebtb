@@ -22,7 +22,7 @@ remove_meta_packages(){
     done
     if (( ${#meta_pkgs[@]} )); then
         if ((${#meta_pkgs[@]}==1)); then
-            plu='is:' be='is a' modstring="$(B)${meta_pkgs[0]}$(N)"
+            plu='is:' be='is an' modstring="$(B)${meta_pkgs[0]}$(N)"
         else
             plu='ese:s' be='are' modstring="$(listify B ${meta_pkgs[@]})"
         fi
@@ -42,6 +42,7 @@ remove_meta_packages(){
             return 1
         fi
     else
+        kill_spinner keep
         return 1
     fi
 }

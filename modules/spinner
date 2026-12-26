@@ -19,6 +19,8 @@ SPINNER_BASHLIB=:
 # its content ends up in arithmetic and kill, so the pid file is private to this account
 F[spinner_pid]="${D[td]}/spinner.pid"
 F[spinner_state]="$(tf shm)"
+# pid of the spinner whose message is on the screen
+F[spinner_shown]="$(tf shm)"
 
 hup_spinner(){
     te1 # delete and stay in actual line
@@ -62,13 +64,18 @@ spinner(){
     fi
     echo $BASHPID > "${F[spinner_pid]}"
 
-    local cursor_status color spinr spinl state
+    local cursor_status color spinr spinl state kept
     local -i L R pos dir prog
+    local -A bool
 
     color="${1:-GRAY}" spinr='-\|/' spinl='/|\-'
     shift
 
     L=0 R=$(max_cols)
+
+    # "kill_spinner keep" has left the message of the previous step on the screen, the new one is written over it
+    kept="$(<"${F[spinner_shown]}")" bool[over]=_
+    [[ "$MS" = 'php-updater' && -n $kept ]] && bool[over]=:
 
     # Load spinner state if available; else initialize
     if [[ -f ${F[spinner_state]} ]] && (( $(( $(now) - $(stat -c %Y ${F[spinner_state]}) )) < 2 )); then
@@ -80,6 +87,8 @@ spinner(){
         pos=$L
         dir=1
         prog=0
+        # the first frame does not start where the kept one stands
+        ${bool[over]} && te1
     fi
 
     # re create the PID file after the spiner state is loaded, to not kill the process before, to prevent steping up multiple lines
@@ -97,10 +106,14 @@ spinner(){
     ${X[tput]} rmam   # Disable automatic line wrapping
 
     $color
-    (( $# )) && echo "$@"
+    if (( $# )); then
+        # first the new text, then the rest of the old line: deleting the line before would flicker
+        ${bool[over]} && printf '%b%s%b\n' "\r$CSI$CPL" "$*" "$CSI$EL" || echo "$@"
+    fi
 
     # re create the PID file after the message is echoed, to not kill the process before, to prevent steping up multiple lines
     echo $BASHPID > "${F[spinner_pid]}"
+    { (( $# )) || ${bool[over]}; } && echo $BASHPID > "${F[spinner_shown]}"
 
     while :; do
         (( pos += dir ))
@@ -143,7 +156,39 @@ screwball(){
     N
 }
 
+# A spinner that has just been started may not have printed its message yet. A kill at that moment would miss it, and it
+# would appear later, in the middle of other output.
+wait_spinner_shown_(){
+    local job pid
+    local -a spinner_jobs
+    local -i ct
+    mapfile -t spinner_jobs< <(jobs -rl | ${X[grep]} -w 'spinner')
+    for job in "${spinner_jobs[@]}"; do
+        pid="$(${X[grep]} -Eom1 '[0-9]{2,}' <<< "${job#*]}")"
+        ct=0
+        while kill -0 "$pid" &>$NUL && [[ "$(<"${F[spinner_shown]}")" != "$pid" ]] && (( ct++ < 100 )); do
+            ${X[sleep]} .01
+        done
+    done
+}
+
+# end the animation and leave the screen and the cursor as they are
+stop_spinner_(){
+    local pid
+    local -i ct
+    [ -f "${F[spinner_pid]}" ] || return 0
+    read -r pid < "${F[spinner_pid]}"
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 0
+    kill -TERM "$pid" &>$NUL || return 0
+    ct=0
+    while kill -0 "$pid" &>$NUL && (( ct++ < 100 )); do
+        ${X[sleep]} .01
+    done
+}
+
 # kill and clean up  spinner:
+# "kill_spinner keep" is for php-updater, where another spinner follows at once: the message stays on the screen until the next
+# spinner writes over it or a plain kill_spinner deletes it. Nothing else may be printed in between.
 kill_spinner(){
     ${B[bg]:-_} && return 0
     # there is nothing to kill while in verbose/trace/debug/silent mode
@@ -154,6 +199,11 @@ kill_spinner(){
     local -A bool
 
     cursor_status='show'
+
+    if [ "$MS" = 'php-updater' ]; then
+        wait_spinner_shown_
+        [ "${1:-}" = 'keep' ] && { stop_spinner_; return 0; }
+    fi
 
     # it is all about timing! This is to prevent errors because of race conditions
     ${X[sleep]} .08
@@ -197,8 +247,13 @@ kill_spinner(){
     # Final reset actions:
     N                        # Reset any ansi color code
     ${X[tput]} smam                # Re-enable automatic line wrapping
-#    te0                      # Move one line up, deleting each line
-    te1                      # Delete line
+    # php-updater shows its steps in one line: the message goes with its spinner, but never a line that is not from it
+    if [[ "$MS" = 'php-updater' && "$(<"${F[spinner_shown]}")" == "$pid" ]]; then
+        te0                  # Move one line up, deleting each line
+        > "${F[spinner_shown]}"
+    else
+        te1                  # Delete line
+    fi
     cursor_ "$cursor_status" # Restore original cursor state
 
     # Remove the PID file

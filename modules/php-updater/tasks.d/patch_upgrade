@@ -1,0 +1,105 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${TASKS_PATCH_UPGRADE_BASHLIB:-_} && return
+TASKS_PATCH_UPGRADE_BASHLIB=:
+
+# print "from <old> to <new>" for the patch update that most of the given packages ("<package>/<installed>/<new>") get
+patch_upgrade_example_(){
+    required_args 1 "$@"
+    printf '%s\n' "$@" | ${X[gawk]} -F'/' '
+        # extensions have version numbers of their own, only packages with the version of php itself count
+        match($1, /php([0-9]+\.[0-9]+)/, m) {
+            old = $2; new = $3
+            sub(/-.*/, "", old); sub(/-.*/, "", new)
+            if (old == new || index(old, m[1] ".") != 1 || index(new, m[1] ".") != 1) next
+            if (++ct[old " to " new] > max) {max = ct[old " to " new]; most = old " to " new}
+        }
+        END {if (max) print "from " most}'
+}
+
+patch_upgrade_explain_(){
+    local patch other
+    patch="$(patch_upgrade_example_ "$@")"
+    other="$(suggest_ver "${PHP[v]}")"
+    echo "$(ipf; Y; format_string "Updates bring new patch versions of the installed minor versions ${patch:+(e.g. $patch) }or new builds of the same version. They fix bugs and close security holes, so you should always install them as soon as possible. The minor version (e.g. ${PHP[v]}) stays the same." 3; N)"
+    echo "$(es3; Y; format_string "You can install them with the tool of your choice, like apt-get, apt or synaptic, together with all other updates of your system. This script can also do it here and now, but then $(W)ONLY$(Y) the PHP related packages and what they need are updated. So please keep running your usual update process at short, regular intervals." 3; N)"
+    echo "$(es3; Y; format_string "Changing to another minor version ${other:+(e.g. from ${PHP[v]} to $other) }is something else: it is installed next to the present one and takes over its settings. That is a separate step of this script, no matter what you answer here." 3; N)"
+}
+
+# offer the update of the given packages ("<package>/<new version>"); those that a task removed or updated in the meantime are left out
+patch_upgrade_task(){
+    required_args 1 "$@"
+    cursor_ hide
+    spinner C " . checking the available updates ." &
+    local pkg item version effect plu plu_dep
+    local -a installed updates changes effects skipped blockers versions
+    local -A new
+    for item in "$@"; do
+        new[${item%%/*}]="${item#*/}"
+    done
+    mapfile -t installed< <(detect_installed_by_dpkg)
+    # a dependency package follows the default php version, so its update could install another minor version
+    for item in "${installed[@]}"; do
+        pkg="${item%%/*}" version="${item#*/}"
+        pkg="${pkg%:*}" version="${version%%/*}"
+        # a task before may already have brought it to the new version
+        [[ -n ${new[$pkg]:-} && ${new[$pkg]} != "$version" ]] || continue
+        if extension_is_ dependency "$pkg"; then
+            skipped+=("$pkg")
+        else
+            updates+=("$pkg")
+            changes+=("$pkg/$version/${new[$pkg]}")
+        fi
+    done
+    if (( ${#updates[@]} )); then
+        mapfile -t versions< <(${X[phpquery]} -V)
+        mapfile -t effects< <(apt_upgrade_side_effects_ "${updates[@]}")
+    fi
+    for effect in "${effects[@]}"; do
+        pkg="${effect#*/}"
+        if [[ ${effect%%/*} == remove ]]; then
+            blockers+=("$pkg")
+        elif [[ $pkg =~ php([0-9]+\.[0-9]+) && " ${versions[*]} " != *" ${BASH_REMATCH[1]} "* ]]; then
+            blockers+=("$pkg")
+        fi
+    done
+    kill_spinner
+    mh "$(fn_ln) updates: ${updates[*]:-none}; skipped: ${skipped[*]:-none}; blockers: ${blockers[*]:-none}"
+    (( ${#updates[@]} == 1 )) && plu=':is' || plu='s:are'
+    if (( ${#blockers[@]} )); then
+        bundle echo "$(xpf; format_string "There ${plu#*:} $(lG)${#updates[@]}$(N) update${plu%:*} available for the installed PHP related packages, but the installation would remove packages or install another PHP version: $(listify B "${blockers[@]}"). Therefore this script does not offer the installation. Please check it with your package manager." 3; N)"
+    elif (( ${#updates[@]} )); then
+        bundle echo "$(pf; format_string "There ${plu#*:} $(lG)${#updates[@]}$(N) update${plu%:*} available for the installed PHP related packages, see the column \"Available\" in the list above." 3; N)"
+    fi
+    if (( ${#skipped[@]} )); then
+        (( ${#skipped[@]} == 1 )) && plu_dep='an update:this is a dependency package' || plu_dep='updates:these are dependency packages'
+        bundle echo "$(xpf; R; format_string "This script does not offer ${plu_dep%:*} for $(listify_ lC R ${skipped[@]}), because ${plu_dep#*:} and could install another minor version. You should remove dependency packages, as suggested in the previous steps." 3; N)"
+    fi
+    (( ${#updates[@]} )) || return 1
+    if (( ${#blockers[@]} )); then
+        anykey
+        return 1
+    fi
+    if ! tnh1_strg longinfo_quiet; then
+        patch_upgrade_explain_ "${changes[@]}"
+        # same line as distrib_checked, which has to stay the third from the bottom and to end with the codename
+        ask "$(qpf)Don't show this message again" "$NO" && sed_ 's/^distrib_checked/& longinfo_quiet/' "$MP" '-i'
+    fi
+    if ask "$(qpf)Do you want to install the available update${plu%:*} now" "$YES"; then
+        # changed configuration files are kept: php.ini belongs to ucf, all others to dpkg
+        UCF_FORCE_CONFFOLD=1 apt_ install --yes --only-upgrade -o Dpkg::Options::=--force-confold "${updates[@]}"
+        "$ME${FLAG[forceflag]}" "json=${J[o]}" --list-installed-only
+        anykey
+        return 0
+    else
+        echo "$(ipf; Y; format_string "You answered $(button no), nothing changed." 3; N)"
+        return 1
+    fi
+}

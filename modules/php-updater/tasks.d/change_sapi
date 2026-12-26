@@ -614,8 +614,10 @@ change_sapi(){
                 ;;
             *)  :
         esac
+        kill_spinner keep
         return 1
     else
+        kill_spinner keep
         return 1
     fi
 }

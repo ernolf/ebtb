@@ -45,6 +45,7 @@ remove_unused_sapis(){
             return 1
         fi
     else
+        kill_spinner keep
         return 1
     fi
 }

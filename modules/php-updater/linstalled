@@ -163,13 +163,16 @@ list_installed(){
     c1=30 c2=72 c3=114 c4=24 aimct=0 SAPI_A2=() SAPI_FPM=()
     bool[quiet]=_ bool[only]=_
     dos2unix_recursive /etc/php
+    # ext_state leaves its spinner running
+    kill_spinner keep
+    cursor_ hide
     spinner C " . detect packages installed by dpkg ." &
     mapfile -t pkgs_by_dpkg< <(detect_installed_by_dpkg)
     (( ${#pkgs_by_dpkg[@]} )) && mapfile -t updates< <(apt_available "${pkgs_by_dpkg[@]%%/*}")
     for i in ${!updates[@]}; do
         available[${updates[i]%%/*}]="${updates[i]#*/}"
     done
-    kill_spinner
+    kill_spinner keep
     fpm_reload
     detect_and_assign_extensions
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
@@ -377,6 +380,7 @@ list_installed(){
     ${bool[only]:-_} && exit 0 || anykey
 
     if ${B[supported]:-_}; then
+        # the order matters: replace_aim needs pecl, which may no longer work after an update
         if (( aimct ));then
             (( aimct == 1 )) && plu='s a:' || plu=':s'
             bundle echo "$(pf; Y; format_string "Consider replacing the administrator-installed module${plu#*:} for which exist${plu%:*} packaged version${plu#*:}, with dpkg-managed packages before updating." 3; N)"
@@ -387,9 +391,15 @@ list_installed(){
         change_sapi
         remove_dependency_packages
         remove_meta_packages
-        kill_spinner
+        kill_spinner keep
         cursor_ hide
         spinner C " . check_config() searching known configuration errors ." &
-        versions_iterate check_config
+        if (( ${#updates[@]} )); then
+            versions_iterate check_config keep
+            # last, so that the update meets a clean configuration
+            patch_upgrade_task "${updates[@]}"
+        else
+            versions_iterate check_config
+        fi
     fi
 }

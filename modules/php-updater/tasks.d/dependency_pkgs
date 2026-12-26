@@ -22,7 +22,7 @@ remove_dependency_packages(){
     done
     if (( ${#dependency_pkgs[@]} )); then
         if ((${#dependency_pkgs[@]}==1)); then
-            plu='is:' be='is a' modstring="$(B)${dependency_pkgs[0]}$(N)"
+            plu='is:' be='is an' modstring="$(B)${dependency_pkgs[0]}$(N)"
         else
             plu='ese:s' be='are' modstring="$(listify B ${dependency_pkgs[@]})"
         fi
@@ -42,6 +42,7 @@ remove_dependency_packages(){
             return 1
         fi
     else
+        kill_spinner keep
         return 1
     fi
 }

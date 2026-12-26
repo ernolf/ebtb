@@ -43,7 +43,7 @@ brief_help(){
         sugg_old="${versions[index_of_php_version_with_most_packages]}"
         sugg_new=${versions[index_of_php_version_with_second_most_packages]}
         if ! [[ "$sugg_new" ]]; then
-            SUGGESTION="$(i_ver "$sugg_old")" || SUGGESTION="$(d_ver "$sugg_old")"
+            SUGGESTION="$(suggest_ver "$sugg_old")"
             sugg_new="$SUGGESTION"
         fi
         o 6; GRAY; echo -n "\ Example: $(B)$ME${FLAG[forceflag]} $(C)$sugg_old $sugg_new"; N
