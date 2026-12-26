@@ -90,7 +90,7 @@ sysinf_user(){
         } | ${X[column]} -t -s ':'
     }
     ${bool[ff]:-_} || {
-        ${bool[spinner]} && {
+        ${bool[spinner]:-_} && {
             kill_spinner
             spinner Yi " . determine system informations - user ." &
         }

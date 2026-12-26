@@ -19,7 +19,7 @@ sysinf_f2b(){
         [[ $1 ]] && bool[$1]=:
         shift
     done
-    ${bool[spinner]} && {
+    ${bool[spinner]:-_} && {
         kill_spinner
         spinner Yi " . determine system informations - f2b ." &
     }

@@ -20,7 +20,7 @@ sysinf_dpkg(){
     ${bool[sury]:-_} && bool[sources]=:
     ${bool[sources]:-_} && bool[dpkg]=:
     if ${bool[dpkg]:-_} && [ -n "${X[dpkg]}" ]; then
-        ${bool[spinner]} && {
+        ${bool[spinner]:-_} && {
             kill_spinner
             spinner Yi " . determine system informations - dpkg ." &
         }

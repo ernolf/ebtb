@@ -19,7 +19,7 @@ sysinf_debsources(){
     # dpkg (debian) based like architecture deb sources
     ${bool[sury]:-_} && bool[sources]=:
     if ${bool[sources]:-_} && [[ -n "${X[dpkg]}" && -d /var/lib/apt/lists ]]; then
-        ${bool[spinner]} && {
+        ${bool[spinner]:-_} && {
             kill_spinner
             spinner Yi " . determine system informations - deb/apt sources ." &
         }

@@ -32,6 +32,8 @@ hup_spinner(){
 
 # Function to display the spinning animation
 spinner(){
+    # a background job (B[bg] is set) has no console output, it must neither show nor kill the spinner of the console
+    ${B[bg]:-_} && return 0
     # if --silent was passed, return without message
     ${B[silent]:-_} && return 0
     if [ "$MS" = 'nc-apps' ]; then
@@ -131,6 +133,7 @@ spinner(){
 
 # kill and clean up  spinner:
 kill_spinner(){
+    ${B[bg]:-_} && return 0
     # there is nothing to kill while in verbose/trace/debug/silent mode
     ${B[verbose]:-_} || ${B[trace]:-_} || ${B[debug]:-_} || ${B[silent]:-_} && return 0
 
@@ -193,6 +196,7 @@ kill_spinner(){
 }
 
 kill_spinner_te0(){
+    ${B[bg]:-_} && return 0
     # there is nothing to kill while in verbose/trace/debug/silent mode
     ${B[verbose]:-_} || ${B[trace]:-_} || ${B[debug]:-_} || ${B[silent]:-_} && return 0
     kill_spinner && te0 || :
