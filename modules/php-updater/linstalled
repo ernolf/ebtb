@@ -11,6 +11,7 @@ ${LINSTALLED_BASHLIB:-_} && return
 LINSTALLED_BASHLIB=:
 
 . <(lrequire dos2unix)
+. <(lrequire dpkg)
 . <(lrequire fstring)
 . <(lrequire spinner)
 . <(lrequire httpd)
@@ -142,17 +143,32 @@ list_installed_sapi(){
     fi
 }
 
+# print "<letter>=<meaning>" with the letter highlighted
+status_legend_(){
+    local item sep=''
+    for item in "$@"; do
+        printf %s "$sep$(W)${item%%=*}$(GRAY)=${item#*=}"
+        sep=' '
+    done
+    N
+}
+
 list_installed(){
     cursor_ hide
-    local arg sapi pkg plu fullpath mod pv httpd pkgmod
-    local -a pkgs_by_dpkg sockets
+    local arg sapi pkg plu fullpath mod pv httpd pkgmod version status new
+    local -a pkgs_by_dpkg updates sockets
     local -A bool # local booleans
-    local -i c2 c3 i ctr aimct
-    c2=28 c3=74 aimct=0 SAPI_A2=() SAPI_FPM=()
+    local -A available # new version of each package with an update
+    local -i c1 c2 c3 c4 i ctr aimct
+    c1=30 c2=72 c3=114 c4=24 aimct=0 SAPI_A2=() SAPI_FPM=()
     bool[quiet]=_ bool[only]=_
     dos2unix_recursive /etc/php
     spinner C " . detect packages installed by dpkg ." &
     mapfile -t pkgs_by_dpkg< <(detect_installed_by_dpkg)
+    (( ${#pkgs_by_dpkg[@]} )) && mapfile -t updates< <(apt_available "${pkgs_by_dpkg[@]%%/*}")
+    for i in ${!updates[@]}; do
+        available[${updates[i]%%/*}]="${updates[i]#*/}"
+    done
     kill_spinner
     fpm_reload
     detect_and_assign_extensions
@@ -160,10 +176,10 @@ list_installed(){
     (( ${#EXTS_ADMIN[@]} )) && versions_iterate search_candidates_4_extensions_installed_by_admin
 #    for arg in "$@"; do bool[${arg%=*}]=${arg#*=}; done
     for arg in "$@"; do bool[$(varname $arg)]="$(varval $arg)"; done
-    line '=' P 2/78 b1
+    line '=' dP 2/118 b1
     o2; B; echo "actual PHP related packages installed and managed by dpkg"; N
-    o; R; echo "X$(o5; Y)Package$(o $c2)Version$(o $c3)Status"; N
-    line '-' dP 2/78
+    o; R; echo "X$(o5; Y)Package$(o $c1)Version$(o $c2)Available$(o $c3)Status"; N
+    line '-' dP 2/118
     for i in "${!pkgs_by_dpkg[@]}"; do
         pkg="${pkgs_by_dpkg[i]%%/*}" sapi='' sockets=()
         if extension_is_ known "$pkg"; then
@@ -188,7 +204,30 @@ list_installed(){
         else
             o2; pf
         fi
-        Y; printf %s "$pkg"; o $c2; GRAY; echo "${pkgs_by_dpkg[i]}" | ${X[gawk]} -F'/' '{printf "%-'$((c3-c2+2))'s%s\n", $2, $4}'; N
+        version="${pkgs_by_dpkg[i]#*/}" version="${version%%/*}"
+        status="${pkgs_by_dpkg[i]#*/*/*/}" status="${status%%/*}"
+        new="${available[${pkg%:*}]:-}"
+        Y; printf %s "$pkg"
+        # a long package name moves the version to the right instead of being overwritten by it
+        ctr=$(( 6 + ${#pkg} > c1 ? 6 + ${#pkg} : c1 ))
+        o $ctr; GRAY; printf %s "$version"; N
+        ctr=$(( ctr + ${#version} ))
+        if [[ -n $new ]] && (( ctr < c2 )); then
+            o $c2; P; printf %s "$new"; N
+            new=''
+        else
+            # dots lead the eye to the status
+            GRAY
+            for (( i=c2; i<c3; i+=6 )); do
+                (( i > ctr )) && { o $i; printf '.'; }
+            done
+            N
+        fi
+        o $((c3+2)); GRAY; echo "$status"; N
+        # the installed version reaches into the next column, so the new one follows below, right-aligned if too long
+        if [[ -n $new ]]; then
+            o $(( c2 + ${#new} > 120 ? 120 - ${#new} : c2 )); P; echo "$new"; N
+        fi
 # --> included modules
         local -n ext_array=${pkg//[.:-]/_}
         if (( ${#ext_array[@]} )); then
@@ -198,16 +237,17 @@ list_installed(){
             else
                 o5; dY; printf %s "\\included module"
                 if (( ${#ext_array[@]} > 1 )); then
-                    printf %s 's: '; ctr=24
+                    printf %s 's:'
                 else
-                    printf %s ": "; ctr=23
+                    printf %s ':'
                 fi
+                ctr=$c4
                 o $ctr; C
                 for i in ${!ext_array[@]}; do
-                    ((ctr<78)) || { ctr=7; f; o $ctr; }
                     fullpath=${ext_array[i]}
                     mod="${fullpath##*/}"
                     mod="${mod%.so} "
+                    (( ctr + ${#mod} <= 120 )) || { ctr=$c4; f; o $ctr; }
                     printf %s "$mod"
                     ctr=$((ctr+${#mod}))
                 done
@@ -292,9 +332,9 @@ list_installed(){
     # --> admin modules
     if (( ${#EXTS_ADMIN[@]} )); then
         (( ${#EXTS_ADMIN[@]} == 1 )) && plu='' || plu='s'
-        line '-' dP 2/78
+        line '-' dP 2/118
         o2; B; echo "actual PHP pecl extension$plu $(R)NOT$(B) installed and managed by dpkg"
-        line '-' dP 2/78
+        line '-' dP 2/118
         for pv in $(${X[phpquery]} -V | sort); do
             local -n EIBY4_pv=EIBY4_${pv//./}
             if (( ${#EIBY4_pv[@]} )); then
@@ -308,30 +348,29 @@ list_installed(){
             local -n C4EIBY4_pv=C4EIBY4_${pv//./}
             if (( ${#C4EIBY4_pv[@]} )); then
                 (( ${#C4EIBY4_pv[@]} == 1 )) && plu='s a:' || plu=':s'
-                line '-' P 5/75
+                line '-' P 5/115
                 o5; B; echo "for this $(Y)php$pv$(B) module${plu#*:} installed by admin there exist${plu%:*} packaged version${plu#*:}:$(N)"
-                line '-' P 5/75
+                line '-' P 5/115
                 for i in ${!C4EIBY4_pv[@]}; do
 #                    [ "$pv" = "${PHP[v]}" ] && (( aimct++ ))
                     (( aimct++ ))
                     pkgmod="${C4EIBY4_pv[i]}"
                     pkg=${pkgmod%:*} mod=${pkgmod#*:}
-                    o5; pf; C; echo "$mod$(line ' ' Cbg $((c2-1))/51 a0;o $c2; Cbg)$pkg$(N)"
+                    o5; pf; C; echo "$mod$(line ' ' Cbg $((c1-1))/$((119-c1)) a0;o $c1; Cbg)$pkg$(N)"
                 done
             fi
             unset -n C4EIBY4_pv
         done
     fi # <--
-    line '-' dP 2/78
-    o2; Y; echo "Status:$(o 9; pf; W)First letter (Desired Action):$(o 45; pf)Second letter (Package Status):"; N
-    o 12; GRAY;echo "u=Unknown $(W)-$(GRAY) i=Install $(W)-$(GRAY) h=Hold$(o 48)a=Automatic $(W)-$(GRAY) m=Manual"; N
-    line '-' dP 2/78
+    line '-' dP 2/118
+    o2; Y; printf %s "Status:  $(W)1st letter $(GRAY)(Desired Action): $(status_legend_ u=Unknown i=Install h=Hold)"
+    echo "$(es; Y; pf; W) 2nd letter $(GRAY)(Package Status): $(status_legend_ a=Automatic m=Manual)"; N
+    line '-' dP 2/118
     if [ 0$(${X[phpquery]} -V | wc -w) -gt 1 ]; then
-        o2; Yi; echo "You can switch the $(lG)<ACTIVE>$(Yi) and $(lG)<CONNECTED>$(Yi) version with:"
-        o 35; B; echo "$ME --switch-version"
-        line '-' dP 2/78
+        o2; Yi; echo "You can switch the $(lG)<ACTIVE>$(Yi) and $(lG)<CONNECTED>$(Yi) version with: $(B)$ME --switch-version"; N
+        line '-' dP 2/118
     fi
-    ${bool[quiet]:-_} || call_me installed
+    ${bool[quiet]:-_} || call_me installed 1 118
 #    if ! ${bool[quiet]} && ${B[supported]}; then
     f
     ${bool[lonly]:-_} && return 0

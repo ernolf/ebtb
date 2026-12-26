@@ -74,7 +74,7 @@ tnh1_strg unsupported && B[unsupported]=:
 call_help(){ o2; GRAY; echo "You can call the help with:$(o 35; B)$ME --help"; line '-' dP 2/78; }
 call_me(){ 
     require_arg $@
-    o2; GRAY; echo "You can call this list with:$(o 35; B)$ME --list-$1"; line '-' dP 2/78 a${2:-1}
+    o2; GRAY; echo "You can call this list with:$(o 35; B)$ME --list-$1"; line '-' dP 2/${3:-78} a${2:-1}
 }
 version_mismatch(){
     f

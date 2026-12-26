@@ -261,6 +261,15 @@ apt_exist(){
     q0 ${X[apt-get]} -qqs install "$1"
 }
 
+# print "<package>/<new version>" for each of the given installed packages with an update
+apt_available(){
+    required_args 1 "$@"
+    q2 ${X[apt-cache]} policy "$@" | ${X[gawk]} '
+        /^[^ ]/ {pkg = $1; sub(/(:[a-z0-9]+)?:$/, "", pkg)}
+        $1 == "Installed:" {installed = $2}
+        $1 == "Candidate:" && $2 != installed && $2 != "(none)" {print pkg "/" $2}'
+}
+
 # command: install remove or purge
 apt_(){
     apt_wait_lock_
