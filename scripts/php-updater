@@ -216,7 +216,7 @@ ${B[supported]} && apt_need_update
 
 # $1=old;$2=new
 case "${1:-:}" in
-    --list-installed)
+    --list-installed|--check-installed)
         list_installed 'quiet=:'
         exit 0
         ;;

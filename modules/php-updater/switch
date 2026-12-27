@@ -151,12 +151,13 @@ switch_default_version(){
                             f
                             anykey_noquit
                             N
-                            echo "$(o3; W; format_string "You can allways run" 3; N)"
+                            echo "$(pf; O; format_string "Now run" 3; N)"
                             f
-                            echo "$(G; prompt; lB) $ME${FLAG[forceflag]}$(C) --list-installed"; N
+                            echo "$(G; prompt; lB) $ME${FLAG[forceflag]}$(C) --check-installed"; N
                             f
-                            echo "$(o3; W; format_string ".. again, to scan once more for possible configuration errors. The script is constantly updated and often new tests are added." 3)"
-                            echo "$(o3; W; format_string "If everything looks good and is working well, you should strongly consider to completely remove unused old php versions, to free up system resources." 3)"
+                            echo "$(o3; O; format_string ".. once more. $(W)The settings were taken over from the old version, and the new version may not accept all of them. This run checks the configuration of every installed php version, including the new one. It is also worth repeating later, as new tests are added often." 3; N)"
+                            f
+                            echo "$(o3; W; format_string "$(O)Only after that$(W), if everything looks good and is working well, you should strongly consider to completely remove unused old php versions, to free up system resources." 3)"
                             echo "$(o3; W; format_string "To completely remove a php version $(B)php$(GRAY)\$$(C)old$(GRAY) (eg. $(lB)php8.0$(GRAY))$(N) from your server, run" 3; N)"
                             f
                             echo "$(G; prompt; GRAY) sudo$(lB) apt-get purge '*php8.0*'"; N

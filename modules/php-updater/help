@@ -27,8 +27,8 @@ brief_help(){
     fi
     os; pf; B; echo "$ME $(C)--help$(o 44; dY)Detailed explanation"; N
     os; pf; B; echo "$ME$(o 44; dY)Run in interactive mode"; N
-    os; pf; B; echo -n "$ME $(C)--list-installed"; N
-    echo "$(o 44; dY; format_string "Detailed information about php on this machine." 44; N)"
+    os; pf; B; echo -n "$ME $(C)--check-installed"; N
+    echo "$(o 44; dY; format_string "Detailed information about php on this machine and a check of its configuration. Fixes are offered interactively. $(C)--list-installed$(dY) does the same." 44; N)"
     f
     os; W; echo "Only if already multiple PHP versions are (at least partially) installed:"; N
     f
@@ -162,7 +162,7 @@ $(G;prompt -su;B) $sudo apache2ctl -M 2>/dev/null | grep mpm
 
   $(W)this call:
 
-$(G;prompt -su;B) $ME --list-installed
+$(G;prompt -su;B) $ME --check-installed
 
   $(W; format_string "… provides a list of all installed php related packages where the active SAPI is marked if detected by this script." 2)
 
@@ -179,7 +179,7 @@ $(separator --sanitized dP)
 
   $(W)this call:
 
-$(G;prompt -su;B) $ME --list-installed
+$(G;prompt -su;B) $ME --check-installed
 
   $(W; format_string "… provides a list of all installed php related packages where all SAPI, meta- and dependency packages are marked." 2)
 
