@@ -815,6 +815,112 @@ $(Rbg)IS :$(N) $(R)$raw$(N)"
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
 }
 
+# jit_buffer_limit_
+# prints the largest opcache.jit_buffer_size PHP accepts on this architecture, in bytes and as written in an .ini file,
+# and the name of the architecture in the warning of PHP, nothing where php-src checks none (zend_jit_check_support() in ext/opcache/jit/zend_jit.c, from PHP 8.4 on).
+# dpkg knows the architecture of the php packages, uname would name the one of the kernel.
+jit_buffer_limit_(){
+    case "$(${X[dpkg]} --print-architecture)" in
+        arm64)
+            echo "$(( 128 * 1024 ** 2 )) 128M AArch64"
+            ;;
+        amd64)
+            echo "$(( 2 * 1024 ** 3 )) 2G x86_64"
+    esac
+}
+
+# detect_jit_buffer_ <pv> <limit in bytes>
+# Lists the lines that set opcache.jit_buffer_size above the limit: file, line number and the line itself, tab separated.
+# Each SAPI is read as PHP does at startup, php.ini first, then conf.d, the last definition applies. A SAPI is left out
+# if PHP does not get to the check there: opcache not loaded (built in from PHP 8.5 on) or off, for cli also without
+# opcache.enable_cli, or opcache.jit = disable, the default from PHP 8.4 on. The pool files do not count, opcache reads this directive before the pools exist.
+detect_jit_buffer_(){
+    required_args 2 "$@"
+    local pv limit sapi file
+    local -i builtin=0
+    local -a ini_files
+    pv="$1" limit="$2"
+    scanner_pv_ge_ 8.5 && builtin=1
+    for sapi in $(${X[phpquery]} -v "$pv" -S); do
+        ini_files=()
+        for file in "/etc/php/$pv/$sapi/php.ini" "/etc/php/$pv/$sapi/conf.d/"*.ini; do
+            # sed -i would replace a symlink in conf.d by a copy, so the file behind it is named
+            [ -f "$file" ] && ini_files+=("$(${X[realpath]} "$file")")
+        done
+        (( ${#ini_files[@]} )) || continue
+        ${X[gawk]} -v OFS='\t' -v limit="$limit" -v sapi="$sapi" -v loaded="$builtin" '
+            function is_on(v) { return tolower(v) ~ /^(on|yes|true|0*[1-9][0-9]*)$/ }
+            BEGIN { set["enable"] = "1"; set["enable_cli"] = "0"; set["jit"] = "disable" }
+            /^[[:space:]]*zend_extension[[:space:]]*=[^;]*opcache/ { loaded = 1 }
+            match($0, /^[[:space:]]*opcache\.(enable|enable_cli|jit|jit_buffer_size)[[:space:]]*=[[:space:]]*([^;]*)/, m) {
+                val = m[2]
+                gsub(/^["\047]|["\047]?[[:space:]]*$/, "", val)
+                set[m[1]] = val
+                if (m[1] == "jit_buffer_size") { file = FILENAME; n = FNR; line = $0 }
+            }
+            END {
+                if (!loaded || !is_on(set["enable"]) || (sapi == "cli" && !is_on(set["enable_cli"])) || tolower(set["jit"]) == "disable") exit
+                # a leading 0 would make the number octal or hex, PHP rejects anything else
+                if (!match(set["jit_buffer_size"], /^([1-9][0-9]*)[[:space:]]*([KkMmGg]?)$/, m)) exit
+                size = m[1] * 1024 ^ (m[2] ? index("KMG", toupper(m[2])) : 0)
+                gsub(/[\t\r]/, " ", line)
+                if (size > limit) print file, n, line
+            }' "${ini_files[@]}"
+    done | ${X[gawk]} '!seen[$0]++'
+}
+
+check_jit_buffer(){
+    require_arg "$@"
+    local pv limit size arch xtmp itmp infstr errstr finding file raw pat question
+    local -i n
+    local -a findings
+    pv="$1"
+    scanner_pv_ge_ 8.4 || return 0
+    read -r limit size arch < <(jit_buffer_limit_)
+    [ -n "$limit" ] || return 0
+    kill_spinner keep
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
+    mapfile -t findings < <(detect_jit_buffer_ "$pv" "$limit")
+    (( ${#findings[@]} )) || return 0
+    xtmp="$(tf)" itmp="$(tf)"
+    pat='(=[^0-9]*)[0-9]+([[:space:]]*[KkMmGg])?'
+    infstr="On $arch, PHP accepts at most $(C)$size$(W) for $(Y)opcache.jit_buffer_size$(W) $(GRAY)(php-src $pv: zend_jit_check_support in ext/opcache/jit/zend_jit.c)$(W). With a larger value it does not use a smaller buffer, it logs the warning \"JIT on $arch doesn't support opcache.jit_buffer_size above $size.\" and starts without the JIT. The fix writes $(C)$size$(W), so the JIT is available again. PHP reads this value only when it starts, so a running php-fpm or web server must be restarted."
+    errstr="This has been recognized as an error, but the attempt to fix it failed. Please correct the corresponding line manually $(editor_of_choice_) and run this script again."
+    echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" >>"$itmp"
+    for finding in "${findings[@]}"; do
+        IFS=$'\t' read -r file n raw <<<"$finding"
+        echo -e "\n   - $(O)Line $(C)$n$(O) in $(C)$file$(O):$(N)" >>"$itmp"
+        echo "$(Rbg)IS :$(N) $(R)$raw$(N)" >>"$itmp"
+        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/\\1$(lG)$size$(dG)/" <<<"$raw")$(N)" >>"$itmp"
+        echo "${X[sed]} -E -i '${n}s/$pat/\\1$size/' '$file'" >>"$xtmp"
+    done
+    echo "$(ipfl; format_string "$infstr" 6; N)" >>"$itmp"
+    if (( ${#findings[@]} > 1 )); then
+        question="Do you want to apply these fixes"
+    else
+        question="Do you want to apply this fix"
+    fi
+    separator
+    bundle cat "$itmp"
+    f
+    haul cat "$xtmp"
+    if ask "$(qpf)$question" "$YES"; then
+        . "$xtmp"
+        mapfile -t findings < <(detect_jit_buffer_ "$pv" "$limit")
+        if (( ${#findings[@]} )); then
+            something_went_wrong "$errstr"
+        else
+            bundle echo "$(rpf; lG)opcache.jit_buffer_size successfully set to $size."; N
+        fi
+    else
+        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+    fi
+    anykey
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
+}
+
 ext_missing_equalsigns(){
     require_arg "$@"
     kill_spinner keep
@@ -1459,6 +1565,9 @@ check_config(){
 
     # get rid of words in quotes where a number is meant, and the other way round
     check_scanner_words "$pv"
+
+    # get rid of a JIT buffer PHP does not accept, it would start without the JIT
+    check_jit_buffer "$pv"
 
     kill_spinner keep
     cursor_ hide
