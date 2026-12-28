@@ -185,9 +185,7 @@ list_installed(){
     line '-' dP 2/118
     for i in "${!pkgs_by_dpkg[@]}"; do
         pkg="${pkgs_by_dpkg[i]%%/*}" sapi='' sockets=()
-        if extension_is_ known "$pkg"; then
-            o2; pf
-        elif sapi=$(extension_is_ sapi "$pkg"); then
+        if sapi=$(extension_is_ sapi "$pkg"); then
             sockets=($(${X[ss]} -lx | ${X[gawk]} '/'$pkg'/{print $5}'))
             O; printf %s "SAPI "; N
         elif [[ "$pkg" =~ php${PHP[vregex]}- ]]; then
