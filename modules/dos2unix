@@ -34,8 +34,13 @@ dos_2_unix(){
 }
 
 dos2unix_bulk(){
+    # without a file grep would read stdin
+    (( $# )) || return 0
     local file
-    for file in "$@"; do
+    local -a files
+    # one grep finds the few files in question, only those are examined one by one
+    mapfile -d $'\0' -t files< <(${X[grep]} -lZs $'\r$' "$@")
+    for file in "${files[@]}"; do
         [[ -f "$file" && -w "$file" ]] || continue
         is_unix "$file" || ${X[dos2unix]:-dos_2_unix} "$file"
     done
