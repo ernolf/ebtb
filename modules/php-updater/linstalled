@@ -21,10 +21,59 @@ LINSTALLED_BASHLIB=:
 . <(lrequire php/fpm)
 . <(lrequire php-updater/tasks)
 
+# FPM_LISTEN = the sockets the fpm pools listen on, FPM_HTTPD[socket] = the webservers whose configuration uses the socket
+# Everything is asked only once for all sockets, because testing the webserver configuration for each of them adds up.
+detect_fpm_sockets_(){
+    local httpd socket conf
+    local -a conffiles
+    declare -ga FPM_LISTEN
+    declare -gA FPM_HTTPD
+    FPM_HTTPD=()
+    mapfile -t FPM_LISTEN< <(${X[ss]} -lx | ${X[gawk]} '/php'${PHP[vregex]}'-fpm/{print $5}')
+    (( ${#FPM_LISTEN[@]} )) || return 0
+    populate_httpd_ wk_enabled
+    for httpd in "${WK_HTTPD_ENABLED[@]}"; do
+        case "$httpd" in
+           apache2) q0 ${X[apache2ctl]} configtest || continue
+                    conffiles=("${A2CONFFILES[@]}")
+                    ;;
+             nginx) q0 ${X[nginx]} -t || continue
+                    conffiles=("${NGXCONFFILES[@]}")
+        esac
+        (( ${#conffiles[@]} )) || continue
+        dos2unix_bulk "${conffiles[@]}"
+        # without comments, also those at the end of a line
+        conf="$(${X[grep]} -ohs '^[^#]*unix:[^#]*' "${conffiles[@]}")"
+        for socket in "${FPM_LISTEN[@]}"; do
+            [[ $conf == *"unix:$socket"* ]] || continue
+            case ${HTTPD["$httpd"]} in
+                2)  FPM_HTTPD[$socket]="${FPM_HTTPD[$socket]:-} $(N; GRAY)$httpd(inactive)$(lG)" ;;
+                3)  FPM_HTTPD[$socket]=" $httpd ${FPM_HTTPD[$socket]:-}"
+            esac
+        done
+    done
+}
+
+# $1 = php version, $2 = column of the first socket, $3 = text in front of the socket; needs detect_fpm_sockets_
+print_fpm_sockets_(){
+    required_args 3 "$@"
+    local socket
+    local -i col
+    col=$2
+    for socket in "${FPM_LISTEN[@]}"; do
+        [[ $socket == *"php$1-fpm"* ]] || continue
+        o $((col++)); fO; printf %s "$3$(O) $socket"; N
+        if [[ -z ${FPM_HTTPD[$socket]:-} ]]; then
+            SAPI_FPM[$1]='i'; W; echo " <<NOT CONNECTED"; N
+        else
+            SAPI_FPM[$1]='a'; lG; echo " <- CONNECTED ->${FPM_HTTPD[$socket]}"; N
+        fi
+    done
+}
+
 list_installed_sapi(){
     cursor_ hide
-    local sapi pkg fullpath pv httpd modstring q0 bundle f
-    local -a sockets
+    local sapi pkg fullpath pv modstring q0 bundle f
     local -A bool # local booleans
     local -i c2 c3 i
     if [ "$1" = 'quiet' ]; then
@@ -63,7 +112,7 @@ list_installed_sapi(){
             if (( ${HTTPD[apache2]} > 2 )); then
                 if [[ "${A2CONFFILES[@]}" =~ php$pv.conf && "${A2CONFFILES[@]}" =~ php$pv.load ]]; then
                     SAPI_A2[$pv]='a'
-                    o $c3; lG; echo " <ACTIVE> loaded"; N
+                    o $c3; lG; echo " <- ACTIVE -> loaded"; N
                 else
                     SAPI_A2[$pv]='i'
                     o $c3; W; echo " <<INACTIVE"; N
@@ -78,7 +127,7 @@ list_installed_sapi(){
         if [[ "${HTTPD_ACTIVE[@]}" =~ apache2 ]] && ! apache2_mpm event; then
             modstring="$(listify C $(p_sort ${!SAPI_FPM[@]}))"
             $bundle echo "$(xpf; R; format_string "The PHP Fast Process Manager (php-fpm) is installed$(N) for $modstring, $(R)but the mpm_event module for apache2 required by this SAPI is not loaded, so this SAPI is effectively inactive on the apache2 httpd." 3; N)"
-            $bundle echo "$(es3; format_string "If a socket here shows as $(lG)<CONNECTED> apache2$(N) though, that means that at least one conf file from your apache2 webserver is configured to connect to that socket, which will fail." 3; N)"
+            $bundle echo "$(es3; format_string "If a socket here shows as $(lG)<- CONNECTED -> apache2$(N) though, that means that at least one conf file from your apache2 webserver is configured to connect to that socket, which will fail." 3; N)"
             if apache2_mpm prefork; then
                 $bundle echo "$(ipf; Yi; format_string "Instead, the mpm_prefork module is loaded, which is required by the Apache2handler. Only one mpm module can be loaded, they exclude each other." 3; N)"
                 if (( ${#SAPI_A2[@]} )); then
@@ -97,48 +146,11 @@ list_installed_sapi(){
             fi
             $f
         fi
+        detect_fpm_sockets_
         for pv in $(p_sort ${!SAPI_FPM[@]}); do
-            sockets=()
             pkg="php$pv-fpm"
-            sockets=($(${X[ss]} -lx | ${X[gawk]} '/'$pkg'/{print $5}'))
             Y; echo "$(pf)$pkg"; N
-            if (( ${#sockets[@]} )); then
-                populate_httpd_ wk_enabled
-                local connected_httpd socket
-                for i in ${!sockets[@]}; do
-                    connected_httpd=''
-                    socket=${sockets[i]}
-                    if (( ${#WK_HTTPD_ENABLED[@]} )); then
-                        for httpd in ${WK_HTTPD_ENABLED[@]}; do
-                            case $httpd in
-                               apache2) if q0 ${X[apache2ctl]} configtest && (( ${#A2CONFFILES[@]} )); then
-                                            dos2unix_bulk "${A2CONFFILES[@]}"
-                                            ${X[grep]} -qs "^[^#]*unix:$socket" ${A2CONFFILES[@]} || continue
-                                        else
-                                            continue
-                                        fi
-                                        ;;
-                                 nginx) if q0 ${X[nginx]} -t && (( ${#NGXCONFFILES[@]} )); then
-                                            dos2unix_bulk "${NGXCONFFILES[@]}"
-                                            ${X[grep]} -qs "^[^#]*unix:$socket" ${NGXCONFFILES[@]} || continue
-                                        else
-                                            continue
-                                        fi
-                            esac
-                            case ${HTTPD["$httpd"]} in
-                                2)  connected_httpd="$connected_httpd $(N; GRAY)$httpd(inactive)$(lG)" ;;
-                                3)  connected_httpd=" $httpd $connected_httpd"
-                            esac
-                        done
-                    fi
-                    o $((3+i)); fO; printf %s "  \`-listening on unix socket$(O) $socket"; N
-                    if [ -z "$connected_httpd" ]; then
-                        SAPI_FPM[$pv]='i'; W; echo " <<NOT CONNECTED"; N
-                    else
-                        SAPI_FPM[$pv]='a'; lG; echo " <CONNECTED>$connected_httpd"; N
-                    fi
-                done
-            fi
+            print_fpm_sockets_ "$pv" 3 "  \`-listening on unix socket"
         done
     fi
 }
@@ -155,8 +167,8 @@ status_legend_(){
 
 list_installed(){
     cursor_ hide
-    local arg sapi pkg plu fullpath mod pv httpd pkgmod version status new
-    local -a pkgs_by_dpkg updates sockets
+    local arg sapi pkg plu fullpath mod pv pkgmod version status new
+    local -a pkgs_by_dpkg updates
     local -A bool # local booleans
     local -A available # new version of each package with an update
     local -i c1 c2 c3 c4 i ctr aimct
@@ -174,6 +186,11 @@ list_installed(){
     done
     kill_spinner keep
     fpm_reload
+    if [[ "${pkgs_by_dpkg[*]}" =~ php${PHP[vregex]}-fpm ]]; then
+        spinner C " . detect which web servers are connected to the fpm sockets ." &
+        detect_fpm_sockets_
+        kill_spinner keep
+    fi
     detect_and_assign_extensions
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     (( ${#EXTS_ADMIN[@]} )) && versions_iterate search_candidates_4_extensions_installed_by_admin
@@ -184,9 +201,8 @@ list_installed(){
     o; R; echo "X$(o5; Y)Package$(o $c1)Version$(o $c2)Available$(o $c3)Status"; N
     line '-' dP 2/118
     for i in "${!pkgs_by_dpkg[@]}"; do
-        pkg="${pkgs_by_dpkg[i]%%/*}" sapi='' sockets=()
+        pkg="${pkgs_by_dpkg[i]%%/*}" sapi=''
         if sapi=$(extension_is_ sapi "$pkg"); then
-            sockets=($(${X[ss]} -lx | ${X[gawk]} '/'$pkg'/{print $5}'))
             O; printf %s "SAPI "; N
         elif [[ "$pkg" =~ php${PHP[vregex]}- ]]; then
             o2; pf
@@ -260,7 +276,7 @@ list_installed(){
                 if (( ${HTTPD[apache2]} > 2 )); then
                     if [[ "${A2CONFFILES[@]}" =~ php${sapi#*:}\.conf && "${A2CONFFILES[@]}" =~ php${sapi#*:}\.load ]]; then
                         SAPI_A2[$pv]='a'
-                        lG; echo " <ACTIVE> loaded"; N
+                        lG; echo " <- ACTIVE -> loaded"; N
                     else
                         SAPI_A2[$pv]='i'
                         W; echo " <<INACTIVE"; N
@@ -273,56 +289,20 @@ list_installed(){
             case "${sapi%:*}" in
                cli) o5; fO; printf %s "\\php binary$(O) /usr/bin/php${sapi#*:}"; N
                     if [ "$(${X[realpath]} $(command -v php))" = "/usr/bin/php${sapi#*:}" ]; then
-                        lG; echo " <ACTIVE> linked to generic /usr/bin/php"; N
+                        lG; echo " <- ACTIVE -> linked to generic /usr/bin/php"; N
                     else
                         W; echo " <<INACTIVE not linked"; N
                     fi
                     ;;
             phpdbg) o5; fO; printf %s "\\phpdbg binary$(O) /usr/bin/phpdbg${sapi#*:}"; N
                     if [ "$(${X[realpath]} $(command -v phpdbg))" = "/usr/bin/phpdbg${sapi#*:}" ]; then
-                        lG; echo " <ACTIVE> linked to generic /usr/bin/phpdbg"; N
+                        lG; echo " <- ACTIVE -> linked to generic /usr/bin/phpdbg"; N
                     else
                         W; echo " <<INACTIVE not linked"; N
                     fi
                     ;;
                fpm) pv=${pkg#php}; pv=${pv%-fpm} # extract version
-                    if (( ${#sockets[@]} )); then
-                        populate_httpd_ wk_enabled
-                        local connected_httpd socket
-                        for i in ${!sockets[@]}; do
-                            connected_httpd=''
-                            socket=${sockets[i]}
-                            if (( ${#WK_HTTPD_ENABLED[@]} )); then
-                                for httpd in ${WK_HTTPD_ENABLED[@]}; do
-                                    case "$httpd" in
-                                       apache2) if q0 ${X[apache2ctl]} configtest && (( ${#A2CONFFILES[@]} )); then
-                                                    dos2unix_bulk "${A2CONFFILES[@]}"
-                                                    ${X[grep]} -qs "^[^#]*unix:$socket" ${A2CONFFILES[@]} || continue
-                                                else
-                                                    continue
-                                                fi
-                                                ;;
-                                         nginx) if q0 ${X[nginx]} -t && (( ${#NGXCONFFILES[@]} )); then
-                                                    dos2unix_bulk "${NGXCONFFILES[@]}"
-                                                    ${X[grep]} -qs "^[^#]*unix:$socket" ${NGXCONFFILES[@]} || continue
-                                                else
-                                                    continue
-                                                fi
-                                    esac
-                                    case ${HTTPD["$httpd"]} in
-                                        2)  connected_httpd="$connected_httpd $(GRAY)$httpd(inactive)$(lG)" ;;
-                                        3)  connected_httpd=" $httpd $connected_httpd"
-                                    esac
-                                done
-                            fi
-                            o $((5+i)); fO; printf %s "\\listening on unix socket$(O) $socket"; N
-                            if [ -z "$connected_httpd" ]; then
-                                SAPI_FPM[$pv]='i'; W; echo " <<NOT CONNECTED"; N
-                            else
-                                SAPI_FPM[$pv]='a'; lG; echo " <CONNECTED>$connected_httpd"; N
-                            fi
-                        done
-                    fi
+                    print_fpm_sockets_ "$pv" 5 "\\listening on unix socket"
                     ;;
                 *)  :
             esac
@@ -368,7 +348,7 @@ list_installed(){
     echo "$(es; Y; pf; W) 2nd letter $(GRAY)(Package Status): $(status_legend_ a=Automatic m=Manual)"; N
     line '-' dP 2/118
     if [ 0$(${X[phpquery]} -V | wc -w) -gt 1 ]; then
-        o2; Yi; echo "You can switch the $(lG)<ACTIVE>$(Yi) and $(lG)<CONNECTED>$(Yi) version with: $(B)$ME --switch-version"; N
+        o2; Yi; echo "You can switch the $(lG)<- ACTIVE ->$(Yi) and $(lG)<- CONNECTED ->$(Yi) version with: $(B)$ME --switch-version"; N
         line '-' dP 2/118
     fi
     ${bool[quiet]:-_} || call_me installed 1 118
