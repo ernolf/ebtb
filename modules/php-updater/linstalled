@@ -21,14 +21,15 @@ LINSTALLED_BASHLIB=:
 . <(lrequire php/fpm)
 . <(lrequire php-updater/tasks)
 
-# FPM_LISTEN = the sockets the fpm pools listen on, FPM_HTTPD[socket] = the webservers whose configuration uses the socket
+# FPM_LISTEN = the sockets the fpm pools listen on, FPM_HTTPD[socket] = the webservers whose configuration uses the socket,
+# FPM_CONF[socket] = one line for each use: <webserver> TAB <file> TAB <scope>
 # Everything is asked only once for all sockets, because testing the webserver configuration for each of them adds up.
 detect_fpm_sockets_(){
-    local httpd socket conf
-    local -a conffiles
+    local httpd socket use conf
+    local -a conffiles uses
     declare -ga FPM_LISTEN
-    declare -gA FPM_HTTPD
-    FPM_HTTPD=()
+    declare -gA FPM_HTTPD FPM_CONF
+    FPM_HTTPD=() FPM_CONF=()
     mapfile -t FPM_LISTEN< <(${X[ss]} -lx | ${X[gawk]} '/php'${PHP[vregex]}'-fpm/{print $5}')
     (( ${#FPM_LISTEN[@]} )) || return 0
     populate_httpd_ wk_enabled
@@ -42,10 +43,14 @@ detect_fpm_sockets_(){
         esac
         (( ${#conffiles[@]} )) || continue
         dos2unix_bulk "${conffiles[@]}"
-        # without comments, also those at the end of a line
-        conf="$(${X[grep]} -ohs '^[^#]*unix:[^#]*' "${conffiles[@]}")"
+        mapfile -t uses< <(httpd_unix_sockets_ "$httpd")
         for socket in "${FPM_LISTEN[@]}"; do
-            [[ $conf == *"unix:$socket"* ]] || continue
+            conf=''
+            for use in "${uses[@]}"; do
+                [[ ${use%%$'\t'*} == "$socket" ]] && conf+="$httpd"$'\t'"${use#*$'\t'}"$'\n' || :
+            done
+            [[ -n $conf ]] || continue
+            FPM_CONF[$socket]="${FPM_CONF[$socket]:-}$conf"
             case ${HTTPD["$httpd"]} in
                 2)  FPM_HTTPD[$socket]="${FPM_HTTPD[$socket]:-} $(N; GRAY)$httpd(inactive)$(lG)" ;;
                 3)  FPM_HTTPD[$socket]=" $httpd ${FPM_HTTPD[$socket]:-}"
@@ -54,7 +59,25 @@ detect_fpm_sockets_(){
     done
 }
 
-# $1 = php version, $2 = column of the first socket, $3 = text in front of the socket; needs detect_fpm_sockets_
+# $1 = socket, $2 = column; needs detect_fpm_sockets_
+print_fpm_conf_(){
+    required_args 2 "$@"
+    local use httpd file scope last_httpd='' last_file=''
+    local -a uses scopes
+    mapfile -t uses<<< "${FPM_CONF[$1]%$'\n'}"
+    for use in "${uses[@]}"; do
+        httpd="${use%%$'\t'*}" use="${use#*$'\t'}"
+        file="${use%%$'\t'*}" scope="${use#*$'\t'}"
+        [[ $httpd == "$last_httpd" ]] || { o $2; lG; printf %s "$httpd:"; N; last_file=''; }
+        [[ $file == "$last_file" ]] || { o $(($2+9)); print_conf_file_ "$file"; }
+        IFS=$'\t' read -ra scopes <<< "$scope"
+        for scope in "${scopes[@]}"; do o $(($2+9)); Yi; printf '%s\n' "$scope"; N; done
+        last_httpd="$httpd" last_file="$file"
+    done
+}
+
+# $1 = php version, $2 = column of the first socket, $3 = text in front of the socket, $4 = 'quiet': without files and scopes,
+# because server names and paths do not belong in logs and reports; needs detect_fpm_sockets_
 print_fpm_sockets_(){
     required_args 3 "$@"
     local socket
@@ -67,6 +90,7 @@ print_fpm_sockets_(){
             SAPI_FPM[$1]='i'; W; echo " <<NOT CONNECTED"; N
         else
             SAPI_FPM[$1]='a'; lG; echo " <- CONNECTED ->${FPM_HTTPD[$socket]}"; N
+            [[ ${4:-} == 'quiet' ]] || print_fpm_conf_ "$socket" $((col+3))
         fi
     done
 }
@@ -150,7 +174,7 @@ list_installed_sapi(){
         for pv in $(p_sort ${!SAPI_FPM[@]}); do
             pkg="php$pv-fpm"
             Y; echo "$(pf)$pkg"; N
-            print_fpm_sockets_ "$pv" 3 "  \`-listening on unix socket"
+            print_fpm_sockets_ "$pv" 3 "  \`-listening on unix socket" "${1:-}"
         done
     fi
 }

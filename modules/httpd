@@ -185,23 +185,139 @@ iterate_conf_files_() {
     esac
 }
 
-readlink_if_(){
-    local conf_file quiet
-    conf_file="$1" quiet=_
-    [ "${2:-}" = 'quiet' ] && quiet=:
-    if [ -L "$conf_file" ]; then
-        if $quiet; then
-            echo "Configfile: $(GRAY)$conf_file -> $(C)$(${X[realpath]} "$conf_file")";N
-        else
-            o3; pf; GRAY; echo "$conf_file -> $(C)$(${X[realpath]} "$conf_file")";N
-        fi
+# a link is shown together with the file it leads to
+print_conf_file_(){
+    required_args 1 "$@"
+    if [ -L "$1" ]; then
+        echo "$(GRAY)$1 -> $(C)$(${X[realpath]} "$1")"; N
     else
-        if $quiet; then
-            echo "Configfile: $(C)$conf_file";N
-        else
-            o3; pf; C; echo "$conf_file";N
-        fi
+        echo "$(C)$1"; N
     fi
+}
+
+readlink_if_(){
+    required_args 1 "$@"
+    if [ "${2:-}" = 'quiet' ]; then
+        printf %s "Configfile: "
+    else
+        o3; pf
+    fi
+    print_conf_file_ "$1"
+}
+
+# List the unix sockets in the configuration of a webserver, $1 = apache2 or nginx
+# One line for each use: <socket> TAB <file> TAB <scope>, followed by TAB <upstream group> if nginx uses one
+# Name and root of a server may follow after the socket and an upstream group or an including block may be in another file,
+# so everything is collected first and put together at the end.
+httpd_unix_sockets_(){
+    required_args 1 "$@"
+    local -a conffiles
+    case "$1" in
+       apache2) conffiles=("${A2CONFFILES[@]}") ;;
+         nginx) conffiles=("${NGXCONFFILES[@]}")
+    esac
+    (( ${#conffiles[@]} )) || return 0
+    q2 ${X[gawk]} -v httpd="$1" '
+        function open_block(t, a) { up[++blocks] = block; type[blocks] = t; arg[blocks] = a; block = blocks }
+        function close_block() { if (up[block]) block = up[block] }
+        function add_use(s, u) { use_sock[++uses] = s; use_block[uses] = block; use_up[uses] = u }
+        function add_include(p) {
+            gsub(/\$\{[^}]*\}/, "*", p)
+            gsub(/[][\\.^$+(){}|]/, "\\\\&", p); gsub(/\*/, "[^/]*", p); gsub(/\?/, "[^/]", p)
+            inc_rx[++includes] = (p ~ /^\// ? "^" : "/") p "$"; inc_block[includes] = block
+        }
+        function join(a, b) { return a == "" ? b : b == "" ? a : a "  " b }
+        # the innermost block wins, a file without a server of its own belongs to the blocks that include it
+        function emit(u, b, srv, loc, root, depth,   top, i, n, scope) {
+            for (; b; b = up[b]) {
+                if (srv == "" && type[b] == "server") srv = name[b] == "" ? arg[b] : (httpd == "nginx" ? "" : "virtual host ") name[b]
+                if (loc == "" && type[b] == "location") loc = arg[b]
+                if (root == "" && root_of[b] != "") root = "root " root_of[b]
+                top = b
+            }
+            if (depth < 9) for (i = 1; i <= includes; i++) if (file[top] ~ inc_rx[i]) { n++; emit(u, inc_block[i], srv, loc, root, depth + 1) }
+            if (n) return
+            scope = join(join(srv, loc), root)
+            if (scope == "" && httpd == "apache2") scope = "server config"
+            scope = use_sock[u] "\t" file[first[u]] "\t" scope (scope == "" || use_up[u] == "" ? "" : "\t") use_up[u]
+            if (! seen[scope]++) print scope
+        }
+        function first_block(b) { while (up[b]) b = up[b]; return b }
+        function directive(   n, i, s) {
+            n = words; words = 0
+            if (w[1] == "include") add_include(w[2])
+            else if (w[1] == "server_name") { for (i = 2; i <= n; i++) name[block] = name[block] (i > 2 ? " " : "") w[i] }
+            else if (w[1] == "root") root_of[block] = w[2]
+            else for (i = 1; i <= n; i++) if (w[1] != "listen" && match(w[i], /unix:[^:;]+/)) {
+                s = substr(w[i], RSTART + 5, RLENGTH - 5)
+                if (type[block] == "upstream") group[arg[block]] = group[arg[block]] s "\n"
+                add_use(s, type[block] == "upstream" ? "upstream " arg[block] : "")
+                if (type[block] == "upstream") { in_group[uses] = arg[block]; group_file[arg[block]] = FILENAME }
+                return
+            }
+            if (w[1] == "fastcgi_pass") { add_use("", ""); by_group[uses] = w[2] }
+        }
+        function read_nginx(s,   t, i) {
+            words = 0
+            while (s != "") {
+                if (match(s, /^([[:space:]]+|#[^\n]*)/)) { s = substr(s, RLENGTH + 1); continue }
+                if (! match(s, /^([;{}]|"([^"\\]|\\.)*"|\047([^\047\\]|\\.)*\047|(\$\{|\\.|[^[:space:];{\\])+)/)) { s = substr(s, 2); continue }
+                t = substr(s, 1, RLENGTH); s = substr(s, RLENGTH + 1)
+                if (t == ";") directive()
+                else if (t == "}") { words = 0; close_block() }
+                else if (t == "{") {
+                    a = ""; for (i = 2; i <= words; i++) a = join_word(a, w[i])
+                    if (w[1] == "server") open_block("server", "server without a name")
+                    else if (w[1] == "location") open_block("location", "location " a)
+                    else open_block(w[1], a)
+                    words = 0
+                } else { gsub(/^["\047]|["\047]$/, "", t); w[++words] = t }
+            }
+        }
+        function join_word(a, b) { return a == "" ? b : a " " b }
+        function read_apache(s,   l, n, i, t, a) {
+            gsub(/\\\r?\n/, " ", s)
+            n = split(s, l, /\r?\n/)
+            for (i = 1; i <= n; i++) {
+                s = l[i]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+                if (s == "" || s ~ /^#/) continue
+                if (s ~ /^<\//) { close_block(); continue }
+                t = tolower(s); sub(/[[:space:]>].*/, "", t)
+                a = s; if (! sub(/^[^[:space:]]+[[:space:]]+/, "", a)) a = ""
+                if (s ~ /^</) {
+                    sub(/>$/, "", a); gsub(/"/, "", a); t = substr(t, 2)
+                    if (t == "virtualhost") open_block("server", "virtual host " a)
+                    else if (t ~ /^(directory|location)$/) open_block("location", t " " a)
+                    else if (t ~ /^(directory|location)match$/) open_block("location", substr(t, 1, length(t) - 5) " ~ " a)
+                    else if (t == "proxy") open_block("location", "<Proxy>")
+                    else if (t == "macro") open_block("location", "macro " a)
+                    else open_block(t, a)
+                    s = a
+                } else if (t == "servername") { gsub(/"/, "", a); name[block] = a }
+                else if (t ~ /^include(optional)?$/) { gsub(/"/, "", a); add_include(a) }
+                while (match(s, /unix:[^|"\047[:space:]>]+/)) {
+                    add_use(substr(s, RSTART + 5, RLENGTH - 5), "")
+                    s = substr(s, RSTART + RLENGTH)
+                }
+            }
+        }
+        BEGIN { RS = "^$" }
+        # an entry which is no readable file would end gawk with an error
+        BEGINFILE { if (ERRNO != "") nextfile }
+        { block = 0; open_block("file", ""); file[block] = FILENAME; if (httpd == "nginx") read_nginx($0); else read_apache($0) }
+        END {
+            for (u = 1; u <= uses; u++) if (u in by_group) used[by_group[u]] = 1
+            for (u = 1; u <= uses; u++) {
+                first[u] = first_block(use_block[u])
+                if (u in by_group) {
+                    g = by_group[u]
+                    if (! (g in group)) continue
+                    use_up[u] = "upstream " g (group_file[g] == file[first[u]] ? "" : " in " group_file[g])
+                    n = split(group[g], s, "\n")
+                    for (i = 1; i < n; i++) { use_sock[u] = s[i]; emit(u, use_block[u], "", "", "", 0) }
+                } else if (! (in_group[u] in used)) emit(u, use_block[u], "", "", "", 0)
+            }
+        }' "${conffiles[@]}"
 }
 
 a2serverroot(){
