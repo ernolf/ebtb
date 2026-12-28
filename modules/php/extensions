@@ -28,6 +28,8 @@ SAPI=(
     [embed]="libphp@VER@-embed"
     [phpdbg]="php@VER@-phpdbg"
 )
+# "dependency" and/or "meta" for each installed php package, empty for all others
+q2 declare -Ag PKG_CLASS || declare -A PKG_CLASS
 # TODO 1 -->
 #q2 declare -Ag SAPI_BIN || declare -A SAPI_BIN
 #SAPI_BIN=(
@@ -225,45 +227,47 @@ search_candidates_4_extensions_installed_by_admin(){
     kill_spinner keep
 }
 
+# fill PKG_CLASS with one query for all packages, because a query for each single one adds up to seconds
+classify_packages_(){
+    [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
+    local line
+    local -a lines
+    mapfile -t lines< <(q2 ${X[dpkg-query]} -f'${Package}\t${binary:Synopsis}\t${Depends}\t${Description}\r' -W '*php*' | ${X[gawk]} -F'\t' -v RS='\r' '
+        BEGIN {IGNORECASE = 1}
+        {
+            class = ""; name = $1; target = $3
+            # a dependency package without the usual description depends on the same extension of one php version
+            versioned = sub(/^php-/, "", name) && sub(/^(.*[^[:alnum:]_])?php'${PHP[vregex]}'-/, "", target)
+            if (/\<this package is a dependency package\>/ || (versioned && target == name)) class = "dependency"
+            if ($2 ~ /metapackage/) class = class " meta"
+            print $1 "/" class
+        }')
+    PKG_CLASS=()
+    for line in "${lines[@]}"; do
+        PKG_CLASS[${line%%/*}]="${line#*/}"
+    done
+}
+
 extension_is_(){
-    local pkg pv sapi
-    local -i i r=1
+    required_args 2 "$@"
+    local pkg sapi
     pkg="$2"
     case "$1" in
-        known)
-            echo "$pkg"|${X[grep]} -Eqsw "php-(amqplib|auth-sasl|bacon-qr-code|cas|codecoverage|codesniffer|common|constant-time|crypt-gpg|dapphp-radius|dasprid-enum|date|db|deepcopy|directory-scanner|dompdf|dragonmantank-cron-expression|easyrdf|email-validator|fdomdocument|fig-link-util|file-iterator|font-lib|fpdf|fxsl|geos|geshi|getallheaders|getid3|guestfs|hamcrest|htmlawed|htmlpurifier|httpful|icinga|image-text|invoker|json-schema|klogger|log|lorenzo-pinky|luasandbox|mail|mail-mime|malkusch-lock|mapi|mariadb-mysql-kbs|masterminds-html5|mdb2|mf2|mikey179-vfsstream|mime-type|monolog|mythtv|netscape-bookmark-parser|nikic-fast-route|nrk-predis|nyholm-psr7|opis-closure|patchwork-utf8|pclzip|pda-pheanstalk|pear|php-gettext|phpoption|predis|proxy-manager|pubsubhubbub-publisher|ramsey-uuid|random-compat|react-promise|remctl|roundcube-rtf-html-php|sass|seclib|shellcommand|sql-formatter|swiftmailer|tcpdf|thrift|timer|token-stream|tokenizer|validate|vlucas-phpdotenv|webmozart-assert|wikidiff2|xajax|zeroc-ice)" && return 0
-            echo "$pkg"|${X[grep]} -Eqsw "php-http-(httplug|interop-http-factory-tests|message-factory|promise|psr7-integration-tests|request|request2|webdav-server)" && return 0
-            echo "$pkg"|${X[grep]} -Eqsw "php(ab|cpd|dox|ldapadmin|liteadmin|lideadmin-themes|loc|md|myadmin|pgadmin|qrcode|sysinfo|webcounter|webcounter-extra)" && return 0
-            echo "$pkg"|${X[grep]} -Eqs "php-(async-aws-|cache-|composer-|console-|doctrine-|finder-|gettext-|google-|guzzlehttp-|leage-|letodms-|mdb2-|mock|net-|parse|phar-io-|phpdocumentor-|phpmyadmin-|phpsec|phpstan-|psr-[cehls]|sabre-|services-|text-|tijsverkoyen-|xml-|zend-|zeta-)" && return 0
-            echo "$pkg"|${X[grep]} -Eqsw "libphp-(adodb|jabber|jpgraph|jpgraph-examples|phpmailer|serialization-perl|simplepie|snoopy)" && return 0
-            echo "$pkg"|${X[grep]} -Eqs "(dh|elpa|golang-github|gosa-plugin|icinga|kdevelop|libawl|libjs|libmarkdown|libnusoap|libow|libownet|libsparkline|mlmmj|newrelic|python3|slbackup|weechat|zabbix-frontend)-php" && return 0
-            echo "$pkg"|${X[grep]} -Eqs "(cake|simplesaml)php" && return 0
-            echo "$pkg"|${X[grep]} -Eqsw "(pkg-php-tools|uphpmvault)" && return 0
-            echo "$pkg"|${X[grep]} -Eqs "(arthurhoaro|pdlib|cephposix|libphpy|symfony|twig|phpunit)" && return 0
-            return 1
-            ;;
-        dependency)
-            q2 ${X[dpkg-query]} -f'${Description}' -W $pkg | ${X[grep]} -iqsw "this package is a dependency package" && return $?
-            if [[ "$pkg" =~ php- ]]; then
-                [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
-                q2 ${X[dpkg-query]} -f'${Depends}' -W $pkg | ${X[grep]} -Eiqsw "php${PHP[vregex]}-${pkg#php-}$" && return $?
-            fi
-            return 1
-            ;;
-        meta)
-            q2 ${X[dpkg-query]} -f'${binary:Synopsis}' -W $pkg | ${X[grep]} -iqs "metapackage"
+        dependency|meta)
+            pkg="${pkg%:*}"
+            # a package that was installed in the meantime is not in the list yet
+            [[ -n ${PKG_CLASS[$pkg]+x} ]] || classify_packages_
+            [[ " ${PKG_CLASS[$pkg]:-} " == *" $1 "* ]]
             return $?
             ;;
         sapi)
-            for pv in $(${X[phpquery]} -V); do
-                for sapi in $(${X[phpquery]} -v $pv -S); do
-                    if [ "$pkg" = "${SAPI[$sapi]/@VER@/$pv}" ]; then
-                        r=0
-                        echo "$sapi:$pv"
-                    fi
-                done
+            for sapi in "${!SAPI[@]}"; do
+                if [[ "$pkg" =~ ^${SAPI[$sapi]/@VER@/${PHP[vregex]}}$ ]]; then
+                    echo "$sapi:${BASH_REMATCH[1]}"
+                    return 0
+                fi
             done
-            return $r
+            return 1
     esac
 }
 
