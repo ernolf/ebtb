@@ -315,6 +315,7 @@ if ${B[supported]}; then
                     [[ " ${CAN[@]} " =~ " $NEW " ]] && sbnc=" $(dY)supported by Nextcloud version $(listify_ C dY $(A_fld EXG ';' $NEW 4))"
                     bundle echo "$(es3)You entered: $NEW$sbnc"
                     if [[ " ${CAN[@]} " =~ " $NEW " ]]; then
+                        warn_nc_php_ "$NEW"
                         ask "$(qpf)Are you ready to install php$NEW" "$YES" && break || exit1
                     else
                         no_candidate "$NEW"
@@ -339,6 +340,7 @@ if ${B[supported]}; then
             spinner C " . check_config() searching known configuration errors ." &
             check_config "$OLD"
             kill_spinner
+            warn_nc_php_ "$NEW"
             if [[ "$(${X[phpquery]} -V)" =~ $NEW ]]; then
                 declare -a missing_new_packages
                 spinner C " . searching for php$NEW packages yet to be installed ." &

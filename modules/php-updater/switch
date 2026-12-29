@@ -40,6 +40,7 @@ switch_default_version(){
     local -a selections php_versions sapis
     local -i i ret
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
+    include_nc_task
     mapfile -t php_versions < <(${X[phpquery]} -V | ${X[sort]})
     mapfile -t selections < <(list_alternatives)
     line '=' P 2/a b1
@@ -67,6 +68,8 @@ switch_default_version(){
     for i in ${!php_versions[@]}; do
         f
         bundle echo "$(es 10; button $((i + 1)); Y) - php${php_versions[i]} $(dY)supported by Nextcloud version $(listify_ C dY $(A_fld EXG ';' ${php_versions[i]} 4); Y)"
+        warn_nc_php_ "${php_versions[i]}" 16
+        Y
     done
     f
     bundle echo "$(es 10; button q; Y) - do nothing, quit"
