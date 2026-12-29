@@ -49,7 +49,7 @@ detect_fpm_sockets_(){
         esac
         (( ${#conffiles[@]} )) || continue
         dos2unix_bulk "${conffiles[@]}"
-        mapfile -t uses< <(httpd_unix_sockets_ "$httpd")
+        mapfile -t uses< <(httpd_conf_scan_ "$httpd")
         for socket in "${FPM_LISTEN[@]}"; do
             conf=''
             for use in "${uses[@]}"; do

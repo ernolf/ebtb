@@ -65,27 +65,20 @@ populate_ngxmodules(){
 
 detect_httpd(){
     check_() {
-        local p
-        local -a conffiles
-        if [ "$2" = "apache2" ]; then
-            conffiles=("${A2CONFFILES[@]}") # Copy the array values
-        elif [ "$2" = "nginx" ]; then
-            conffiles=("${NGXCONFFILES[@]}") # Copy the array values
-        fi
-        (( ${#conffiles[@]} )) || return 1
-        for p in $(q2 ${X[grep]} -ER "^\s*(<Directory|root)" "${conffiles[@]}" | \
-            q2 ${X[gawk]} -F'[>| |;|:]' '{gsub(/\/$/, "", $(NF-1)); gsub(/"/, "", $(NF-1)); if ($(NF-1) != "") print $1 ";" $(NF-1)}'); do
+        local p dir occ kind file
+        local -a dirs
+        mapfile -t dirs< <(httpd_conf_scan_ "$2" dirs)
+        for p in "${dirs[@]}"; do
+            IFS=$'\t' read -r kind dir file<<< "$p"
             case $1 in
-   nextcloud_server) if q0 ${X[find]} "${p##*;}/" -maxdepth 1 -type f -name "occ" -exec dirname {} \;; then
-                         nextcloud_server["$2"]=true
-                     fi
+nextcloud_directory) # what lies below the root of a server is served without a line of its own in the configuration
+                     [[ $kind == root ]] && set -- "$1" "$2" "$dir"/occ "$dir"/*/occ || set -- "$1" "$2" "$dir"/occ
+                     for occ in "${@:3}"; do [[ -f $occ ]] && echo "${occ%/occ}"; done
                      ;;
-nextcloud_directory) q2 ${X[find]} "${p##*;}/" -maxdepth 1 -type f -name "occ" -exec dirname {} \;
-                     ;;
-                all) if [ -L "${p%%;*}" ]; then
-                         echo "${p%%;*} -> $(${X[realpath]} ${p%%;*}) - ${p##*;}"
+                all) if [ -L "$file" ]; then
+                         echo "$file -> $(${X[realpath]} "$file") - $dir"
                      else
-                         echo "${p%%;*} - ${p##*;}"
+                         echo "$file - $dir"
                      fi
                      ;;
                   *) :
@@ -93,12 +86,9 @@ nextcloud_directory) q2 ${X[find]} "${p##*;}/" -maxdepth 1 -type f -name "occ" -
         done
     }
     local httpd
-    local -a wellknown_httpdaemons httpdaemons
-    local -A nextcloud_server
-    nextcloud_server=([apache2]=_ [nginx]=_)
-    wellknown_httpdaemons=(${!nextcloud_server[@]})
+    local -a wellknown_httpdaemons httpdaemons dirs
+    wellknown_httpdaemons=(nginx apache2)
     httpdaemons=(${!HTTPD[@]})
-    for httpd in ${wellknown_httpdaemons[@]}; do check_ nextcloud_server "$httpd"; done
     case $1 in
   wk_known) for httpd in ${wellknown_httpdaemons[@]}; do (( ${HTTPD["$httpd"]} )) && echo "$httpd"; done
             ;;
@@ -112,15 +102,15 @@ wk_enabled) for httpd in ${wellknown_httpdaemons[@]}; do (( ${HTTPD["$httpd"]} >
             ;;
     active) for httpd in ${httpdaemons[@]}; do (( ${HTTPD["$httpd"]} > 2 )) && echo "$httpd"; done
             ;;
- nextcloud) for httpd in "${wellknown_httpdaemons[@]}"; do "${nextcloud_server["$httpd"]}" && echo "$httpd"; done
+ nextcloud) for httpd in "${wellknown_httpdaemons[@]}"; do [[ -n "$(check_ nextcloud_directory "$httpd")" ]] && echo "$httpd"; done
             ;;
-    nc-dir) for httpd in "${wellknown_httpdaemons[@]}"; do "${nextcloud_server["$httpd"]}" && check_ nextcloud_directory "$httpd" | ${X[sort]} -u; done
+    nc-dir) for httpd in "${wellknown_httpdaemons[@]}"; do check_ nextcloud_directory "$httpd"; done | ${X[sort]} -u
             ;;
        all) for httpd in "${wellknown_httpdaemons[@]}"; do
-                if "${nextcloud_server["$httpd"]}"; then
-                    echo "$httpd:"
-                    p_sort_numerate "$(check_ all "$httpd")"
-                fi
+                mapfile -t dirs< <(check_ all "$httpd")
+                (( ${#dirs[@]} )) || continue
+                echo "$httpd:"
+                p_sort_numerate "${dirs[@]}"
             done
             ;;
          *) :
@@ -205,19 +195,26 @@ readlink_if_(){
     print_conf_file_ "$1"
 }
 
-# List the unix sockets and the FastCGI servers on tcp (host:port) in the configuration of a webserver, $1 = apache2 or nginx
-# One line for each use: <socket> TAB <file> TAB <scope>, followed by TAB <upstream group> if nginx uses one
+# Read the configuration of a webserver, $1 = apache2 or nginx. What is listed depends on the other arguments:
+#   none          the unix sockets and the FastCGI servers on tcp (host:port), one line for each use:
+#                 <socket> TAB <file> TAB <scope>, followed by TAB <upstream group> if nginx uses one
+#   dirs          the directories: <root|dir> TAB <directory> TAB <file>, root = everything below it is served too
+#   <directory>…  who serves these directories: <directory> TAB <server> TAB <socket>, "-" if php does not go to a FastCGI server
 # Name and root of a server may follow after the socket and an upstream group or an including block may be in another file,
 # so everything is collected first and put together at the end.
-httpd_unix_sockets_(){
+httpd_conf_scan_(){
     required_args 1 "$@"
+    local httpd
     local -a conffiles
-    case "$1" in
+    httpd="$1"
+    shift
+    case "$httpd" in
        apache2) conffiles=("${A2CONFFILES[@]}") ;;
          nginx) conffiles=("${NGXCONFFILES[@]}")
     esac
     (( ${#conffiles[@]} )) || return 0
-    q2 ${X[gawk]} -v httpd="$1" '
+    # by the environment, because gawk -v would interpret a backslash
+    SCAN="$(IFS=$'\n'; printf %s "$*")" q2 ${X[gawk]} -v httpd="$httpd" '
         function open_block(t, a) { up[++blocks] = block; type[blocks] = t; arg[blocks] = a; block = blocks }
         function close_block() { if (up[block]) block = up[block] }
         function add_use(s, u) { use_sock[++uses] = s; use_block[uses] = block; use_up[uses] = u }
@@ -227,6 +224,94 @@ httpd_unix_sockets_(){
             inc_rx[++includes] = (p ~ /^\// ? "^" : "/") p "$"; inc_block[includes] = block
         }
         function join(a, b) { return a == "" ? b : b == "" ? a : a "  " b }
+        # a pattern or a variable names no directory
+        function add_dir(k, d, url) {
+            sub(/\/+$/, "", d)
+            if (d !~ /^\// || d ~ /[$*?]/) return ""
+            kind[++dirs] = k; dir[dirs] = d; dir_block[dirs] = block; dir_file[dirs] = FILENAME; dir_url[dirs] = url
+            return d
+        }
+        function below(a, b) { return b == "" || a == b || index(a, b "/") == 1 }
+        # the servers a block belongs to, 0 = the configuration outside of all of them
+        function servers(b, sv, depth,   top, i, n) {
+            for (; b; b = up[b]) { if (type[b] == "server") { sv[b] = 1; return }; top = b }
+            if (depth < 9) for (i = 1; i <= includes; i++) if (file[top] ~ inc_rx[i]) { n++; servers(inc_block[i], sv, depth + 1) }
+            if (! n) sv[0] = 1
+        }
+        function found(v, s, r) {
+            if (! (v in best) || r > best[v]) { best[v] = r; socks[v] = "" }
+            if (r == best[v]) socks[v] = socks[v] s "\n"
+        }
+        # the parts of the path are collected from the inside to the outside, x is served if they lead to it
+        function serve_nginx(x, u, s, b, r, r_set, pre, ali, v, depth,   top, i, n, a) {
+            for (; b; b = up[b]) {
+                if (! r_set && ali == "" && (b in alias_of)) ali = alias_of[b]
+                if (! r_set && (b in root_of)) { r = root_of[b]; sub(/\/+$/, "", r); r_set = 1 }
+                if (type[b] == "location" && pre == "") { a = arg[b]; sub(/^location (\^~ )?/, "", a); if (a ~ /^\//) pre = a }
+                if (type[b] == "server") v = b
+                top = b
+            }
+            if (depth < 9) for (i = 1; i <= includes; i++) if (file[top] ~ inc_rx[i]) { n++; serve_nginx(x, u, s, inc_block[i], r, r_set, pre, ali, v, depth + 1) }
+            if (n || ! v) return
+            sub(/\/+$/, "", pre)
+            if (ali != "") { if (below(x, ali)) found(v, s, u ? 2 : 0) }
+            else if (r_set && r != "" && below(x, r) && below(substr(x, length(r) + 1), pre)) found(v, s, ! u ? 0 : pre == "" ? 1 : 2)
+        }
+        # a socket in a virtual host goes before one of the whole server, and one for the directory before one for all
+        function serve_apache(x,   v, b, i, u, k, sv, t, vhosts, url, ok, r, n) {
+            for (b in type) if (type[b] == "server") vhosts++
+            for (v = vhosts ? 1 : 0; v <= blocks; v++) {
+                if (v && type[v] != "server") continue
+                n = 0; delete url
+                k = (v in doc) ? doc[v] : doc[0]
+                if (k != "" && below(x, k)) url[++n] = substr(x, length(k) + 1)
+                for (i = 1; i <= dirs; i++) if (dir_url[i] != "" && below(x, dir[i])) {
+                    delete sv; servers(dir_block[i], sv, 0)
+                    if ((0 in sv) || (v in sv)) { t = dir_url[i]; sub(/\/+$/, "", t); url[++n] = t substr(x, length(dir[i]) + 1) }
+                }
+                if (! n) continue
+                found(v, "-", 0)
+                for (u = 1; u <= uses; u++) {
+                    delete sv; servers(use_block[u], sv, 0)
+                    if (! ((0 in sv) || (v in sv))) continue
+                    ok = 1; r = (v in sv) && v ? 3 : 1
+                    for (b = use_block[u]; b && type[b] != "server"; b = up[b]) {
+                        if (type[b] != "location") continue
+                        t = arg[b]; r++
+                        if (t == "<Proxy>" || t ~ /^macro /) ok = 0
+                        else if (t ~ /^directory \//) { sub(/^directory /, "", t); sub(/\/+$/, "", t); if (! below(x, t)) ok = 0 }
+                        else if (t ~ /^location \//) {
+                            sub(/^location /, "", t); sub(/\/+$/, "", t); k = 0
+                            for (i = 1; i <= n; i++) if (below(url[i], t)) k = 1
+                            if (! k) ok = 0
+                        }
+                        break
+                    }
+                    if (ok) found(v, use_sock[u], r)
+                }
+            }
+        }
+        function list_servers(x,   u, b, v, n, i, s, t) {
+            delete best; delete socks
+            if (httpd == "apache2") serve_apache(x)
+            else {
+                for (b in root_of) serve_nginx(x, 0, "-", b, "", 0, "", "", 0, 0)
+                for (b in alias_of) serve_nginx(x, 0, "-", b, "", 0, "", "", 0, 0)
+                for (u = 1; u <= uses; u++) {
+                    if (u in in_group) continue
+                    if (! (u in by_group)) { serve_nginx(x, u, use_sock[u], use_block[u], "", 0, "", "", 0, 0); continue }
+                    n = split(group[by_group[u]], s, "\n")
+                    for (i = 1; i < n; i++) serve_nginx(x, u, s[i], use_block[u], "", 0, "", "", 0, 0)
+                }
+            }
+            for (v = 0; v <= blocks; v++) if (v in best) {
+                n = split(socks[v], s, "\n")
+                for (i = 1; i < n; i++) {
+                    t = x "\t" (! v ? "server config" : name[v] == "" ? arg[v] : name[v]) "\t" s[i]
+                    if (! seen[t]++) print t
+                }
+            }
+        }
         # the innermost block wins, a file without a server of its own belongs to the blocks that include it
         function emit(u, b, srv, loc, root, depth,   top, i, n, scope) {
             for (; b; b = up[b]) {
@@ -247,7 +332,8 @@ httpd_unix_sockets_(){
             n = words; words = 0
             if (w[1] == "include") add_include(w[2])
             else if (w[1] == "server_name") { for (i = 2; i <= n; i++) name[block] = name[block] (i > 2 ? " " : "") w[i] }
-            else if (w[1] == "root") root_of[block] = w[2]
+            else if (w[1] == "root") { root_of[block] = w[2]; add_dir("root", w[2]) }
+            else if (w[1] == "alias") alias_of[block] = add_dir("root", w[2])
             else for (i = 1; i <= n; i++) {
                 if (w[1] != "listen" && match(w[i], /unix:[^:;]+/)) s = substr(w[i], RSTART + 5, RLENGTH - 5)
                 else if (i == 2 && (w[1] == "fastcgi_pass" || w[1] == "server" && type[block] == "upstream") && w[i] ~ /^(\[[^]]+\]|[^:]+):[0-9]+$/) s = w[i]
@@ -289,14 +375,20 @@ httpd_unix_sockets_(){
                 if (s ~ /^</) {
                     sub(/>$/, "", a); gsub(/"/, "", a); t = substr(t, 2)
                     if (t == "virtualhost") open_block("server", "virtual host " a)
-                    else if (t ~ /^(directory|location)$/) open_block("location", t " " a)
+                    else if (t ~ /^(directory|location)$/) { open_block("location", t " " a); if (t == "directory") add_dir("dir", a) }
                     else if (t ~ /^(directory|location)match$/) open_block("location", substr(t, 1, length(t) - 5) " ~ " a)
                     else if (t == "proxy") open_block("location", "<Proxy>")
                     else if (t == "macro") open_block("location", "macro " a)
                     else open_block(t, a)
                     s = a
                 } else if (t == "servername") { gsub(/"/, "", a); name[block] = a }
-                else if (t ~ /^include(optional)?$/) { gsub(/"/, "", a); add_include(a) }
+                else if (t == "documentroot") { gsub(/"/, "", a); doc_block[++docs] = block; doc_dir[docs] = add_dir("root", a) }
+                else if (t == "alias" && match(a, /("[^"]*"|[^"[:space:]]+)$/)) {
+                    t = substr(a, RSTART); a = substr(a, 1, RSTART - 1); gsub(/"/, "", t); gsub(/["[:space:]]/, "", a)
+                    # in a location the url is the one of the location
+                    if (a == "") { a = arg[block]; sub(/^location /, "", a) }
+                    add_dir("root", t, a)
+                } else if (t ~ /^include(optional)?$/) { gsub(/"/, "", a); add_include(a) }
                 # the fcgi:// behind a unix socket is only a name
                 while (match(s, /unix:[^"\047[:space:]>]+|fcgi:\/\/[^|"\047[:space:]>\/]+:[0-9]+/)) {
                     a = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
@@ -310,6 +402,17 @@ httpd_unix_sockets_(){
         BEGINFILE { if (ERRNO != "") nextfile }
         { block = 0; open_block("file", ""); file[block] = FILENAME; if (httpd == "nginx") read_nginx($0); else read_apache($0) }
         END {
+            if (ENVIRON["SCAN"] == "dirs") {
+                for (i = 1; i <= dirs; i++) if (! seen[kind[i], dir[i], dir_file[i]]++) print kind[i] "\t" dir[i] "\t" dir_file[i]
+                exit
+            }
+            if (ENVIRON["SCAN"] != "") {
+                # only now all includes are known
+                for (i = 1; i <= docs; i++) { delete sv; servers(doc_block[i], sv, 0); for (b in sv) doc[b] = doc_dir[i] }
+                n = split(ENVIRON["SCAN"], x, "\n")
+                for (j = 1; j <= n; j++) list_servers(x[j])
+                exit
+            }
             for (u = 1; u <= uses; u++) if (u in by_group) used[by_group[u]] = 1
             for (u = 1; u <= uses; u++) {
                 first[u] = first_block(use_block[u])
