@@ -10,6 +10,8 @@ __license__
 ${TASKS_INCLUDE_NC_BASHLIB:-_} && return
 TASKS_INCLUDE_NC_BASHLIB=:
 
+. <(lrequire nc/version)
+
 # fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
 populate_nc_dirs_(){
     local dir known
@@ -61,4 +63,23 @@ include_nc_task(){
         mark_nc_ no_include_nc
         return 1
     fi
+}
+
+# name the Nextcloud installations that do not support php version $1, $2 is the indentation
+warn_nc_php_(){
+    required_args 1 "$@"
+    local dir php ncv
+    local -a supported
+    tnh1_strg include_nc || return 0
+    for dir in "${NC_DIRS[@]}"; do
+        ncv="$(nc_version_ short "$dir/version.php")"
+        supported=()
+        for php in $(p_sort "${!EXG[@]}"); do
+            [[ " $(A_fld EXG ';' $php 4) " == *" ${ncv%%.*} "* ]] && supported+=("$php")
+        done
+        # a Nextcloud that is not in the data at all, such as a development version, allows no statement
+        (( ${#supported[@]} )) || continue
+        [[ " ${supported[*]} " == *" $1 "* ]] && continue
+        bundle echo "$(es ${2:-3}; O; format_string "Warning: Nextcloud $ncv in $dir does not support php$1. It supports: $(listify_ C O "${supported[@]}")" ${2:-3}; N)"
+    done
 }

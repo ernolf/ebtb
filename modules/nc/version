@@ -1,0 +1,28 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${NC_VERSION_BASHLIB:-_} && return
+NC_VERSION_BASHLIB=:
+
+# version of a Nextcloud server read from its version.php
+nc_version_(){
+    local version_php
+    version_php="$2"
+    case "$1" in
+      long) ${X[gawk]} -F'[][ ,()]+' '/\$OC_Version =/{if($3=="array"){print $4"."$5"."$6"."$7}else{print $3"."$4"."$5"."$6}}' "$version_php"
+            ;;
+     short) ${X[gawk]} -F'[][ ,()]+' '/\$OC_Version =/{if($3=="array"){print $4"."$5"."$6}else{print $3"."$4"."$5}}' "$version_php"
+            ;;
+       key) ${X[gawk]} -F'[][ ,()]+' '/\$OC_Version =/{if($3=="array"){print $4"."$5}else{print $3"."$4}}' "$version_php"
+            ;;
+    string) ${X[gawk]} -F\' '/\$OC_VersionString =/{print $2}' "$version_php"
+            ;;
+       tag) ${X[gawk]} -F\' '/\$OC_VersionString/{gsub(/ /,"");$2=tolower($2);print $2}' "$version_php"
+    esac
+}
