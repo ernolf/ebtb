@@ -22,14 +22,15 @@ LINSTALLED_BASHLIB=:
 . <(lrequire php-updater/tasks)
 
 # FPM_LISTEN = the sockets the fpm pools listen on, FPM_HTTPD[socket] = the webservers whose configuration uses the socket,
-# FPM_CONF[socket] = one line for each use: <webserver> TAB <file> TAB <scope>
+# FPM_CONF[socket] = one line for each use: <webserver> TAB <file> TAB <scope>, A2_MPM = the MPM of apache2
 # Everything is asked only once for all sockets, because testing the webserver configuration for each of them adds up.
 detect_fpm_sockets_(){
     local httpd socket use conf
     local -a conffiles uses
     declare -ga FPM_LISTEN
     declare -gA FPM_HTTPD FPM_CONF
-    FPM_HTTPD=() FPM_CONF=()
+    declare -g A2_MPM
+    FPM_HTTPD=() FPM_CONF=() A2_MPM="$(apache2_mpm_name_ enabled)"
     mapfile -t FPM_LISTEN< <(${X[ss]} -lx | ${X[gawk]} '/php'${PHP[vregex]}'-fpm/{print $5}')
     (( ${#FPM_LISTEN[@]} )) || return 0
     populate_httpd_ wk_enabled
@@ -76,6 +77,63 @@ print_fpm_conf_(){
     done
 }
 
+# Print how apache2 uses the sockets which match the pattern $1, nothing if it does not use them; needs detect_fpm_sockets_
+#   server    for the whole server
+#   own       only where it is configured, for example in a virtual host
+#   idle      the conf file is enabled, but the apache2 module gets the requests
+fpm_apache2_scope_(){
+    required_args 1 "$@"
+    local socket use module result=''
+    local -a uses
+    module="$(apache2_php_module_)"
+    for socket in "${!FPM_CONF[@]}"; do
+        [[ $socket == $1 ]] || continue
+        mapfile -t uses<<< "${FPM_CONF[$socket]%$'\n'}"
+        for use in "${uses[@]}"; do
+            [[ $use == apache2$'\t'* ]] || continue
+            if [[ $use != *$'\t'"server config"* ]]; then
+                result=own
+            # the conf files of php 7 are inside <IfModule !mod_php7.c>, those of php 8 do not know the module of php 7
+            elif [[ $module == 7.* && $use == */php7.[0-9]-fpm.conf$'\t'* ]]; then
+                : "${result:=idle}"
+            else
+                printf server
+                return 0
+            fi
+        done
+    done
+    printf %s "$result"
+}
+
+# print what is not ideal in the way apache2 uses the socket $1, $2 = column behind the line of the socket, $3 = column for a new line
+print_fpm_note_(){
+    required_args 3 "$@"
+    local scope note color=Yi
+    (( ${HTTPD[apache2]} > 2 )) || return 0
+    scope="$(fpm_apache2_scope_ "$1")"
+    [[ -n $scope ]] || return 0
+    if [[ -n "$(apache2_php_module_)" ]]; then
+        if [[ $scope == server ]]; then
+            color=R note='(server-wide: mod_php is loaded but gets no work)'
+        else
+            note='(mod_php loaded: no HTTP/2)'
+        fi
+    else
+        case $A2_MPM in
+            prefork) note='(mpm_prefork: no HTTP/2)' ;;
+             worker) note='(mpm_worker: mpm_event scales better)' ;;
+                  *) return 0
+        esac
+    fi
+    (( $2 + ${#note} <= 120 )) || { f; o $3; }
+    $color; printf %s "$note"; N
+}
+
+# print the message for the apache2 module $1 with an MPM it does not work with
+print_mpm_conflict_(){
+    bundle echo "$(xpf; R; format_string "$(B)$1$(R) is enabled together with $(B)mpm_$A2_MPM$(R). The module is not thread-safe, so apache2 cannot start with this configuration." 3; N)"
+}
+
 # $1 = php version, $2 = column of the first socket, $3 = text in front of the socket, $4 = 'quiet': without files and scopes,
 # because server names and paths do not belong in logs and reports; needs detect_fpm_sockets_
 print_fpm_sockets_(){
@@ -89,7 +147,8 @@ print_fpm_sockets_(){
         if [[ -z ${FPM_HTTPD[$socket]:-} ]]; then
             SAPI_FPM[$1]='i'; W; echo " <<NOT CONNECTED"; N
         else
-            SAPI_FPM[$1]='a'; lG; echo " <- CONNECTED ->${FPM_HTTPD[$socket]}"; N
+            SAPI_FPM[$1]='a'; lG; printf %s " <- CONNECTED ->${FPM_HTTPD[$socket]}"; N
+            print_fpm_note_ "$socket" $((col+${#3}+${#socket}+26)) $((col+3)); f
             [[ ${4:-} == 'quiet' ]] || print_fpm_conf_ "$socket" $((col+3))
         fi
     done
@@ -97,7 +156,7 @@ print_fpm_sockets_(){
 
 list_installed_sapi(){
     cursor_ hide
-    local sapi pkg fullpath pv modstring q0 bundle f
+    local sapi pkg fullpath pv modstring module q0 bundle f
     local -A bool # local booleans
     local -i c2 c3 i
     if [ "$1" = 'quiet' ]; then
@@ -117,13 +176,16 @@ list_installed_sapi(){
     for pv in $(${X[dpkg]} -l | ${X[gawk]} '/^[hiu]i.*php'${PHP[vregex]}'-fpm/ { match($2, /php'${PHP[vregex]}'/, m); split(m[0], a, "php"); print a[2] }'); do
         SAPI_FPM[$pv]='installed'
     done
+    detect_fpm_sockets_
+    module="$(apache2_php_module_)"
+    if [[ -n $module && -n $A2_MPM && $A2_MPM != prefork ]]; then
+        print_mpm_conflict_ "libapache2-mod-php$module"
+        $f
+    fi
     if [[ "${HTTPD_ACTIVE[@]}" =~ apache2 ]] && (( ${#SAPI_A2[@]} )); then
-        if ! apache2_mpm prefork; then
+        if [[ -z $module && -n $A2_MPM && $A2_MPM != prefork ]]; then
             modstring="$(listify C $(p_sort ${!SAPI_A2[@]}))"
-            $bundle echo "$(xpf; R; format_string "The Apache2handler libapache2-mod-php is installed$(N) for $modstring, $(R)but the mpm_prefork module required by this SAPI is not loaded, so this SAPI is effectively inactive." 3; N)"
-            if apache2_mpm event; then
-                $bundle echo "$(ipf; Yi; format_string "Instead, the mpm_event module is loaded, which is required by the PHP Fast Process Manager (php-fpm). Only one mpm module can be loaded, they exclude each other." 3; N)"
-            fi
+            $bundle echo "$(ipf; Yi; format_string "libapache2-mod-php is installed for $modstring$(Yi), but not in use: it needs mpm_prefork, and apache2 runs with mpm_$A2_MPM." 3; N)"
             $f
         fi
         for pv in $(p_sort ${!SAPI_A2[@]}); do
@@ -148,29 +210,16 @@ list_installed_sapi(){
         $f
     fi
     if (( ${#SAPI_FPM[@]} )); then
-        if [[ "${HTTPD_ACTIVE[@]}" =~ apache2 ]] && ! apache2_mpm event; then
-            modstring="$(listify C $(p_sort ${!SAPI_FPM[@]}))"
-            $bundle echo "$(xpf; R; format_string "The PHP Fast Process Manager (php-fpm) is installed$(N) for $modstring, $(R)but the mpm_event module for apache2 required by this SAPI is not loaded, so this SAPI is effectively inactive on the apache2 httpd." 3; N)"
-            $bundle echo "$(es3; format_string "If a socket here shows as $(lG)<- CONNECTED -> apache2$(N) though, that means that at least one conf file from your apache2 webserver is configured to connect to that socket, which will fail." 3; N)"
-            if apache2_mpm prefork; then
-                $bundle echo "$(ipf; Yi; format_string "Instead, the mpm_prefork module is loaded, which is required by the Apache2handler. Only one mpm module can be loaded, they exclude each other." 3; N)"
-                if (( ${#SAPI_A2[@]} )); then
-                    $bundle echo "$(ipf; Yi; format_string "Apache2handler (libapache2-mod-php) is installed for version $(listify C ${!SAPI_A2[@]})" 3; N)"
-                    $bundle echo "$(ipf; Yi; format_string "You can switch to fpm when you call this script again without arguments, it will detect the misconfiguration and offer you to switch the SAPI" 3; N)"
-                else
-                    $bundle echo "$(ipf; Yi; format_string "But since the Apache2handler (libapache2-mod-php) is not installed in any version, I will try to fix this by unloading the mpm_prefork_module and loading the mpm_event_module and other required modules for fpm to work.." 3; N)"
-                    php_a2module_ disable
-                    php_fpm_module_ enable
-                    ${X[systemctl]} restart apache2
-                fi
+        if [[ "${HTTPD_ACTIVE[@]}" =~ apache2 && $A2_MPM == @(prefork|worker) && "$(fpm_apache2_scope_ '*')" == @(server|own) ]]; then
+            if [[ $A2_MPM == prefork ]]; then
+                modstring="php-fpm works with mpm_prefork, but apache2 can then only speak HTTP/1.1. With mpm_event, which is recommended for php-fpm, HTTP/2 becomes possible."
             else
-                $bundle echo "$(ipf; Yi; format_string "But since the mpm_prefork module is not loaded either, I will try to load the mpm_event_module and other required modules for fpm to work.." 3; N)"
-                php_fpm_module_ enable
-                ${X[systemctl]} restart apache2
+                modstring="php-fpm works with mpm_worker, but mpm_event, which is recommended for php-fpm, scales better."
             fi
+            $bundle echo "$(ipf; Yi; format_string "$modstring" 3; N)"
+            $bundle echo "$(es3; Yi; format_string "To switch apache2 to php-fpm and mpm_event, run $(B)$ME$(Yi) without arguments." 3; N)"
             $f
         fi
-        detect_fpm_sockets_
         for pv in $(p_sort ${!SAPI_FPM[@]}); do
             pkg="php$pv-fpm"
             Y; echo "$(pf)$pkg"; N

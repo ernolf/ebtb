@@ -69,11 +69,12 @@ is_extension_(){
 }
 
 comm_(){
+    required_args 4 "$@"
     local old new opath npath key val nval
     local -i oi ni i j
     local -a osettings nsettings osettings_keys nsettings_keys diff1_keys diff2_keys diff1_keys_with_val diff2_keys_with_val
     old="$2" new="$3" opath="$4"
-    npath="${opath/$old/$new}"
+    npath="${5:-${opath/$old/$new}}"
     mapfile -t osettings< <(stripconf "$opath")
     # add the extensions loaded by mods-available to prevent loading multiple times
     mapfile -t nsettings< <(stripconf "$npath"; ${X[grep]} -Ehr "^\s*(zend_)?extension\s*=.*" "/etc/php/$new/mods-available")
@@ -159,12 +160,13 @@ append2eof(){
 }
 
 merge_settings_step_1_(){
+    required_args 5 "$@"
     local old new opkg npkg opath npath sapi key nkey val nval ov nv question o2nval defaultanswer
     local -a osettings nsettings keep
     local -i i ni
     old="$1" new="$2" opkg="$3" opath="$4" sapi="$5"
-    npkg="${opkg/$old/$new}"
-    npath="${opath/$old/$new}"
+    npkg="${6:-${opkg/$old/$new}}"
+    npath="${7:-${opath/$old/$new}}"
     # the directives in this array will not be touched:
     keep=(error_reporting)
     [ -n "$sapi" ] || sapi="$(${X[gawk]} -F/ '{ print $(NF-1) }' <<< "$opath")"
@@ -203,17 +205,20 @@ merge_settings_step_1_(){
     done
 }
 
+# $1 old version, $2 new version, $3 package and $4 file to read from, $5 SAPI
+# Package and file to write to follow from the versions; if the SAPI changes too, they are given as $6 and $7.
 merge_settings(){
+    required_args 5 "$@"
     merge_settings_step_1_ "$@"
     local old new opkg npkg opath npath sapi key val question defaultanswer
     local -a settings2merge1_ settings2merge2_
     local -i i1 i2 last
     local -A bool
     old="$1" new="$2" opkg="$3" opath="$4" sapi="$5" bool[ael]=:
-    npkg="${opkg/$old/$new}"
-    npath="${opath/$old/$new}"
+    npkg="${6:-${opkg/$old/$new}}"
+    npath="${7:-${opath/$old/$new}}"
     last=0
-    mapfile -t settings2merge1_< <(comm_ 1 "$old" "$new" "$opath")
+    mapfile -t settings2merge1_< <(comm_ 1 "$old" "$new" "$opath" "$npath")
     for i1 in "${!settings2merge1_[@]}"; do
         spinner dO " . comparing $npath with $opath ." &
         key="${settings2merge1_[i1]%%=*}"; key=${key%% }; key=${key## }
@@ -264,7 +269,7 @@ merge_settings(){
             bool[ael]=_
         fi
     done
-    mapfile -t settings2merge2_< <(comm_ 2 "$old" "$new" "$opath")
+    mapfile -t settings2merge2_< <(comm_ 2 "$old" "$new" "$opath" "$npath")
     for i2 in "${!settings2merge2_[@]}"; do
         spinner dO " . comparing $npath with $opath ." &
         key="${settings2merge2_[i2]%%=*}"; key=${key%% }; key=${key## }
