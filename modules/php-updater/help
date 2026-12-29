@@ -29,6 +29,8 @@ brief_help(){
     os; pf; B; echo "$ME$(o 44; dY)Run in interactive mode"; N
     os; pf; B; echo -n "$ME $(C)--check-installed"; N
     echo "$(o 44; dY; format_string "Detailed information about php on this machine and a check of its configuration. Fixes are offered interactively. $(C)--list-installed$(dY) does the same." 44; N)"
+    os; pf; B; echo -n "$ME $(C)--include-nc"; N
+    echo "$(o 44; dY; format_string "Take the detected Nextcloud installations into account, $(C)--no-include-nc$(dY) ignores them. Both replace an earlier answer to that question and can be combined with any other call." 44; N)"
     f
     os; W; echo "Only if already multiple PHP versions are (at least partially) installed:"; N
     f
@@ -237,6 +239,11 @@ $(G;prompt -su;B) $ME
     $(W)- any other changed file belonging to the package in question
 
   $(W)… into the new version.
+
+  $(W; format_string "If Nextcloud is installed on this machine, the script asks once whether it should take the installation into account. The answer is kept until the next update of this script. With one of these options you decide without being asked, or change an earlier answer:" 2)
+
+$(G;prompt -su;B) $ME $(C)--include-nc
+$(G;prompt -su;B) $ME $(C)--no-include-nc
 
   $(Y)an other possible call is:
 

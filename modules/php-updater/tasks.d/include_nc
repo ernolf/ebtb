@@ -26,12 +26,19 @@ populate_nc_dirs_(){
     done
 }
 
+# keep the decision for or against the Nextcloud installations, an earlier one is replaced: include_nc or no_include_nc.
+# It is part of the line distrib_checked, which has to stay the third from the bottom and to end with the codename
+mark_nc_(){
+    required_args 1 "$@"
+    sed_ "s/^distrib_checked( (no_)?include_nc)?/distrib_checked $1/" "$MP" '-i'
+}
+
 # ask once whether the following tasks should take the Nextcloud installations into account.
 # Returns 0 if they should, NC_DIRS then holds the directories
 include_nc_task(){
     local plu
-    if tnh1_strg ignore_nc; then
-        mh "$(fn_ln) ignore_nc is set"
+    if tnh1_strg no_include_nc; then
+        mh "$(fn_ln) no_include_nc is set"
         return 1
     fi
     cursor_ hide
@@ -47,12 +54,11 @@ include_nc_task(){
     (( ${#NC_DIRS[@]} == 1 )) && plu='' || plu='s'
     separator
     echo "$(ipf; Y; format_string "$ME can detect Nextcloud installations and optimize all next steps to get the result which is the best for them. Detected installation$plu: $(listify_ C Y "${NC_DIRS[@]}")" 3; N)"
-    echo "$(es3; Y; format_string "Your answer is kept until the next update of this script." 3; N)"
-    # same line as distrib_checked, which has to stay the third from the bottom and to end with the codename
+    echo "$(es3; Y; format_string "Your answer is kept until the next update of this script. You can change it with the options $(C)--include-nc$(Y) and $(C)--no-include-nc$(Y)." 3; N)"
     if ask "$(qpf)Do you want to take your Nextcloud installation$plu into account" "$YES"; then
-        sed_ 's/^distrib_checked/& include_nc/' "$MP" '-i'
+        mark_nc_ include_nc
     else
-        sed_ 's/^distrib_checked/& ignore_nc/' "$MP" '-i'
+        mark_nc_ no_include_nc
         return 1
     fi
 }
