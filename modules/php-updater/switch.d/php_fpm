@@ -70,20 +70,12 @@ switch_fpm_version(){
     fi
     # preselection case
     case "$httpd" in
-        apache2)
-            bundle echo "$(ipf; format_string "$infostring" 3; N)"
-            apache2_mpm event || return 0        # this is only for version switch, the modules must already be loaded
-            ;;
-        nginx)
+        apache2|nginx)
             bundle echo "$(ipf; format_string "$infostring" 3; N)"
             ;;
         both)
             case "$active_httpd" in
-                apache2|both)
-                    bundle echo "$(ipf; format_string "$infostring" 3; N)"
-                    apache2_mpm event || return 0        # this is only for version switch, the modules must already be loaded
-                    ;;
-                nginx)
+                apache2|nginx|both)
                     bundle echo "$(ipf; format_string "$infostring" 3; N)"
                     ;;
                 *)  bundle echo "$(es3; Pbg; pf)This script could not detect any enabled httpd (webserver). $(N)"
@@ -95,8 +87,20 @@ switch_fpm_version(){
             bundle echo "$(es3; P; pf; format_string "Please give me feedback on the way php is integrated into this httpd so that I can add support for ${httpd:-this webserver} in future versions of this script." 6; N)"
             exit0
     esac
-    unset httpd active_httpd infostring modstring modsubstring
+    unset active_httpd infostring modstring modsubstring
     # end of preselection <-
+
+    # only an active webserver which is connected to php-fpm has to be switched here. The MPM of apache2 does not matter,
+    # php-fpm also answers with mpm_prefork, even next to the module. If the configuration cannot be read, the errors are shown below.
+    local -A with_fpm=([apache2]=_ [nginx]=_)
+    (( ${HTTPD[apache2]} > 2 )) && { (( ! ${#A2CONFFILES[@]} )) || [[ -n "$(apache2_fcgi_files_)" ]]; } && with_fpm[apache2]=:
+    (( ${HTTPD[nginx]} > 2 )) && httpd_uses_php_ nginx && with_fpm[nginx]=:
+    for httpd in apache2 nginx; do
+        (( ${HTTPD[$httpd]} > 2 )) && ! httpd_uses_php_ $httpd || continue
+        bundle echo "$(ipf; format_string "$(C)$httpd$(N) is not connected to php at all, so there is nothing to switch." 3; N)"
+    done
+    unset httpd
+    ${with_fpm[apache2]} || ${with_fpm[nginx]} || return 0
 
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
 
@@ -178,7 +182,7 @@ switch_fpm_version(){
 
     ## check if already switched to new socket and mark as "set"
     # apache2
-    if (( "${HTTPD[apache2]}" > 2 )); then
+    if ${with_fpm[apache2]}; then
         local fpmconffile
         fpmconffile="$(q2 ${X[apache2ctl]} -t -D DUMP_INCLUDES | ${X[gawk]} '/php'$ver_n'-fpm/{print $NF}')"
         if [[ -n "$fpmconffile" && " ${pools[@]} " =~ ' www ' ]]; then
@@ -191,7 +195,7 @@ switch_fpm_version(){
         unset fpmconffile
     fi
     # nginx
-    if (( "${HTTPD[nginx]}" > 2 )); then
+    if ${with_fpm[nginx]}; then
         for socket in $(fpm_sockets); do
             pv="$(echo $socket | ${X[grep]} -Eo "${PHP[vregex]}")"
             [ "$pv" != "$ver_n" ] && continue
@@ -220,7 +224,7 @@ switch_fpm_version(){
     for socket in $(fpm_sockets); do
         pv="$(echo $socket | ${X[grep]} -Eo "${PHP[vregex]}")"
         [[ "$pv" == "$ver_n" ]] && continue
-        if (( ${HTTPD[apache2]} > 2 )); then
+        if ${with_fpm[apache2]}; then
             if q0 ${X[apache2ctl]} configtest && (( ${#A2CONFFILES[@]} )); then
                 if ${X[grep]} -qs "^[^#]*unix:$socket" ${A2CONFFILES[@]}; then
                     if [ "$(q2 ${X[apache2ctl]} -t -D DUMP_INCLUDES | ${X[gawk]} '/php'${PHP[vregex]}'-fpm/ { if (match($NF, /php'${PHP[vregex]}'-fpm/, arr)) { print arr[1] } }')" = "$pv" ]; then
@@ -252,7 +256,7 @@ switch_fpm_version(){
                 fpm_switch[apache2]+=' err'
             fi
         fi
-        if (( ${HTTPD[nginx]} > 2 )); then
+        if ${with_fpm[nginx]}; then
             if q0 ${X[nginx]} -t && (( ${#NGXCONFFILES[@]} )); then
                 mapfile -t conffiles< <(iterate_conf_files_ ngx detect_matching_nginx_php_fpm_ configfiles "$socket" | ${X[sort]} -u)
                 if (( ${#conffiles[@]} )); then
@@ -280,7 +284,7 @@ switch_fpm_version(){
     # if nothing found yet:
     local httpd
     for httpd in apache2 nginx; do
-        if (( ${HTTPD[$httpd]} > 2 )) && [ -z "${fpm_switch[$httpd]}" ]; then
+        if ${with_fpm[$httpd]} && [ -z "${fpm_switch[$httpd]}" ]; then
             kill_spinner
             php_fpm_sites_available_conf_$httpd $ver_n
         fi
