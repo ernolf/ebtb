@@ -590,7 +590,7 @@ list_sources_short_numerated(){
             eval local $line
             [[ $l ]] || l=$o; l="${l//\*/}"; l="${l%% }"; l="${l## }"; l="$(trunc 30 $l)"
             [[ $a ]] || a=$n
-            if [[ $sury_return == *" $count = ok"* ]]; then
+            if [[ $sury_return == *" $count = ok"* || $sury_return == *" $count = mirror (0)"* ]]; then
                 lG
             elif [[ $sury_return == *" $count ="* ]]; then
                 W
