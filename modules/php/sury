@@ -161,11 +161,22 @@ supported_suites_(){
     (( ${#pids[@]} )) && wait "${pids[@]}"
 }
 
+# succeed if the apt source with URI $1 offers at least one php version. The apache2 repository of sury has the same
+# origin as the php repository, so the origin alone does not tell what a mirror provides
+sury_mirror_has_php_(){
+    require_arg "$1"
+    local -a names
+    mapfile -t names < <(${X[apt-cache]} pkgnames php | ${X[grep]} -E "^php${PHP[vregex]}$")
+    (( ${#names[@]} )) && [[ "$(q2 ${X[apt-cache]} madison "${names[@]}")" == *"| $1 "* ]]
+}
+
 sury(){
     # assess the configured apt sources for Ondřej Surý's php repo.
     # since https://codeberg.org/oerdnj/deb.sury.org/issues/73 there is only ONE
     # correct URI pattern for debian AND ubuntu: https://packages.sury.org/php/
     # the old launchpad PPA URIs are recognized as legacy sources.
+    # a source with the origin of sury but another URI is a mirror. It is as good as
+    # the original if it offers php, neither http nor its own key are a fault there.
     # the return code is a bitmask, 1-31 combine, 0/32/64/128 are exclusive:
     #    0 = OK: 1 or more correct apt sources, nothing to complain about
     #    1 = 1 or more legacy sources (old ubuntu launchpad ppa URI)
@@ -173,12 +184,13 @@ sury(){
     #    4 = 1 or more wrong protocol (http instead of https)
     #    8 = 1 or more wrong architecture
     #   16 = no correct apt source (only in combination with 1, 2, 4 or 8)
-    #   32 = no sury repo detected
+    #   32 = no sury repo detected, nor a mirror that offers php
     #   64 = Not-OK: no apt sources at all
     #  128 = unknown distributor
     # stdout: one verdict per assessed source as ' - N = <verdict> (<bit>)' where
     # N is the position in apt_cache_policy (list_sources_short_numerated relies
-    # on the ' N = ok' token to colorize its listing)
+    # on the ' N = ok' and ' N = mirror (0)' tokens to colorize its listing)
+    local mirror
     local -i r i found ok
     local -l id codename arch arch_regex legacy_regex sury_org_uri return
     local -a archs sources
@@ -224,15 +236,17 @@ ubuntu|debian|raspbian) : ;;
     for i in ${!sources[@]}; do
         unset rank uri a c v o l b n origin
         eval local ${sources[i]}
+        mirror=''
+        [[ $o == 'deb.sury.org' && ! $uri =~ ^https?://packages\.sury\.org/ ]] && sury_mirror_has_php_ "$uri" && mirror='mirror'
         if [[ $uri =~ $legacy_regex ]]; then
             (( r |= 1 )); return="$return - $(( i + 1 )) = legacy ubuntu ppa source (1)"
-        elif [[ ${uri%/} == $sury_org_uri ]]; then
+        elif [[ -n $mirror || ${uri%/} == $sury_org_uri ]]; then
             if [[ $n != $codename ]]; then
-                (( r |= 2 )); return="$return - $(( i + 1 )) = $n instead of $codename (2)"
+                (( r |= 2 )); return="$return - $(( i + 1 )) = ${mirror:+mirror for }$n instead of $codename (2)"
             elif [[ ! $b =~ $arch_regex ]]; then
                 (( r |= 8 )); return="$return - $(( i + 1 )) = wrong architecture (8)"
             else
-                ok=1 return="$return - $(( i + 1 )) = ok (0)"
+                ok=1 return="$return - $(( i + 1 )) = ${mirror:-ok} (0)"
             fi
         elif [[ ${uri%/} == ${sury_org_uri/https/http} ]]; then
             (( r |= 4 )); return="$return - $(( i + 1 )) = http instead of https (4)"
@@ -272,6 +286,12 @@ sury_message_(){
         consider_add)
             echo "$(pf; Y; format_string "Consider adding Ondřej Surý's repo to your Apt sources to expand the range of installable PHP candidates" 3; N)"
             ;;
+        mirror)
+            echo "$(ipf; format_string "A mirror of Ondřej Surý's repo seems to be set up in your apt sources and it offers PHP packages. As long as the mirror is kept up to date, everything is fine: $ME uses it and leaves its apt source as it is." 3; N)"
+            ;;
+        mirror_wrong_suites)
+            echo "$(pf; Y; format_string "A mirror of Ondřej Surý's repo seems to be set up in your apt sources, but not for $codename. Please correct the suite in its apt source yourself, $ME changes nothing there." 3; N)"
+            ;;
         no_apt_sources)
             echo "$(os; R; echo "Not a single apt source could be detected on this system. Please fix your apt configuration yourself."; N)"
             ;;
@@ -302,8 +322,9 @@ sury_message_(){
     esac
 }
 
-# helper: populate three arrays with every enabled sury related apt source entry,
-# one-line (.list) AND deb822 (.sources) files alike, deduplicated per uri+suite+file
+# helper: populate three arrays with every enabled apt source entry of packages.sury.org or the launchpad PPAs,
+# one-line (.list) AND deb822 (.sources) files alike, deduplicated per uri+suite+file.
+# Mirrors are left out, because the files listed here may be replaced by one for packages.sury.org
 # populate_sury_sources_ <uris array name> <suites array name> <files array name>
 populate_sury_sources_(){
     local -n _uris=$1
@@ -314,7 +335,7 @@ populate_sury_sources_(){
     local -A seen
     r=1
     while IFS=$'\t' read -r uri suite comp file; do
-        [[ $uri =~ (ondrej|sury) ]] || continue
+        [[ $uri =~ ^https?://(packages\.sury\.org|ppa\.launchpad(content)?\.net/ondrej)/ ]] || continue
         [ -n "${seen[$uri|$suite|$file]}" ] && continue
         seen[$uri|$suite|$file]=:
         r=0 _uris+=("$uri") _suites+=("$suite") _files+=("$file")
@@ -481,6 +502,14 @@ need_sury_repo(){
         else # 0 or any problem bits: verify the sury sources files and repair where necessary
             if (( sury_r & 1 )); then # 1 or more legacy launchpad ppa sources found
                 sury_message_ legacy_ppa_intro
+                f
+            fi
+            if [[ $sury_return == *' = mirror (0)'* ]]; then
+                sury_message_ mirror
+                f
+            fi
+            if [[ $sury_return == *' = mirror for '* ]]; then
+                sury_message_ mirror_wrong_suites '' "$codename"
                 f
             fi
             sury_sources_check "$id" "$codename" bool
