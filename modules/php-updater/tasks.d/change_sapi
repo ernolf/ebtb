@@ -406,6 +406,7 @@ change_sapi(){
     }
 
     local active_sapi infostring modstring modsubstring webserver active_webserver
+    local -a without_php
     cursor_ hide
     spinner C " . searching misconfigurations: change SAPI ." &
 
@@ -461,6 +462,19 @@ change_sapi(){
                         infostring="$infostring, and $active_webserver seem to be active."
                     fi
                 fi
+            fi
+        fi
+        if [[ $webserver == both ]]; then
+            httpd_uses_php_ apache2 || without_php+=(apache2)
+            httpd_uses_php_ nginx || without_php+=(nginx)
+            case ${#without_php[@]} in
+                1)  modstring="$(C)${without_php[0]}$(N) is not connected to php at all, so it has no impact on the further configuration."
+                    [[ ${without_php[0]} == nginx ]] && webserver=apache2 || webserver=nginx
+                    ;;
+                2)  modstring="neither of them is connected to php."
+            esac
+            if (( ${#without_php[@]} )); then
+                [[ $active_webserver == both ]] && infostring="${infostring%.}, but $modstring" || infostring="${infostring%.}. ${modstring^}"
             fi
         fi
         bundle echo "$(ipf; format_string "$infostring" 3)"
