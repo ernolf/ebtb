@@ -105,6 +105,16 @@ fpm_apache2_scope_(){
     printf %s "$result"
 }
 
+# Is the webserver $1 (apache2 or nginx) connected to php? Only the configuration counts, php-fpm does not have to run for it.
+# If the configuration cannot be read, the answer is yes, because the caller leaves a webserver without php out.
+httpd_uses_php_(){
+    required_args 1 "$@"
+    case "$1" in
+       apache2) [[ -n "$(apache2_php_module_)" ]] || (( ! ${#A2CONFFILES[@]} )) || [[ -n "$(apache2_fcgi_files_)" ]] ;;
+         nginx) (( ! ${#NGXCONFFILES[@]} )) || ${X[grep]} -qsE '^([^#]*[[:space:];{])?fastcgi_pass([[:space:]]|$)' "${NGXCONFFILES[@]}"
+    esac
+}
+
 # print what is not ideal in the way apache2 uses the socket $1, $2 = column behind the line of the socket, $3 = column for a new line
 print_fpm_note_(){
     required_args 3 "$@"
