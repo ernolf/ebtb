@@ -137,8 +137,7 @@ $(separator --sanitized dP)
    $(W)- term    - $(GRAY)**$(B)apache2$(GRAY)**
    $(W)- package - $(GRAY)*\`$(B)libapache2-mod-php$(C)<VER>$(GRAY)\`*
    $(W)- description:
-      $(GRAY; format_string "the apache2 module is the default SAPI for apache2. The downside is that it's not particularly scalable and doesn't support http2." 6)
-      $(GRAY; format_string "libapache2-mod-php relies on the old but stable Multi-Processing Module (MPM) \"mpm-prefork\"." 6)
+      $(GRAY; format_string "the apache2 module is the default SAPI for apache2. It needs the old but stable Multi-Processing Module (MPM) \"mpm_prefork\", which does not scale well and does not support HTTP/2." 6)
 
   $(dYul)${DESCR[fpm]}$(N)
 
@@ -146,7 +145,7 @@ $(separator --sanitized dP)
    $(W)- package - $(GRAY)*\`$(B)php$(C)<VER>$(B)-fpm$(GRAY)\`*
    $(W)- description:
       $(GRAY)this is the default SAPI used by nginx.
-      $(GRAY; format_string "On apache2 php-fpm relies on the more scalable threaded MPM \"mpm-event\". Additionally it needs the apache2-modules \"proxy_fcgi\" and \"setenvif\"." 6)
+      $(GRAY; format_string "On apache2, php-fpm works with every MPM. \"mpm_event\" is recommended: it scales better and makes HTTP/2 possible, which the apache2 module cannot offer." 6)
 
   $(W)Every SAPI has its own php.ini file:
 
@@ -157,8 +156,8 @@ $(separator --sanitized dP)
 
 $(G;prompt -su;B) $sudo apache2ctl -M 2>/dev/null | grep mpm
 
-  $(W; format_string "as explained above, the \"mpm_event_module\" means that apache2 speaks via fpm, while the \"mpm_prefork_module\" indicates that the apache2 module is used for the communication between webserver and php." 2)
-  $(W; format_string "Since $(GRAY)*\`$(B)libapache2-mod-php$(C)<VER>$(GRAY)\`*$(W) and $(GRAY)*\`$(B)php$(C)<VER>$(B)-fpm$(GRAY)\`*$(W) are mutually exclusive, you should know which of both is used to uninstall the unused one." 2)
+  $(W; format_string "\"mpm_event_module\" means that apache2 cannot be using the apache2 module, so php runs via fpm. \"mpm_prefork_module\" does not tell which one is used: the apache2 module needs it, but php-fpm works with it too." 2)
+  $(W; format_string "Usually only one of $(GRAY)*\`$(B)libapache2-mod-php$(C)<VER>$(GRAY)\`*$(W) and $(GRAY)*\`$(B)php$(C)<VER>$(B)-fpm$(GRAY)\`*$(W) is needed. Find out which one is used and uninstall the other." 2)
 
   $(W)this call:
 

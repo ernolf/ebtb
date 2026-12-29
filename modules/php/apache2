@@ -17,17 +17,28 @@ if ! q2 declare -p SAPI_A2 | ${X[grep]} -qs 'declare -A'; then
     unset SAPI_A2
     q2 declare -gA SAPI_A2 || declare -A SAPI_A2
 fi
+q2 declare -gA A2_STATE || declare -A A2_STATE
+q2 declare -gA A2_SAVED || declare -A A2_SAVED
+# a2enmod and a2enconf work here; ServerRoot is no replacement, because apache2ctl prints nothing while the configuration is broken
+: "${D[a2]:=/etc/apache2}"
+
+# Print the MPM of apache2: event, prefork or worker. apache2ctl prints nothing while the configuration is broken,
+# with 'enabled' the links tell then what is meant to be loaded.
+apache2_mpm_name_(){
+    local mpm
+    mpm="$(q2 ${X[apache2ctl]} -M | ${X[gawk]} 'match($1, /^mpm_(event|prefork|worker)_module$/, m) { print m[1]; exit }')"
+    [[ -z $mpm && ${1:-} == enabled ]] &&
+        mpm="$(q2 ${X[find]} "${D[a2]}/mods-enabled" -name 'mpm_*.load' -printf '%f\n' | ${X[gawk]} 'match($0, /^mpm_(event|prefork|worker)\.load$/, m) { print m[1]; exit }')"
+    printf %s "$mpm"
+}
 
 apache2_mpm(){
-    mpm_module="$(q2 ${X[apache2ctl]} -M | ${X[gawk]} '/mpm/{print $1}')"
-    case "$mpm_module" in
-        mpm_event_module)   [ "$1" = "event" ] && return 0
-                            ;;
-      mpm_prefork_module)   [ "$1" = "prefork" ] && return 0
-                            ;;
-                       *)   return 1
-    esac
-    return 1
+    [[ "$(apache2_mpm_name_)" == "$1" ]]
+}
+
+# print the version of the enabled php module, even if apache2 is not running
+apache2_php_module_(){
+    q2 ${X[find]} "${D[a2]}/mods-enabled" -name 'php*.load' -printf '%f\n' | ${X[gawk]} 'match($0, /^php([0-9.]+)\.load$/, m) { print m[1]; exit }'
 }
 
 apache2_module(){
@@ -35,11 +46,23 @@ apache2_module(){
     populate_a2modules && [[ " ${A2MODULES[@]%_module} " =~ " $1 " ]]
 }
 
+# load the given MPM: event, prefork or worker
+# a2enmod refuses an MPM as long as another one is enabled, and with -f a2dismod also disables the modules which depend on it
+apache2_load_mpm_(){
+    log_trace "$@"
+    required_args 1 "$@"
+    local mpm
+    for mpm in event prefork worker; do
+        [[ $mpm == "$1" ]] || ${X[a2dismod]} -qf mpm_$mpm &> >(log_trace) || return 1
+    done
+    ${X[a2enmod]} -q mpm_$1 &> >(log_trace)
+}
+
 php_a2module_(){
     log_trace "$@"
     case $1 in
         enable) required_args 2 "$@"
-                ${X[a2enmod]} -q mpm_prefork php$2 &> >(log_trace)
+                apache2_load_mpm_ prefork && ${X[a2enmod]} -q php$2 &> >(log_trace)
                 ;;
        disable) # [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
                 # local mod
@@ -58,7 +81,7 @@ php_a2module_(){
 php_fpm_module_(){
     log_trace "$@"
     case $1 in
-        enable) ${X[a2enmod]} -q mpm_event proxy_fcgi setenvif &> >(log_trace)
+        enable) apache2_load_mpm_ event && ${X[a2enmod]} -q proxy_fcgi setenvif &> >(log_trace)
                 ;;
        disable) ${X[a2dismod]} -qf mpm_event &> >(log_trace)
     esac
@@ -72,7 +95,7 @@ php_fpm_conf_(){
                 ;;
        disable) [[ -f ${F[php]:="${D[vt]}/php"} ]] && . "${F[php]}"
                 local mod
-                for mod in $(q2 ${X[ls]} $(a2serverroot)/conf-enabled/php*-fpm.conf | sed_ 's#^.*/php'${PHP[vregex]}'-fpm\.conf$#php\1-fpm#p'); do
+                for mod in $(q2 ${X[ls]} ${D[a2]}/conf-enabled/php*-fpm.conf | sed_ 's#^.*/php'${PHP[vregex]}'-fpm\.conf$#php\1-fpm#p'); do
                     ${X[a2disconf]} -qp "$mod" &> >(log_trace)
                 done
                 ;;
@@ -83,18 +106,453 @@ php_fpm_conf_(){
     esac
 }
 
+# The return code only tells that apache2 has started, php_apache2_answers_ checks the result.
 php_fpm_2_a2module(){
     log_trace "$@"
+    required_args 1 "$@"
     php_fpm_conf_ disable
-    php_fpm_module_ disable
-    php_a2module_ enable "$1"
-    ${X[systemctl]} restart apache2 php$1-fpm &> >(log_trace)
+    # unloads the php module of any other version as well
+    php_a2module_ disable
+    php_a2module_ enable "$1" && ${X[systemctl]} restart apache2 &> >(log_trace)
 }
 
 php_a2module_2_fpm(){
     log_trace "$@"
-    php_a2module_ disable # $ver
-    php_fpm_module_ enable
-    php_fpm_conf_ enable "$1"
-    ${X[systemctl]} restart apache2 php$1-fpm &> >(log_trace)
+    required_args 1 "$@"
+    php_a2module_ disable
+    # with the conf files of several versions enabled the last one would win
+    php_fpm_conf_ disable
+    php_fpm_module_ enable && php_fpm_conf_ enable "$1" && ${X[systemctl]} restart apache2 php$1-fpm &> >(log_trace)
+}
+
+# Keep everything a switch of the SAPI changes, so that a failed switch can be taken back as a whole:
+# save          start with the enabled modules and conf files
+# add FILE      call it before the first change of a file, or before a new one is created
+# restore       go back to the saved state and to the services as they were
+apache2_state_(){
+    log_trace "$@"
+    required_args 1 "$@"
+    local file
+    case $1 in
+          save) A2_SAVED=()
+                A2_STATE[tar]="$(tf)"
+                q0 ${X[systemctl]} --quiet is-active apache2 && A2_STATE[active]=: || A2_STATE[active]=_
+                local -a paths
+                for file in "${D[a2]}/mods-enabled" "${D[a2]}/conf-enabled" /var/lib/apache2/module /var/lib/apache2/conf; do
+                    [[ -d $file ]] && paths+=("$file")
+                done
+                ${X[tar]} -Pcf "${A2_STATE[tar]}" "${paths[@]}" &> >(log_trace)
+                ;;
+           add) required_args 2 "$@"
+                # no "-v" here, it would evaluate the path a second time
+                [[ -n ${A2_SAVED[$2]:-} ]] && return 0
+                if [[ -e $2 || -L $2 ]]; then
+                    ${X[tar]} -Prf "${A2_STATE[tar]}" "$2" &> >(log_trace) || return 1
+                    A2_SAVED[$2]=:
+                else
+                    A2_SAVED[$2]=_
+                fi
+                ;;
+       restore) # tar only brings back what was there, so what has been added since then is removed first
+                local -a saved
+                mapfile -t saved< <(${X[tar]} --quoting-style=literal -Ptf "${A2_STATE[tar]}")
+                (( ${#saved[@]} )) || return 1
+                for file in "${D[a2]}"/mods-enabled/* "${D[a2]}"/conf-enabled/*; do
+                    ${X[grep]} -qxF -- "$file" <(printf '%s\n' "${saved[@]}") || ${X[rm]} -f -- "$file"
+                done
+                for file in "${!A2_SAVED[@]}"; do
+                    ${A2_SAVED[$file]} || ${X[rm]} -f -- "$file"
+                done
+                ${X[tar]} -Pxf "${A2_STATE[tar]}" &> >(log_trace) || return 1
+                for file in "${!A2_SAVED[@]}"; do
+                    # php-fpm reads its php.ini only at the start
+                    [[ $file =~ ^/etc/php/([0-9.]+)/fpm/ ]] && q0 ${X[systemctl]} --quiet is-active php${BASH_REMATCH[1]}-fpm &&
+                        ${X[systemctl]} restart php${BASH_REMATCH[1]}-fpm &> >(log_trace)
+                done
+                populate_a2conffiles
+                if ${A2_STATE[active]}; then
+                    ${X[systemctl]} restart apache2 &> >(log_trace)
+                else
+                    ${X[systemctl]} stop apache2 &> >(log_trace)
+                fi
+    esac
+}
+
+# Put the content of file $2 in the place of file $1, which keeps its owner and mode.
+# The directory can belong to another account, mv replaces a planted symlink instead of writing through it.
+replace_file_(){
+    required_args 2 "$@"
+    if [[ -f $1 && ! -L $1 ]]; then
+        ${X[chown]} --reference="$1" "$2" && ${X[chmod]} --reference="$1" "$2" || return 1
+    else
+        ${X[chown]} --reference="${1%/*}" "$2" && ${X[chmod]} 644 "$2" || return 1
+    fi
+    ${X[mv]} -fT -- "$2" "$1"
+}
+
+# Copy file $1 to the temporary file $2. In a directory of another account a symlink could be planted at any time,
+# and its target must never get into a file which that account can read.
+copy_regular_(){
+    required_args 2 "$@"
+    ${X[cp]} -PT --remove-destination -- "$1" "$2" && [[ -f $2 && ! -L $2 ]]
+}
+
+# Print the path of $1 without links, or the one of the known paths $2.. which is the same file or directory.
+# realpath alone is not enough: with a bind mount or a hard link one file has several real paths.
+same_path_(){
+    required_args 1 "$@"
+    local path known
+    path="$(${X[realpath]} -m "$1")"
+    shift
+    for known in "$@"; do
+        [[ $path -ef $known ]] && { path="$known"; break; }
+    done
+    echo "$path"
+}
+
+# print the value of directive $2 in the ini file $1
+php_ini_get_(){
+    required_args 2 "$@"
+    key="$2" ${X[gawk]} '
+        /^[[:space:]]*[^;[[:space:]]/ {
+            k = $0; sub(/[[:space:]]*=.*/, "", k); sub(/^[[:space:]]+/, "", k)
+            if (k != ENVIRON["key"]) next
+            v = $0; sub(/^[^=]*=[[:space:]]*/, "", v)
+            if (v ~ /^"/) { sub(/^"/, "", v); sub(/".*/, "", v) } else sub(/[[:space:]]*(;.*)?$/, "", v)
+        }
+        END { print v }' "$1"
+}
+
+# set directive $2 to $3 (written as it is, with its quotes) in the ini file $1, the old line stays as a comment
+php_ini_set_(){
+    required_args 3 "$@"
+    local new in
+    new="$(tf)" in="$(tf)"
+    if [[ -e $1 || -L $1 ]]; then
+        copy_regular_ "$1" "$in" || return 1
+    fi
+    key="$2" value="$3" ${X[gawk]} '
+        function put() { print ENVIRON["key"] " = " ENVIRON["value"]; done = 1 }
+        {
+            k = $0; sub(/[[:space:]]*=.*/, "", k); sub(/^[[:space:]]+/, "", k)
+            if (k != ENVIRON["key"]) { print; next }
+            print "; " $0
+            if (! done) put()
+        }
+        END { if (! done) put() }' "$in" > "$new" && replace_file_ "$1" "$new"
+}
+
+# does the ini file have a syntax php can read
+php_ini_valid_(){
+    required_args 1 "$@"
+    ${X[php]} -n -r 'exit((int)(parse_ini_file($argv[1]) === false));' "$1" &> >(log_trace)
+}
+
+# Restart apache2 and ask it for a small script to see whether php $2 answers through the SAPI $1 (apache2 or fpm).
+# The script is served by a virtual host of its own on a free local port, so no website and no access rule of a website is involved.
+php_apache2_answers_(){
+    log_trace "$@"
+    required_args 2 "$@"
+    local name parent dir conf answer=''
+    local -i port
+    [[ $1 == fpm ]] && name=fpm-fcgi || name=apache2handler
+    # /tmp is private for the service, and with open_basedir php only reads below the given paths
+    parent="$(php_ini_get_ "/etc/php/$2/$1/php.ini" open_basedir)"
+    [[ $1 == fpm && -f /etc/php/$2/fpm/pool.d/www.conf ]] && {
+        # the pool overrides php.ini
+        dir="$(php_ini_get_ "/etc/php/$2/fpm/pool.d/www.conf" 'php_admin_value[open_basedir]')"
+        [[ -n $dir ]] || dir="$(php_ini_get_ "/etc/php/$2/fpm/pool.d/www.conf" 'php_value[open_basedir]')"
+        [[ -z $dir ]] || parent="$dir"
+    }
+    parent="${parent%%:*}"
+    [[ $parent == /* && -d $parent ]] || parent=/run
+    for (( port = 49152; port < 49252; port++ )); do
+        [[ -z "$(${X[ss]} -ltnH "sport = :$port")" ]] && break
+    done
+    conf="${D[a2]}/conf-enabled/php-updater-probe.conf"
+    dir="$(${X[mktemp]} -d -p "$parent" "${M[p]}_XXXXXXXXXX")" || return 1
+    ${X[chmod]} 755 "$dir"
+    echo '<?php echo "php-updater ", PHP_SAPI, " ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, "\n";' > "$dir/probe.php"
+    ${X[chmod]} 644 "$dir/probe.php"
+    ${X[cat]} > "$conf" <<EOF
+# temporary file of php-updater, can be deleted
+Listen 127.0.0.1:$port
+<VirtualHost 127.0.0.1:$port>
+    ServerName localhost
+    DocumentRoot "$dir"
+    <Directory "$dir">
+        AllowOverride None
+    </Directory>
+    <Location "/">
+        Require all granted
+    </Location>
+    <IfModule security2_module>
+        SecRuleEngine Off
+    </IfModule>
+</VirtualHost>
+EOF
+    if ${X[apache2ctl]} configtest &> >(log_trace); then
+        [[ $1 == fpm ]] && ${X[systemctl]} restart php$2-fpm &> >(log_trace)
+        ${X[systemctl]} restart apache2 &> >(log_trace) &&
+            answer="$(q2 ${X[curl]} -s --noproxy '*' --max-time 20 "http://127.0.0.1:$port/probe.php")"
+    fi
+    ${X[rm]} -f -- "$conf" "$dir/probe.php"
+    ${X[rmdir]} "$dir"
+    q0 ${X[systemctl]} --quiet is-active apache2 && ${X[systemctl]} reload apache2 &> >(log_trace)
+    log_trace "answer: $answer"
+    [[ $answer == *"php-updater $name $2"* ]]
+}
+
+# print the files which send requests to php-fpm (or another FastCGI server)
+apache2_fcgi_files_(){
+    populate_a2conffiles
+    (( ${#A2CONFFILES[@]} )) || return 0
+    q2 ${X[grep]} -lE '^[^#]*(unix:[^|]*\|fcgi:|fcgi://[^[:space:]"/|]+:[0-9])' "${A2CONFFILES[@]}"
+}
+
+# List what apache2 only understands together with the php module: php_value and its relatives, and the handlers of the module.
+# Without the module they stop apache2 from starting, answer with error 500 (.htaccess) or deliver the source code of the scripts.
+# What stands inside <IfModule php...> or in a .htaccess which apache2 does not read is no problem and not listed.
+#
+# One line for each finding, the separator is TAB:
+# <order> <solution> <file> <first line> <last line> <directive> <value> <target> <text>
+# solutions:
+#   guard     nothing is lost if it is only read together with the module
+#   userini   the value belongs into the .user.ini of the directory <target>
+#   phpini    the value belongs into the php.ini
+#   deny      php is switched off below the directory <target>
+#   none      there is no equivalent for php-fpm
+#
+# The FastCGI variables PHP_VALUE and PHP_ADMIN_VALUE are no solution: the values stay in the worker and hit the requests of other sites.
+php_apache2_directives_(){
+    local file roots served
+    local -a conffiles dirs htaccess skip
+    # A2CONFFILES is empty if the configuration is broken
+    (( ${#A2CONFFILES[@]} )) && conffiles=("${A2CONFFILES[@]}") ||
+        mapfile -t conffiles< <(q2 ${X[find]} -L "${D[a2]}/apache2.conf" "${D[a2]}/mods-enabled" "${D[a2]}/conf-enabled" "${D[a2]}/sites-enabled" -type f -name '*.conf')
+    # the conf file of the module goes together with the module
+    mapfile -t conffiles< <(printf '%s\n' "${conffiles[@]}" | ${X[grep]} -v '/mods-enabled/php[0-9.]*\.conf$' | ${X[sort]} -u)
+    (( ${#conffiles[@]} )) || return 0
+
+    mapfile -t dirs< <(q2 ${X[gawk]} '
+        BEGINFILE { if (ERRNO != "") nextfile }
+        tolower($1) ~ /^(documentroot|<directory|alias)$/ {
+            t = tolower($1); s = $0; sub(/\r$/, "", s); sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/, "", s)
+            if (t == "alias") sub(/^("[^"]*"|[^[:space:]]+)[[:space:]]+/, "", s)
+            sub(/[[:space:]]*>?[[:space:]]*$/, "", s); gsub(/"/, "", s); if (s != "/") sub(/\/+$/, "", s)
+            if (s ~ /^\// && s !~ /[*?[]/ && ! seen[t, s]++) print (t == "documentroot" ? "root" : t == "alias" ? t : "dir") "\t" s
+        }' "${conffiles[@]}")
+    roots="$(printf '%s\n' "${dirs[@]}" | ${X[gawk]} -F '\t' '$1 == "root" { print $2 }')"
+    served="$(printf '%s\n' "${dirs[@]}" | ${X[gawk]} -F '\t' '$1 != "dir" { print $2 }')"
+    # each tree only once, and "/" is only there to deny everything
+    mapfile -t dirs< <(printf '%s\n' "${dirs[@]}" | ${X[gawk]} -F '\t' '$2 != "/" && $2 != "/usr/share" && $2 != "" { print $2 "/" }' | ${X[gawk]} '
+        { dir[$0] }
+        END { for (d in dir) { for (p in dir) if (p != d && index(d, p) == 1) break; else p = ""; if (p == "") print d } }')
+    if (( ${#dirs[@]} )); then
+        # no script is executed in the data directory of a Nextcloud, but it can hold millions of files
+        mapfile -t skip< <(q2 ${X[find]} "${dirs[@]}" -maxdepth 3 -type f \( -name .ncdata -o -name .ocdata \) -printf '%h\n' | ${X[gawk]} '{ gsub(/[][*?\\]/, "\\\\&"); print "-path"; print; print "-prune"; print "-o" }')
+        # With a bind mount the same file has several paths. If one of them belongs to a website, a path which is only
+        # named in a <Directory> block does not count, because apache2 never reads the file there.
+        mapfile -t htaccess< <(q2 ${X[find]} "${dirs[@]}" "${skip[@]}" -type f -name .htaccess ! -path $'*[\n\t]*' -printf '%D:%i\t%p\n' | served="$served" ${X[gawk]} -F '\t' '
+            function is_served(p,   i) { for (i = 1; i <= n; i++) if (s[i] == "/" || index(p, s[i] "/") == 1) return 1; return 0 }
+            BEGIN { n = split(ENVIRON["served"], s, "\n") }
+            { id[NR] = $1; path[NR] = $2; gsub(/\/\/+/, "/", path[NR]); if (ok[NR] = is_served(path[NR])) has[$1] }
+            END { for (i = 1; i <= NR; i++) if (ok[i] || ! (id[i] in has)) print path[i] }' | ${X[sort]} -u)
+    fi
+
+    roots="$roots" a2="${D[a2]}/" q2 ${X[gawk]} '
+        function open_block(t, a) { up[++blocks] = block; type[blocks] = t; arg[blocks] = a; block = blocks }
+        function bare(s) { gsub(/^["\047]|["\047]$/, "", s); return s }
+        function only_php(p) { p = tolower(p); gsub(/phtml|phar|phps|php|ph|tml|ar|ps?|[^[:alnum:]]/, "", p); return p == "" }
+        function below(d, r) { return d == r || r == "/" || index(d "/", r "/") == 1 }
+        # php compares the DocumentRoot as a plain string, so /var/www/html-link lies below /var/www/html, too
+        function reads_userini(d, r) { return index(d, r) == 1 }
+        # Is a .htaccess in the directory d ignored because of "AllowOverride None"? In case of doubt it is not.
+        function unread(d,   i, b, a, vhost, cond, none, other) {
+            for (i = 1; i <= overrides; i++) {
+                a = ""; vhost = cond = 0
+                for (b = o_block[i]; b; b = up[b]) {
+                    if (type[b] == "directory") { if (a == "") a = arg[b] }
+                    else if (type[b] == "virtualhost") vhost = 1
+                    else cond = 1
+                }
+                if (a ~ /[*?[$~]/) {
+                    sub(/[*?[$~].*/, "", a)
+                    if (! o_none[i] && index(d "/", a) == 1) return 0
+                    continue
+                }
+                if (a == "" || ! below(d, a)) continue
+                # another virtual host can serve the same directory without this block
+                if (! o_none[i]) { if (vhost) return 0; if (length(a) > other) other = length(a) }
+                else if (! vhost && ! cond && length(a) > none) none = length(a)
+            }
+            return none > other
+        }
+        function skip_use(   d) {
+            d = file[u]
+            return sub(/\/\.htaccess$/, "", d) && unread(d == "" ? "/" : d)
+        }
+        function out(order, solution, key, value, target) {
+            printf "%d\t%s\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n", order * 100000 + length(target), solution, file[u], first[u], last[u], key, value, target, text[u]
+        }
+        # where does it apply: server, vhost, dir or other; s_in is the innermost block with a file name
+        function find_scope(b,   t, a) {
+            scope = "server"; s_block = 0; s_in = ""; guarded = 0
+            for (; b; b = up[b]) {
+                t = type[b]; a = arg[b]
+                if (t == "ifmodule") { if (a ~ /^[^!]*php/) guarded = 1; continue }
+                if (t ~ /^(ifdefine|ifversion|iffile|ifdirective|ifsection)$/) continue
+                if (t ~ /^files(match)?$/) { if (s_in == "") s_in = a; if (only_php(a)) continue }
+                if (scope != "server") continue
+                s_block = b
+                if (t == "directory" && a ~ /^\// && a !~ /[*?[]/) scope = "dir"
+                else if (t == "virtualhost") scope = "vhost"
+                else scope = "other"
+            }
+            if (scope == "server" && ! (index(file[u], ENVIRON["a2"]) == 1 && substr(file[u], length(ENVIRON["a2"]) + 1) ~ /^([^\/]+|(conf|mods|sites)-enabled\/[^\/]+)$/)) scope = "other"
+        }
+        function solve_handler(   i, n, w, ok) {
+            n = split(value[u], w, /[[:space:]]+/); ok = n > 0
+            if (name[u] ~ /^add/) { ok = n > 1; for (i = 2; i <= n; i++) if (! only_php(bare(w[i]))) ok = 0 }
+            else ok = s_in != "" && only_php(s_in)
+            out(1, ok ? "guard" : "none", name[u], "", "")
+        }
+        function solve_engine(on,   d) {
+            if (on) { if (denies) out(1, "none", "engine", "", ""); else out(1, "guard", "engine", "", ""); return }
+            d = scope == "server" ? "/" : scope == "dir" ? arg[s_block] : scope == "vhost" ? root_of[s_block] : ""
+            if (d ~ /["*?[]/) d = ""
+            out(1, d == "" ? "none" : "deny", "engine", "", d)
+        }
+        function solve_value(   k, v, q, d, i, order, found) {
+            k = v = value[u]; sub(/[[:space:]].*/, "", k); if (! sub(/^[^[:space:]]+[[:space:]]+/, "", v)) v = ""
+            v = bare(v)
+            if (k !~ /^[[:alnum:]_.-]+$/) { out(1, "none", "php", "", ""); return }
+            if (k == "engine") { solve_engine(v ~ /^(1|on|yes|true)$/); return }
+            if (tolower(v) == "none" && name[u] ~ /value$/) { out(1, "guard", k, "", ""); return }
+            if (name[u] ~ /flag$/) v = tolower(v) ~ /^(1|on|yes|true)$/ ? "On" : "Off"
+            else if (v !~ /^-?[0-9]+$/) {
+                q = v ~ /["$\\]/ ? "\047" : "\""
+                if (index(v, q)) { out(1, "none", k, "", ""); return }
+                v = q v q
+            }
+            if (scope == "server") { out(1, "phpini", k, v, ""); return }
+            # a script can change what stands in .user.ini, so this is not the same as php_admin_*
+            if (scope == "other" || name[u] ~ /admin/) { out(1, "none", k, "", ""); return }
+            d = scope == "vhost" ? root_of[s_block] : arg[s_block]
+            order = scope == "vhost" ? 2 : file[u] ~ /\/\.htaccess$/ ? 4 : 3
+            # php looks for .user.ini from the DocumentRoot downwards, never above it
+            if (d != "") for (i = 1; i <= roots; i++) {
+                if (reads_userini(d, root[i])) found = found ? found : 1
+                if (d != root[i] && below(root[i], d)) { out(order, "userini", k, v, root[i]); found = 2 }
+            }
+            for (i = 1; i <= roots && d != ""; i++) if (reads_userini(d, root[i])) { out(order, "userini", k, v, d); break }
+            if (! found) out(1, "none", k, "", "")
+        }
+        BEGIN { roots = split(ENVIRON["roots"], root, "\n") }
+        BEGINFILE {
+            if (ERRNO != "") nextfile
+            block = 0; line = ""; start = 0
+            if (FILENAME ~ /\/\.htaccess$/) { d = FILENAME; sub(/\/[^\/]*$/, "", d); open_block("directory", d == "" ? "/" : d) }
+        }
+        {
+            s = $0; sub(/\r$/, "", s)
+            if (! start) start = FNR
+            if (s ~ /\\$/) { line = line substr(s, 1, length(s) - 1) " "; next }
+            s = line s; line = ""; from = start; start = 0
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
+            if (s == "" || s ~ /^#/) next
+            if (s ~ /^<\//) { if (block) block = up[block]; next }
+            t = tolower(s); sub(/[[:space:]>].*/, "", t)
+            a = s; if (! sub(/^[^[:space:]]+[[:space:]]+/, "", a)) a = ""
+            if (s ~ /^</) {
+                sub(/[[:space:]]*>$/, "", a); a = bare(a); if (a != "/") sub(/\/+$/, "", a)
+                open_block(substr(t, 2), a); next
+            }
+            if (t == "documentroot") { a = bare(a); if (a != "/") sub(/\/+$/, "", a); for (b = block; b; b = up[b]) if (type[b] == "virtualhost") root_of[b] = a; next }
+            if (t ~ /^allowoverride(list)?$/) { o_block[++overrides] = block; o_none[overrides] = tolower(bare(a)) == "none"; next }
+            if (t ~ /^php_(admin_)?(value|flag)$/ || (t ~ /^(sethandler|forcetype|addhandler|addtype)$/ && a ~ /^"?(application\/x-httpd-[a-z-]*php|php[0-9.]*-script)/)) {
+                gsub(/\t/, " ", a); gsub(/\t/, " ", s)
+                file[++uses] = FILENAME; first[uses] = from; last[uses] = FNR; name[uses] = t; value[uses] = a; text[uses] = s; in_block[uses] = block
+            }
+        }
+        END {
+            for (u = 1; u <= uses; u++) if (name[u] ~ /^php_/ && tolower(value[u]) ~ /^engine[[:space:]]+"?(0|off|no|false)/) { find_scope(in_block[u]); if (! guarded && ! skip_use()) denies++ }
+            for (u = 1; u <= uses; u++) {
+                find_scope(in_block[u])
+                if (guarded || skip_use()) continue
+                if (name[u] ~ /^php_/) solve_value(); else solve_handler()
+            }
+        }' "${conffiles[@]}" "${htaccess[@]}" | ${X[sort]} -s -n -k1,1
+}
+
+# put <IfModule $2> around the lines $3.. (<first>-<last>) of file $1
+apache2_guard_lines_(){
+    required_args 3 "$@"
+    local path module new in
+    path="$1" module="$2"
+    shift 2
+    new="$(tf)" in="$(tf)"
+    copy_regular_ "$path" "$in" || return 1
+    ranges="$*" module="$module" ${X[gawk]} '
+        BEGIN {
+            n = split(ENVIRON["ranges"], range, " ")
+            for (i = 1; i <= n; i++) { split(range[i], l, "-"); for (j = l[1] + 0; j <= l[2] + 0; j++) mark[j] = 1 }
+        }
+        { eol = /\r$/ ? "\r" : "" }
+        (FNR in mark) && ! open { indent = $0; sub(/[^[:space:]].*/, "", indent); sub(/\r$/, "", indent); print indent "<IfModule " ENVIRON["module"] ">" eol; open = 1 }
+        ! (FNR in mark) && open { print indent "</IfModule>" eol; open = 0 }
+        { print }
+        END { if (open) print indent "</IfModule>" eol }' "$in" > "$new" && replace_file_ "$path" "$new"
+}
+
+# Adapt the findings of php_apache2_directives_ given as $3.. for php-fpm $2, $1 is the version of the module that has read them so far.
+php_apache2_directives_2_fpm_(){
+    required_args 3 "$@"
+    local module ver finding solution path path_ini first last key value target conf new
+    local -a denied targets
+    local -A lines seen
+    local -i userini=0
+    [[ $1 == 7.* ]] && module=php7_module || module=php_module
+    ver="$2" conf="${D[a2]}/conf-available/php-updater-fpm.conf"
+    shift 2
+    for finding in "$@"; do
+        IFS=$'\x1f' read -r _ solution path first last key value target _ <<< "${finding//$'\t'/$'\x1f'}"
+        # The same file can be found through several paths: it must be changed only once, and saved before the first change.
+        [[ -n $path ]] || return 1
+        path="$(same_path_ "$path" "${!lines[@]}")"
+        case $solution in
+           phpini)  path_ini="$(${X[realpath]} "/etc/php/$ver/fpm/php.ini")"
+                    apache2_state_ add "$path_ini" && php_ini_set_ "$path_ini" "$key" "$value" || return 1
+                    ;;
+          userini)  if [[ -d $target ]]; then
+                        userini+=1
+                        target="$(same_path_ "$target" "${targets[@]}")"
+                        targets+=("$target")
+                        apache2_state_ add "$target/.user.ini" && php_ini_set_ "$target/.user.ini" "$key" "$value" || return 1
+                    fi
+                    ;;
+             deny)  denied+=("$target")
+                    ;;
+             none)  return 1
+        esac
+        [[ -n ${seen[$path:$first]:-} ]] || lines[$path]+=" $first-$last"
+        seen[$path:$first]=:
+    done
+    for path in "${!lines[@]}"; do
+        apache2_state_ add "$path" && apache2_guard_lines_ "$path" "$module" ${lines[$path]} || return 1
+    done
+    (( userini + ${#denied[@]} )) || return 0
+    # In a conf file, because a .htaccess may not be allowed to deny access.
+    # Everybody could read .user.ini, and php-fpm ignores "engine", so there the scripts themselves have to be denied.
+    new="$(tf)"
+    [[ -f $conf ]] && ${X[cat]} "$conf" > "$new" || echo '# Created by php-updater: what the apache2 module did and php-fpm cannot do by itself' > "$new"
+    ${X[grep]} -qsF 'user\.ini' "$new" || printf '%s\n' '<FilesMatch "^\.user\.ini$">' '    Require all denied' '</FilesMatch>' >> "$new"
+    (( ${#denied[@]} )) && {
+        echo "<IfModule !$module>"
+        for target in "${denied[@]}"; do
+            printf '%s\n' "    <Directory \"$target\">" '        <FilesMatch "\.ph(ar|p|tml|ps)$">' '            Require all denied' '        </FilesMatch>' '    </Directory>'
+        done
+        echo '</IfModule>'
+    } >> "$new"
+    apache2_state_ add "$conf" && replace_file_ "$conf" "$new" && ${X[a2enconf]} -q php-updater-fpm &> >(log_trace)
 }
