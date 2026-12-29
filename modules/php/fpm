@@ -181,17 +181,56 @@ fpm_socket_match_(){
     return 1
 }
 
+# List who serves the Nextcloud directories, one line for each server and socket, "-" where something is missing:
+# <directory> TAB <webserver> TAB <php version> TAB <pool> TAB <socket> TAB <server name>
+# Without a php version php-fpm does not listen on the socket, without a socket php does not go to php-fpm at all.
+fpm_nc_servers_(){
+    local httpd use dir server socket listen version pool
+    local -a listening uses pools
+    local -A versions names
+    populate_httpd_ nc-dir
+    (( ${#HTTPD_NC_DIR[@]} )) || return 0
+    mapfile -t listening< <(fpm_sockets all)
+    for httpd in apache2 nginx; do
+        mapfile -t uses< <(httpd_conf_scan_ "$httpd" "${HTTPD_NC_DIR[@]}")
+        for use in "${uses[@]}"; do
+            IFS=$'\t' read -r dir server socket<<< "$use"
+            [[ $socket == '-' || -n ${versions[$socket]} ]] || for listen in "${listening[@]}"; do
+                fpm_socket_match_ "${listen#*$'\t'}" "$socket" || continue
+                version="${listen%%$'\t'*}" listen="${listen#*$'\t'}"
+                versions[$socket]="$version"
+                mapfile -t pools< <(fpm_pool_sockets_ "$version")
+                for pool in "${pools[@]}"; do
+                    use="${pool#*$'\t'}"
+                    # only a port means all addresses
+                    [[ $use == *[!0-9]* ]] || use="*:$use"
+                    fpm_socket_match_ "$listen" "$use" && { names[$socket]="${pool%%$'\t'*}"; break; }
+                done
+                break
+            done
+            printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$httpd" "${versions[$socket]:--}" "${names[$socket]:--}" "$socket" "$server"
+        done
+    done
+}
+
+# List the pools of a php version, one line for each: <pool> TAB <listen>. A file can hold more than one pool.
+fpm_pool_sockets_(){
+    required_args 1 "$@"
+    local glob
+    glob="$(fpm_include "$1" glob)" || return 1
+    q2 ${X[gawk]} '
+        /^\s*\[/ { sub(/^\s*\[/, ""); sub(/\].*/, ""); pool = $0 }
+        /^\s*listen\s*=/ { sub(/^[^=]*=\s*/, ""); sub(/\s*(;.*)?$/, ""); gsub(/"/, ""); gsub(/\$pool/, pool); print pool "\t" $0 }' $glob
+}
+
 fpm_socket(){
     require_arg $@
-    local ver qpool glob poolfile pool
+    local ver qpool pool
+    local -a lines
     local -A pools
     ver="$1" qpool="$2"
-    glob=$(fpm_include "$ver" glob) || return 1
-#    for poolfile in $(q2 ${X[ls]} $glob); do
-    for poolfile in $glob; do # bash has its builtin glob functionality
-        pool="$(sed_ '/^\[.*\]$/ {s/^\[(.*)\]$/\1/p}' "$poolfile" '-')"
-        pools[$pool]="$(fpm_listen "$poolfile" brief)"
-    done
+    mapfile -t lines< <(fpm_pool_sockets_ "$ver")
+    for pool in "${lines[@]}"; do pools[${pool%%$'\t'*}]="${pool#*$'\t'}"; done
     (( ${#pools[@]} )) || return 1
     if [[ " ${!pools[@]} " =~ " $qpool " ]]; then
         echo "${pools[$qpool]}"

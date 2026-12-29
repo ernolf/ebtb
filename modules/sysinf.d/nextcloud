@@ -10,8 +10,11 @@ __license__
 ${SYSINF_NEXTCLOUD_BASHLIB:-_} && return
 SYSINF_NEXTCLOUD_BASHLIB=:
 
+. <(lrequire php/fpm)
+
 sysinf_nextcloud(){
     local -A bool
+    local -a servers
     while (( $# )); do
         [[ $1 ]] && bool[$1]=:
         shift
@@ -33,6 +36,14 @@ sysinf_nextcloud(){
         (( "${#HTTPD_NC_DIR[@]}" )) && SYSINF+=("title httpd detected nextcloud directories (none configured):")
     fi
     (( "${#HTTPD_NC_DIR[@]}" )) && SYSINF+=("true $(p_sort_numerate "${HTTPD_NC_DIR[@]}")")
+    # without the server names
+    mapfile -t servers< <(fpm_nc_servers_ | ${X[gawk]} -F '\t' '{
+        print $1 ": " $2 ", " ($5 == "-" ? "not connected to php-fpm" : $3 == "-" ? "nothing listens on " $5 : "php" $3 "-fpm, pool " $4 ", " $5)
+    }' | ${X[sort]} -u)
+    if (( ${#servers[@]} )); then
+        SYSINF+=("title nextcloud directories with webserver and php-fpm pool:")
+        SYSINF+=("true $(p_nosort "${servers[@]}")")
+    fi
 # TODO 0 -->
 #    [[ -f ${F[nc]:=${D[vt]}/nc} ]] && . ${F[nc]}
 #    [[ $(q2 declare -p NC) =~ 'declare -A' ]] && {
