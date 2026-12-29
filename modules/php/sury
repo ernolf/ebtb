@@ -190,7 +190,7 @@ sury(){
     # stdout: one verdict per assessed source as ' - N = <verdict> (<bit>)' where
     # N is the position in apt_cache_policy (list_sources_short_numerated relies
     # on the ' N = ok' and ' N = mirror (0)' tokens to colorize its listing)
-    local mirror
+    local mirror no_php
     local -i r i found ok
     local -l id codename arch arch_regex legacy_regex sury_org_uri return
     local -a archs sources
@@ -237,7 +237,9 @@ ubuntu|debian|raspbian) : ;;
         unset rank uri a c v o l b n origin
         eval local ${sources[i]}
         mirror=''
-        [[ $o == 'deb.sury.org' && ! $uri =~ ^https?://packages\.sury\.org/ ]] && sury_mirror_has_php_ "$uri" && mirror='mirror'
+        if [[ $o == 'deb.sury.org' && ! $uri =~ ^https?://packages\.sury\.org/ ]]; then
+            sury_mirror_has_php_ "$uri" && mirror='mirror' || no_php+=" $uri"
+        fi
         if [[ $uri =~ $legacy_regex ]]; then
             (( r |= 1 )); return="$return - $(( i + 1 )) = legacy ubuntu ppa source (1)"
         elif [[ -n $mirror || ${uri%/} == $sury_org_uri ]]; then
@@ -256,11 +258,11 @@ ubuntu|debian|raspbian) : ;;
         found=1
     done
     if ! (( found )); then
-        r=32 return="No sury repo detected"
+        r=32 return="No sury repo detected${no_php:+, no php offered by the mirror$no_php}"
     elif ! (( ok )); then
         (( r |= 16 )); return="$return - no correct sury apt source (16)"
     fi
-    printf "$return"
+    printf '%s' "$return"
     return $r
 }
 
@@ -524,7 +526,7 @@ need_sury_repo(){
             f
         fi
     else
-        sury_message_ no_sury_for_os
+        bundle echo "$(sury_message_ no_sury_for_os)"
         sury_message_ visit_website
         f
     fi

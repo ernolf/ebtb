@@ -631,7 +631,7 @@ list_apt_sources(){
         sury_return="$(sury)"
         sury_r=$?
         list_sources_short_numerated show_sury
-        os; GRAY; echo "r=$sury_r, $sury_return"; N
+        os; GRAY; bundle echo "r=$sury_r, $sury_return"; N
 
     fi
     f
