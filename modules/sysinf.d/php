@@ -327,10 +327,10 @@ sysinf_php(){
         fi
 
         local -a fpmsockets
-        mapfile -t fpmsockets< <(fpm_sockets | ${X[sort]})
+        mapfile -t fpmsockets< <(fpm_sockets all)
         if (( ${#fpmsockets[@]} )); then
             SYSINF+=("title PHP-FPM sockets:")
-            SYSINF+=("true $(fpm_sockets | ${X[sort]})")
+            SYSINF+=("true $(fpm_sockets all)")
         else
             SYSINF+=("echo PHP-FPM sockets: none")
         fi

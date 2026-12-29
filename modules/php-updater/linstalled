@@ -21,17 +21,22 @@ LINSTALLED_BASHLIB=:
 . <(lrequire php/fpm)
 . <(lrequire php-updater/tasks)
 
-# FPM_LISTEN = the sockets the fpm pools listen on, FPM_HTTPD[socket] = the webservers whose configuration uses the socket,
+# FPM_LISTEN = the sockets the fpm pools listen on, unix or tcp, FPM_VERSION[socket] = the php version behind it,
+# FPM_HTTPD[socket] = the webservers whose configuration uses the socket,
 # FPM_CONF[socket] = one line for each use: <webserver> TAB <file> TAB <scope>, A2_MPM = the MPM of apache2
 # Everything is asked only once for all sockets, because testing the webserver configuration for each of them adds up.
 detect_fpm_sockets_(){
     local httpd socket use conf
     local -a conffiles uses
     declare -ga FPM_LISTEN
-    declare -gA FPM_HTTPD FPM_CONF
+    declare -gA FPM_VERSION FPM_HTTPD FPM_CONF
     declare -g A2_MPM
-    FPM_HTTPD=() FPM_CONF=() A2_MPM="$(apache2_mpm_name_ enabled)"
-    mapfile -t FPM_LISTEN< <(${X[ss]} -lx | ${X[gawk]} '/php'${PHP[vregex]}'-fpm/{print $5}')
+    FPM_LISTEN=() FPM_VERSION=() FPM_HTTPD=() FPM_CONF=() A2_MPM="$(apache2_mpm_name_ enabled)"
+    mapfile -t uses< <(fpm_sockets all)
+    for use in "${uses[@]}"; do
+        socket="${use#*$'\t'}"
+        FPM_LISTEN+=("$socket") FPM_VERSION[$socket]="${use%%$'\t'*}"
+    done
     (( ${#FPM_LISTEN[@]} )) || return 0
     populate_httpd_ wk_enabled
     for httpd in "${WK_HTTPD_ENABLED[@]}"; do
@@ -48,7 +53,7 @@ detect_fpm_sockets_(){
         for socket in "${FPM_LISTEN[@]}"; do
             conf=''
             for use in "${uses[@]}"; do
-                [[ ${use%%$'\t'*} == "$socket" ]] && conf+="$httpd"$'\t'"${use#*$'\t'}"$'\n' || :
+                fpm_socket_match_ "$socket" "${use%%$'\t'*}" && conf+="$httpd"$'\t'"${use#*$'\t'}"$'\n' || :
             done
             [[ -n $conf ]] || continue
             FPM_CONF[$socket]="${FPM_CONF[$socket]:-}$conf"
@@ -77,7 +82,8 @@ print_fpm_conf_(){
     done
 }
 
-# Print how apache2 uses the sockets which match the pattern $1, nothing if it does not use them; needs detect_fpm_sockets_
+# Print how apache2 uses the sockets of php version $1, or those which match the pattern $1, nothing if it does not use them;
+# needs detect_fpm_sockets_
 #   server    for the whole server
 #   own       only where it is configured, for example in a virtual host
 #   idle      the conf file is enabled, but the apache2 module gets the requests
@@ -87,7 +93,8 @@ fpm_apache2_scope_(){
     local -a uses
     module="$(apache2_php_module_)"
     for socket in "${!FPM_CONF[@]}"; do
-        [[ $socket == $1 ]] || continue
+        # a tcp6 address has brackets, which would be read as a pattern
+        [[ $socket == "$1" || $socket == $1 || ${FPM_VERSION[$socket]:-} == "$1" ]] || continue
         mapfile -t uses<<< "${FPM_CONF[$socket]%$'\n'}"
         for use in "${uses[@]}"; do
             [[ $use == apache2$'\t'* ]] || continue
@@ -148,17 +155,18 @@ print_mpm_conflict_(){
 # because server names and paths do not belong in logs and reports; needs detect_fpm_sockets_
 print_fpm_sockets_(){
     required_args 3 "$@"
-    local socket
+    local socket text
     local -i col
     col=$2
     for socket in "${FPM_LISTEN[@]}"; do
-        [[ $socket == *"php$1-fpm"* ]] || continue
-        o $((col++)); fO; printf %s "$3$(O) $socket"; N
+        [[ ${FPM_VERSION[$socket]} == "$1" ]] || continue
+        [[ $socket == /* ]] && text="$3" || text="${3/unix/tcp}"
+        o $((col++)); fO; printf %s "$text$(O) $socket"; N
         if [[ -z ${FPM_HTTPD[$socket]:-} ]]; then
             SAPI_FPM[$1]='i'; W; echo " <<NOT CONNECTED"; N
         else
             SAPI_FPM[$1]='a'; lG; printf %s " <- CONNECTED ->${FPM_HTTPD[$socket]}"; N
-            print_fpm_note_ "$socket" $((col+${#3}+${#socket}+26)) $((col+3)); f
+            print_fpm_note_ "$socket" $((col+${#text}+${#socket}+26)) $((col+3)); f
             [[ ${4:-} == 'quiet' ]] || print_fpm_conf_ "$socket" $((col+3))
         fi
     done

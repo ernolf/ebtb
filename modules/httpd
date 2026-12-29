@@ -205,7 +205,7 @@ readlink_if_(){
     print_conf_file_ "$1"
 }
 
-# List the unix sockets in the configuration of a webserver, $1 = apache2 or nginx
+# List the unix sockets and the FastCGI servers on tcp (host:port) in the configuration of a webserver, $1 = apache2 or nginx
 # One line for each use: <socket> TAB <file> TAB <scope>, followed by TAB <upstream group> if nginx uses one
 # Name and root of a server may follow after the socket and an upstream group or an including block may be in another file,
 # so everything is collected first and put together at the end.
@@ -248,8 +248,10 @@ httpd_unix_sockets_(){
             if (w[1] == "include") add_include(w[2])
             else if (w[1] == "server_name") { for (i = 2; i <= n; i++) name[block] = name[block] (i > 2 ? " " : "") w[i] }
             else if (w[1] == "root") root_of[block] = w[2]
-            else for (i = 1; i <= n; i++) if (w[1] != "listen" && match(w[i], /unix:[^:;]+/)) {
-                s = substr(w[i], RSTART + 5, RLENGTH - 5)
+            else for (i = 1; i <= n; i++) {
+                if (w[1] != "listen" && match(w[i], /unix:[^:;]+/)) s = substr(w[i], RSTART + 5, RLENGTH - 5)
+                else if (i == 2 && (w[1] == "fastcgi_pass" || w[1] == "server" && type[block] == "upstream") && w[i] ~ /^(\[[^]]+\]|[^:]+):[0-9]+$/) s = w[i]
+                else continue
                 if (type[block] == "upstream") group[arg[block]] = group[arg[block]] s "\n"
                 add_use(s, type[block] == "upstream" ? "upstream " arg[block] : "")
                 if (type[block] == "upstream") { in_group[uses] = arg[block]; group_file[arg[block]] = FILENAME }
@@ -295,9 +297,11 @@ httpd_unix_sockets_(){
                     s = a
                 } else if (t == "servername") { gsub(/"/, "", a); name[block] = a }
                 else if (t ~ /^include(optional)?$/) { gsub(/"/, "", a); add_include(a) }
-                while (match(s, /unix:[^|"\047[:space:]>]+/)) {
-                    add_use(substr(s, RSTART + 5, RLENGTH - 5), "")
-                    s = substr(s, RSTART + RLENGTH)
+                # the fcgi:// behind a unix socket is only a name
+                while (match(s, /unix:[^"\047[:space:]>]+|fcgi:\/\/[^|"\047[:space:]>\/]+:[0-9]+/)) {
+                    a = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+                    sub(/^(unix:|fcgi:\/\/)/, "", a); sub(/\|.*/, "", a)
+                    add_use(a, "")
                 }
             }
         }

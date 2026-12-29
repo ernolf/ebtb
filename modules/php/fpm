@@ -146,13 +146,39 @@ fpm_listen(){
     esac
 }
 
+# $1 = 'all': one line for each socket, unix or tcp: <php version> TAB <socket>
+# The name of the process holds the version, so the name of the socket does not matter. ss shows the process only to root,
+# for others the version comes from the name of the socket.
 fpm_sockets(){
-    if [ "$1" = 'versions' ]; then
+    if [ "$1" = 'all' ]; then
+        ${X[ss]} -lnxtp | ${X[gawk]} '
+            /php-fpm|php[0-9]+\.[0-9]+-fpm/ {
+                if (match($0, /"php-fpm([0-9]+\.[0-9]+)"/, m) || match($5, /php([0-9]+\.[0-9]+)-fpm/, m)) print m[1] "\t" $5
+            }' | ${X[sort]} -u
+    elif [ "$1" = 'versions' ]; then
         [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
         ${X[ss]} -lx | ${X[gawk]} '/fpm/{print $5}' | ${X[grep]} -Eo "${PHP[vregex]}"
     else
         ${X[ss]} -lx | ${X[gawk]} '/fpm/{print $5}'
     fi
+}
+
+# Does the socket $2 from the configuration of a webserver lead to the socket $1, which php-fpm listens on (as printed by fpm_sockets)?
+# A unix socket can also be reached through a link. *, 0.0.0.0 and [::] stand for all addresses of this host.
+fpm_socket_match_(){
+    required_args 2 "$@"
+    local listen host address
+    [[ $1 == "$2" ]] && return 0
+    [[ $1 == /* || $2 == /* ]] && { [[ $1 -ef $2 ]]; return; }
+    [[ ${1##*:} == "${2##*:}" ]] || return 1
+    listen="${1%:*}" listen="${listen#[}" listen="${listen%]}"
+    host="${2%:*}" host="${host#[}" host="${host%]}"
+    for address in $(q2 ${X[getent]} ahosts "$host" | ${X[gawk]} '{print $1}' | ${X[sort]} -u); do
+        [[ $address == "$listen" ]] && return 0
+        [[ $listen == @('*'|::) || ( $listen == 0.0.0.0 && $address != *:* ) ]] || continue
+        [[ $address == @(127.*|::1) || -n "$(q2 ${X[ip]} -o address show to "$address")" ]] && return 0
+    done
+    return 1
 }
 
 fpm_socket(){
@@ -214,7 +240,7 @@ fpm_connections_tag(){
         if ($0 ~ /^[[:space:]]*#/) next;
         block = block FNR ": " $0 "\n";  # prepend line number for each line
         # Check if the line contains a PHP-FPM related directive
-        if ($0 ~ /SetHandler[[:space:]]*".*proxy:unix:/ || $0 ~ /ProxyPass[[:space:]]*".*unix:/) {
+        if ($0 ~ /SetHandler[[:space:]]*".*proxy:unix:/ || $0 ~ /ProxyPass[[:space:]]*".*unix:/ || $0 ~ /fcgi:\/\/[^|"\/[:space:]]+:[0-9]/) {
             relevant = 1;
         }
         # If end of block is reached, output if relevant and reset
@@ -322,6 +348,10 @@ detect_apache2_php_fpm_(){
                 elif [[ "$conn_string" =~ unix:([^[:space:]]+) ]]; then
                      ${bool[socket]} || echo -n "Unix socket: "
                     echo "${BASH_REMATCH[1]}"
+                # Match host name with port
+                elif [[ "$conn_string" =~ fcgi://([^]:/[:space:]]+):([0-9]+) ]]; then
+                    ${bool[socket]} || echo -n "Tcp socket: "
+                    echo "${BASH_REMATCH[1]}:${BASH_REMATCH[2]}"
                 fi
             fi
         done

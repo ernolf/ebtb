@@ -294,7 +294,7 @@ change_sapi(){
         local pv scope=''
         active_a2_version="$(apache2_php_module_)" active_fpm_version=''
         for pv in $(p_sort ${!SAPI_FPM[@]}); do
-            case "$(fpm_apache2_scope_ "*php$pv-fpm*")" in
+            case "$(fpm_apache2_scope_ "$pv")" in
                 server) scope=server active_fpm_version="$pv" ;;
                    own) [[ $scope == server || $active_fpm_version == "${PHP[v]}" ]] || { scope=own active_fpm_version="$pv"; }
             esac
