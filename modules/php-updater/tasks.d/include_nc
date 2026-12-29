@@ -1,0 +1,58 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${TASKS_INCLUDE_NC_BASHLIB:-_} && return
+TASKS_INCLUDE_NC_BASHLIB=:
+
+# fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
+populate_nc_dirs_(){
+    local dir known
+    NC_DIRS=()
+    # the installation of all-in-one runs with the php of its container
+    ! ${B[aio]:-_} && nc_load_ && [[ -f ${NC[d]:-}/occ ]] && NC_DIRS=("${NC[d]}")
+    populate_httpd_ nc-dir
+    for dir in "${HTTPD_NC_DIR[@]}"; do
+        # a link or a bind mount is another name of the same installation
+        for known in "${NC_DIRS[@]}"; do
+            [[ $dir -ef $known ]] && continue 2
+        done
+        NC_DIRS+=("$dir")
+    done
+}
+
+# ask once whether the following tasks should take the Nextcloud installations into account.
+# Returns 0 if they should, NC_DIRS then holds the directories
+include_nc_task(){
+    local plu
+    if tnh1_strg ignore_nc; then
+        mh "$(fn_ln) ignore_nc is set"
+        return 1
+    fi
+    cursor_ hide
+    spinner C " . searching Nextcloud installations ." &
+    populate_nc_dirs_
+    kill_spinner keep
+    mh "$(fn_ln) Nextcloud installations: ${NC_DIRS[*]:-none}"
+    (( ${#NC_DIRS[@]} )) || return 1
+    if tnh1_strg include_nc; then
+        mh "$(fn_ln) include_nc is set"
+        return 0
+    fi
+    (( ${#NC_DIRS[@]} == 1 )) && plu='' || plu='s'
+    separator
+    echo "$(ipf; Y; format_string "$ME can detect Nextcloud installations and optimize all next steps to get the result which is the best for them. Detected installation$plu: $(listify_ C Y "${NC_DIRS[@]}")" 3; N)"
+    echo "$(es3; Y; format_string "Your answer is kept until the next update of this script." 3; N)"
+    # same line as distrib_checked, which has to stay the third from the bottom and to end with the codename
+    if ask "$(qpf)Do you want to take your Nextcloud installation$plu into account" "$YES"; then
+        sed_ 's/^distrib_checked/& include_nc/' "$MP" '-i'
+    else
+        sed_ 's/^distrib_checked/& ignore_nc/' "$MP" '-i'
+        return 1
+    fi
+}
