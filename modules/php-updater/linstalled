@@ -445,10 +445,15 @@ list_installed(){
     ${bool[quiet]:-_} || call_me installed 1 118
 #    if ! ${bool[quiet]} && ${B[supported]}; then
     f
-    ${bool[lonly]:-_} && return 0
+    if ${bool[lonly]:-_}; then
+        # the script goes on with the tasks itself
+        include_nc_task
+        return 0
+    fi
     ${bool[only]:-_} && exit 0 || anykey
 
     if ${B[supported]:-_}; then
+        include_nc_task
         # the order matters: replace_aim needs pecl, which may no longer work after an update
         if (( aimct ));then
             (( aimct == 1 )) && plu='s a:' || plu=':s'
