@@ -101,7 +101,7 @@ gpg_trust_name() {
 # Validates a stripped ASCII-armored public key block
 # Returns 0 if valid, 1 if invalid
 gpg_is_valid_pubkey() {
-    local data
+    local data report
     # read from $1 if given, otherwise slurp stdin
     if [[ -n "$1" ]]; then
         data="$1"
@@ -109,8 +109,12 @@ gpg_is_valid_pubkey() {
         data="$(cat)"
     fi
     [[ -n "$data" ]] || return 1
-    # try dry-run import to see if it's a valid key
-    echo "$data" | ${X[gpg]} --batch --import-options show-only --dry-run --import &> >(log_trace) # (while IFS= read -r line; do mh "$(fn_ln 2)gpg_assemble_key_():gpg validation: $line"; done)
+    # try dry-run import to see if it's a valid key. The same built-in keys are checked in every run, so only the report
+    # about an invalid one is worth the log
+    report="$(echo "$data" | ${X[gpg]} --batch --import-options show-only --dry-run --import 2>&1)" || {
+        log_trace <<< "$report"
+        return 1
+    }
 }
 
 gpg_import_pubkey() {
