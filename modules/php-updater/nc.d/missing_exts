@@ -11,6 +11,7 @@ ${NC_MISSING_EXTS_BASHLIB:-_} && return
 NC_MISSING_EXTS_BASHLIB=:
 
 . <(lrequire php-updater/nc.d/include_nc)
+. <(lrequire php/extensions)
 
 # print the php versions the Nextcloud installations run with: the default version (cron and occ) and those of the webservers
 nc_php_versions_(){
@@ -32,17 +33,41 @@ nc_need_text_(){
         END {for (d = 1; d <= n; d++) print ext ": " (level[dirs[d]] == "recommended" ? "recommended for" : "needed by") " Nextcloud in " dirs[d] " (" why[dirs[d]] ")"}'
 }
 
-# show the reasons for the extensions $@
+# show what the extensions $@ are and the reasons for them
 show_nc_need_(){
     required_args 1 "$@"
-    local ext line
+    local ext line descr
     local -a reasons
     for ext in "$@"; do
+        descr="$(ext_descr_ "$ext")"
+        [[ -n $descr ]] && bundle echo "$(es3; format_string "$(C)$ext$(N): $descr" 3; N)"
         mapfile -t reasons < <(nc_need_text_ "$ext")
         for line in "${reasons[@]}"; do
             bundle echo "$(es3; dY; format_string "- $line" 5; N)"
         done
     done
+}
+
+# report the names that apps declare as a php extension though there is none
+show_nc_lib_errors_(){
+    local line name app dir ext loaded
+    local -a similar
+    (( ${#NC_LIB_ERRORS[@]} )) || return 0
+    loaded=" $(loaded_exts_ "${PHP[v]}" cli | ${X[tr]} '\n' ' ')"
+    for line in "${NC_LIB_ERRORS[@]}"; do
+        IFS=$'\t' read -r name app dir <<<"$line"
+        bundle echo "$(xpf; format_string "The app $(C)$app$(N) of the Nextcloud in $dir demands the php extension $(O)$name$(N), but no extension has this name. This is an error in the $(C)info.xml$(N) of the app, please report it to the maintainer of the app. It is not taken into account here." 3; N)"
+        if [[ -n ${SAPI[${name,,}]:-} ]]; then
+            bundle echo "$(es3; format_string "$(C)$name$(N) is a server API of php: ${DESCR[${name,,}]}" 3; N)"
+            continue
+        fi
+        similar=()
+        for ext in $(similar_exts_ "${name,,}"); do
+            [[ $loaded == *" $ext "* ]] && similar+=("$ext (loaded)") || similar+=("$ext (not loaded)")
+        done
+        (( ${#similar[@]} )) && bundle echo "$(es3; format_string "Extensions with a similar name, state in php${PHP[v]}: $(listify_ C N "${similar[@]}")" 3; N)"
+    done
+    anykey
 }
 
 # print "extension sapi" for each extension the Nextcloud installations need that php version $1 does not load.
@@ -70,9 +95,9 @@ nc_missing_exts_(){
 # offer php version $1 the extensions the Nextcloud installations need. Returns 1 if there was nothing to report
 add_missing_exts_(){
     required_args 1 "$@"
-    local pv line ext pkg sapi effects plu
+    local pv line ext pkg sapi effects plu info
     local -a missing disabled broken absent changed sapis exts still
-    local -A in_sapis pkg_of exts_of
+    local -A in_sapis pkg_of exts_of info_of
     pv="$1"
     cursor_ hide
     spinner C " . searching extensions your Nextcloud needs in php$pv ." &
@@ -102,6 +127,12 @@ add_missing_exts_(){
             exts_of[$pkg]+="$ext "
         fi
     done
+    if (( ${#absent[@]} )); then
+        mapfile -t missing < <(ext_info_ "$pv" "${absent[@]}")
+        for line in "${missing[@]}"; do
+            info_of[${line%%$'\t'*}]="${line#*$'\t'}"
+        done
+    fi
     kill_spinner
     mh "$(fn_ln) php$pv: disabled: ${disabled[*]:-none}; packages: ${!exts_of[*]}; no package: ${absent[*]:-none}; package installed, but not loaded: ${broken[*]:-none}"
 
@@ -141,7 +172,16 @@ add_missing_exts_(){
     done
 
     for ext in "${absent[@]}"; do
-        bundle echo "$(xpf; format_string "Your package sources have no package for php$pv with the extension $(O)$ext$(N):" 3; N)"
+        info="${info_of[$ext]:-}"
+        case "$info" in
+            package*) line="The extension $(O)$ext$(N) is in the package $(listify_ C N $(printf "php$pv-%s " ${info#*$'\t'})) of packages.sury.org, but your package sources do not have it:" ;;
+            builtin*) line="The extension $(O)$ext$(N) is part of php$pv itself, but your php$pv was built without it:" ;;
+             source*) line="There is no package for php$pv with the extension $(O)$ext$(N), it has to be built from source:" ;;
+              other*) line="The extension $(O)$ext$(N) does not exist for php$pv, only for php $(listify_ C N ${info#*$'\t'}):" ;;
+                   *) line="Your package sources have no package for php$pv with the extension $(O)$ext$(N):"
+        esac
+        bundle echo "$(xpf; format_string "$line" 3; N)"
+        [[ $info == source* ]] && bundle echo "$(es3)source: $(C)${info#*$'\t'}$(N)"
         show_nc_need_ "$ext"
     done
     for ext in "${broken[@]}"; do
@@ -171,6 +211,7 @@ add_missing_exts(){
     local -a versions
     tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
     populate_nc_need_
+    show_nc_lib_errors_
     mapfile -t versions < <(nc_php_versions_)
     for pv in "${versions[@]}"; do
         add_missing_exts_ "$pv" && anykey
