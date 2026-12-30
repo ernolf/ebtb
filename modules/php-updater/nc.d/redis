@@ -84,6 +84,61 @@ nc_redis_connect_(){
         | ${X[timeout]} 20 ${X[sudo]} -u "$3" ${X[php$2]} -r "$code" 2>$NUL | ${X[grep]} -E '^(ok|none|old|error)' || printf 'error\t%s\n' "no answer"
 }
 
+# print the directories of the Nextcloud installations that use Redis according to their config.php, not because an app declares the
+# extension. Needs populate_nc_need_
+nc_redis_dirs_(){
+    nc_need_ redis | ${X[gawk]} -F'\t' '$3 ~ /^memcache\./ && !seen[$2]++ {print $2}'
+}
+
+# print session.save_handler and session.save_path for the Redis of the Nextcloud in directory $1, one "name = value" per line.
+# The second one can contain the password. The point is encoded as well, so that the password never looks like a php version
+nc_session_values_(){
+    required_args 1 "$@"
+    nc_conf_ "$1" '
+        def enc: tostring | @uri | gsub("\\."; "%2E");
+        def auth: (.password // "") as $p | (.user // "") as $u
+            | if $p == "" then empty elif $u == "" then "auth=\($p | enc)" else "auth[]=\($u | enc)", "auth[]=\($p | enc)" end;
+        def stream: .ssl_context // {} | to_entries[] | select(.value | type != "object" and type != "array")
+            | "stream[\(.key)]=\(if .value == true then 1 elif .value == false then 0 else .value | enc end)";
+        def out($handler; $path): "session.save_handler = \($handler)", "session.save_path = \"\($path)\"";
+        if has("redis.cluster") then ."redis.cluster" | out("rediscluster"; [(.seeds[]? | "seed[]=\(.)"), auth, stream] | join("&"))
+        else .redis // {} | (.host // "127.0.0.1") as $h
+            | ([auth, (.dbindex // empty | "database=\(.)"), stream] | join("&") | if . == "" then . else "?" + . end) as $query
+            | if $h | startswith("/") then "unix://" + $h
+              else (if $h | test("^[a-z]+://") then $h else "tcp://" + (if $h | test("^[^\\[].*:.*:") then "[\($h)]" else $h end) end) + ":\(.port // 6379)" end
+            | out("redis"; . + $query)
+        end'
+}
+
+# can php version $1 as user $2 store a session with the lines of nc_session_values_ on stdin
+session_works_(){
+    required_args 2 "$@"
+    local code
+    [[ -n ${X[php$1]:-} && $2 != UNKNOWN ]] || return 1
+    code='
+        ini_set("display_errors", "0");
+        foreach (file("php://stdin", FILE_IGNORE_NEW_LINES) as $line) {
+            [$name, $value] = array_map("trim", explode("=", $line, 2));
+            if (ini_set($name, trim($value, "\"")) === false) exit(1);
+        }
+        ini_set("session.use_cookies", "0");
+        ini_set("session.use_strict_mode", "0");
+        session_cache_limiter("");
+        session_id("ebtb" . bin2hex(random_bytes(16)));
+        try {
+            if (!@session_start()) exit(1);
+            $_SESSION["ebtb"] = "1";
+            if (!@session_write_close()) exit(1);
+            $_SESSION = [];
+            $ok = @session_start() && ($_SESSION["ebtb"] ?? "") === "1";
+            @session_destroy();
+        } catch (Throwable $e) {
+            $ok = false;
+        }
+        echo $ok ? "ok" : "no";'
+    [[ "$(${X[timeout]} 20 ${X[sudo]} -u "$2" ${X[php$1]} -r "$code" 2>$NUL)" == ok ]]
+}
+
 # print the group user $2 needs for the unix socket $1. Returns 1 if a group would not help
 redis_socket_group_(){
     required_args 2 "$@"
@@ -326,8 +381,7 @@ check_nc_redis(){
     local -i shown
     tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
     populate_nc_need_
-    # only what config.php uses it for, not the extension an app declares
-    mapfile -t dirs < <(nc_need_ redis | ${X[gawk]} -F'\t' '$3 ~ /^memcache\./ && !seen[$2]++ {print $2}')
+    mapfile -t dirs < <(nc_redis_dirs_)
     for dir in "${dirs[@]}"; do
         parts=() results=() shown=0
         cursor_ hide

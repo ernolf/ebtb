@@ -13,6 +13,7 @@ MERGE_BASHLIB=:
 . <(lrequire spinner)
 . <(lrequire fstring)
 . <(lrequire php.net/ini_directives)
+. <(lrequire php/fpm)
 
 defaults_and_changelog(){
     local key default changelog tip
@@ -175,6 +176,8 @@ merge_settings_step_1_(){
     for i in ${!osettings[@]}; do
         key="${osettings[i]%%=*}"; key=${key%% }; key=${key## }
         val="${osettings[i]#*=}"; val=${val%% }; val=${val## }
+        # set by merge_settings
+        (( ${session_merged:-0} )) && [[ $key == *session.save_@(handler|path)* ]] && continue
         for ni in "${!nsettings[@]}"; do
             nkey="${nsettings[ni]%%=*}"; nkey=${nkey%% }; nkey=${nkey## }
             spinner dO " . comparing $npath with $opath ." &
@@ -205,13 +208,107 @@ merge_settings_step_1_(){
     done
 }
 
+# does the value $1 of session.save_path hold a password
+has_auth_(){
+    [[ ${1:-} =~ [?\&]auth[^=\&]*=[^\&\"] ]]
+}
+
+# print the value $1 of session.save_path without the password
+mask_auth_(){
+    required_args 1 "$@"
+    ${X[gawk]} '{print gensub(/([?&]auth[^=&]*=)[^&"]*/, "\\1***", "g")}' <<< "$1"
+}
+
+# print the active lines of the directives $2, separated by spaces, in file $1: an ini file, or with $3 the section of the pool $3
+ini_lines_(){
+    required_args 2 "$@"
+    ${X[gawk]} -v names="$2" -v pool="${3:-}" '
+        BEGIN { split(names, list, " "); for (i in list) wanted[list[i]]; inside = pool == "" }
+        pool != "" && /^\s*\[/ { name = $0; sub(/^\s*\[/, "", name); sub(/\].*/, "", name); inside = name == pool; next }
+        inside && /^\s*[^;=]+=/ {
+            name = $0; sub(/=.*/, "", name); gsub(/\s/, "", name); sub(/^php_(admin_)?(value|flag)\[/, "", name); sub(/\]$/, "", name)
+            if (name in wanted) print
+        }' "$1"
+}
+
+# replace the active lines of the directives $2, separated by spaces, in file $1 by the lines on stdin, without any they are removed.
+# With $3 only in the section of the pool $3. The lines can hold a password, so they never are part of a command line.
+# Owner, group and mode of the file stay. Returns 1 if there is no such pool, the file is then unchanged
+ini_replace_(){
+    required_args 2 "$@"
+    local out
+    local -i ret
+    out="$(tf)"
+    ${X[gawk]} -v names="$2" -v pool="${3:-}" '
+        BEGIN { split(names, list, " "); for (i in list) wanted[list[i]]; inside = found = pool == "" }
+        ARGIND == 1 { new = new $0 "\n"; next }
+        pool != "" && /^\s*\[/ { name = $0; sub(/^\s*\[/, "", name); sub(/\].*/, "", name); inside = name == pool; if (inside) { found = 1; last = n + 1 } }
+        inside && /^\s*[^;=]+=/ {
+            name = $0; sub(/=.*/, "", name); gsub(/\s/, "", name); sub(/^php_(admin_)?(value|flag)\[/, "", name); sub(/\]$/, "", name)
+            if (name in wanted) { if (!replaced) { replaced = 1; first = n }; next }
+        }
+        { line[++n] = $0; if (inside && NF) last = n }
+        END {
+            if (!found) exit 1
+            if (replaced) last = first
+            if (!last) printf "%s", new
+            for (i = 1; i <= n; i++) { print line[i]; if (i == last) printf "%s", new }
+        }' - "$1" > "$out" && ${X[cat]} "$out" > "$1"
+    ret=$?
+    ${X[rm]} -f -- "$out"
+    return $ret
+}
+
+# take over where the sessions are stored, from file $3 of php version $1 into file $4 of version $2, if the value holds a password: it is
+# not shown and not changed, even if it contains the version. Returns 1 if there is none, the values are then merged like all others
+merge_session_(){
+    required_args 4 "$@"
+    local old opath npath names pool line text marker
+    local -i auth=0
+    local -a pools lines
+    old="$1" opath="$3" npath="$4" names="session.save_handler session.save_path" marker="$(session_marker_)"
+    pools=('')
+    [[ $opath == *.conf ]] && mapfile -t pools < <(fpm_pool_values_ "$old" session.save_path | ${X[gawk]} -F'\t' -v file="$opath" '$2 == file {print $1}')
+    for pool in "${pools[@]}"; do
+        has_auth_ "$(ini_lines_ "$opath" session.save_path "$pool")" && auth=1
+    done
+    (( auth )) || return 1
+    kill_spinner
+    for pool in "${pools[@]}"; do
+        mapfile -t lines < <(ini_lines_ "$opath" "$names" "$pool")
+        [[ "$(printf '%s\n' "${lines[@]}")" == "$(ini_lines_ "$npath" "$names" "$pool")" ]] && continue
+        text=''
+        for line in "${lines[@]}"; do text+="${text:+ and }$(Y)$(mask_auth_ "$line")$(N)"; done
+        bundle echo "$(pf; format_string "In $(C)$opath$(N)${pool:+, pool $(C)[$pool]$(N),} it is set where the sessions are stored: $text. The value holds a password, it is taken over unchanged. $(C)$npath$(N) gets the same owner, group and mode." 3; N)"
+        if ! ask "$(qpf)Do you want to write $text into $(C)$npath$(N)${pool:+, pool $(C)[$pool]$(N)}" "$YES"; then
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+            continue
+        fi
+        ${X[chown]} --reference="$opath" "$npath" &> >(log_trace)
+        ${X[chmod]} --reference="$opath" "$npath" &> >(log_trace)
+        if printf '%s\n' "${lines[@]}" | ini_replace_ "$npath" "$names" "$pool"; then
+            [[ -z $pool ]] && ${X[grep]} -qsxF -e "$marker" "$opath" && ! ${X[grep]} -qsxF -e "$marker" "$npath" && printf '%s\n' "$marker" >> "$npath"
+            bundle echo "$(rpf; lG)successfully written in $npath."; N
+        else
+            something_went_wrong "$npath is unchanged."
+        fi
+    done
+    separator
+    return 0
+}
+
+# the comment in redis.ini that keeps the decision against a pool file
+session_marker_(){
+    printf '%s' "; php-updater: session.save_path stays here"
+}
+
 # $1 old version, $2 new version, $3 package and $4 file to read from, $5 SAPI
 # Package and file to write to follow from the versions; if the SAPI changes too, they are given as $6 and $7.
 merge_settings(){
     required_args 5 "$@"
     local old new opkg npkg opath npath sapi key val question defaultanswer
     local -a settings2merge1_ settings2merge2_
-    local -i i1 i2 last
+    local -i i1 i2 last session_merged=0
     local -A bool
     old="$1" new="$2" opkg="$3" opath="$4" sapi="$5" bool[ael]=:
     npkg="${6:-${opkg/$old/$new}}"
@@ -222,6 +319,7 @@ merge_settings(){
         return 0
     fi
     mh "$(fn_ln) $opath -> $npath"
+    merge_session_ "$old" "$new" "$opath" "$npath" && session_merged=1
     merge_settings_step_1_ "$@"
     last=0
     mapfile -t settings2merge1_< <(comm_ 1 "$old" "$new" "$opath" "$npath")
@@ -230,6 +328,7 @@ merge_settings(){
         key="${settings2merge1_[i1]%%=*}"; key=${key%% }; key=${key## }
         val="${settings2merge1_[i1]#*=}"; val=${val%% }; val=${val## }
         [ "$key" = "" ] && continue
+        (( session_merged )) && [[ $key == *session.save_@(handler|path)* ]] && continue
         last=$(last_occurrence "$key" "$npath") # find the last occurrence of the commented setting_name
         if ${X[grep]} -qs "^\s*;\s*$(shex $key)\s*=\s*$(shex $val)" "$npath"; then
             kill_spinner
