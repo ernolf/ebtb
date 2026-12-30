@@ -15,6 +15,10 @@ TASKS_INCLUDE_NC_BASHLIB=:
 
 # configuration of each directory in NC_DIRS as json. It contains passwords: never on the screen, in the log or in a command line
 declare -gA NC_CONF
+# who needs a php extension, one line for each reason: level, directory of the Nextcloud and source, separated by tabs
+declare -gA NC_NEED
+# directories of the Nextcloud installations whose needs could not be determined completely
+declare -ga NC_NEED_UNKNOWN
 
 # fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
 populate_nc_dirs_(){
@@ -32,14 +36,23 @@ populate_nc_dirs_(){
     done
 }
 
+# directory with the configuration of the Nextcloud in directory $1
+nc_config_dir_(){
+    required_args 1 "$@"
+    # only for the installation the nc scripts use it is known if the configuration is in another directory
+    if [[ -d ${NC[cd]:-} && $1 -ef ${NC[d]:-} ]]; then
+        echo "${NC[cd]}"
+    else
+        echo "$1/config"
+    fi
+}
+
 # fill NC_CONF with the configuration of each Nextcloud in NC_DIRS, one that cannot be read has no entry
 populate_nc_conf_(){
     local dir cdir json
-    NC_CONF=()
+    NC_CONF=() NC_NEED=() NC_NEED_UNKNOWN=()
     for dir in "${NC_DIRS[@]}"; do
-        cdir="$dir/config"
-        # only for the installation the nc scripts use it is known if the configuration is in another directory
-        [[ -d ${NC[cd]:-} && $dir -ef ${NC[d]:-} ]] && cdir="${NC[cd]}"
+        cdir="$(nc_config_dir_ "$dir")"
         if [[ -d $cdir ]] && json="$(config2json "$cdir" 2> >(log_trace))"; then
             NC_CONF[$dir]="$(${X[jq]} -c 'map_values(.value)' <<< "$json")"
             mh "$(fn_ln) configuration in $cdir read"
@@ -54,6 +67,138 @@ nc_conf_(){
     required_args 2 "$@"
     [[ -n ${NC_CONF[$1]:-} ]] || return 1
     ${X[jq]} -r "$2" <<< "${NC_CONF[$1]}"
+}
+
+# print the enabled apps of the Nextcloud in directory $1, one per line. Returns 1 if they cannot be determined
+nc_enabled_apps_(){
+    required_args 1 "$@"
+    local cdir uid php apps
+    cdir="$(nc_config_dir_ "$1")"
+    # occ demands the owner of config.php. The code of the apps is not run as root
+    uid="$(${X[stat]} -L -c %u "$cdir/config.php" 2>$NUL)"
+    (( uid )) || return 1
+    # the default php can be one this Nextcloud does not support or that lacks an extension
+    for php in php $(${X[phpquery]} -V | ${X[sort]} -rV | ${X[sed]} 's/^/php/'); do
+        [[ -n ${X[$php]:-} ]] || continue
+        apps="$(${X[timeout]} 30 ${X[sudo]} -u "#$uid" ${X[env]} NEXTCLOUD_CONFIG_DIR="$cdir" ${X[$php]} -d apc.enable_cli=1 \
+            -f "$1/console.php" app:list --enabled --output=json < $NUL 2>$NUL | ${X[grep]} '^{' | ${X[jq]} -r '.enabled | keys[]' 2>$NUL)"
+        [[ -n $apps ]] && { echo "$apps"; return 0; }
+        mh "$(fn_ln) $1: no list of the enabled apps with $php"
+    done
+    return 1
+}
+
+# print the extensions the setup check of the Nextcloud in directory $1 names in its list $2: REQUIRED or RECOMMENDED
+nc_setup_check_modules_(){
+    required_args 2 "$@"
+    local file
+    file="$1/apps/settings/lib/SetupChecks/PhpModules.php"
+    if [[ -f $file ]]; then
+        ${X[gawk]} -v list="$2_MODULES" '$0 ~ "const.* " list {p=1} p{while(match($0, /\047[^\047]+\047/)){print substr($0, RSTART+1, RLENGTH-2); $0=substr($0, RSTART+RLENGTH)}} p&&/\]/{exit}' "$file"
+    else
+        # before version 28 there is no such list, these are the ones of version 28
+        case "$2" in
+               REQUIRED) printf '%s\n' ctype curl dom fileinfo gd json mbstring openssl posix session xml xmlreader xmlwriter zip zlib ;;
+            RECOMMENDED) printf '%s\n' bcmath exif gmp intl sodium sysvsem
+        esac
+    fi
+}
+
+# print "app extension" for each php extension that the apps $2… of the Nextcloud in directory $1 declare in their info.xml
+nc_app_libs_(){
+    required_args 1 "$@"
+    local dir app path
+    local -a paths files
+    dir="$1"
+    shift
+    mapfile -t paths < <(nc_conf_ "$dir" '.apps_paths // [] | .[].path // empty')
+    (( ${#paths[@]} )) || paths=("$dir/apps")
+    for app in "$@"; do
+        for path in "${paths[@]}"; do
+            [[ -f $path/$app/appinfo/info.xml ]] && files+=("$path/$app/appinfo/info.xml")
+        done
+    done
+    (( ${#files[@]} )) || return 0
+    ${X[gawk]} -v RS='^$' '{
+        n = split(FILENAME, dirs, "/")
+        while(s = index($0, "<!--")){
+            rest = substr($0, s + 4)
+            e = index(rest, "-->")
+            $0 = substr($0, 1, s - 1) (e ? substr(rest, e + 3) : "")
+        }
+        while(match($0, /<lib([ \t\r\n][^>]*)?>[^<]*<\/lib>/)){
+            lib = substr($0, RSTART, RLENGTH)
+            $0 = substr($0, RSTART + RLENGTH)
+            gsub(/<[^>]*>|[ \t\r\n]/, "", lib)
+            print dirs[n-2], lib
+        }
+    }' "${files[@]}"
+}
+
+# add a reason to NC_NEED: extension $1 has the level $2 (required, recommended or app) for the Nextcloud in directory $3 because of $4
+add_nc_need_(){
+    required_args 4 "$@"
+    local ext
+    ext="${1,,}"
+    # the names come from files of the Nextcloud and are used as a key
+    [[ $ext =~ ^[a-z0-9_]+$ ]] || return 0
+    NC_NEED[$ext]+="$2"$'\t'"$3"$'\t'"$4"$'\n'
+}
+
+# fill NC_NEED for all Nextcloud installations. That takes a second or two for each, so only the first call does it
+populate_nc_need_(){
+    local dir ext key app
+    local -a apps libs
+    (( ${#NC_NEED[@]} )) && return 0
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
+    cursor_ hide
+    spinner C " . searching the php extensions your Nextcloud needs ." &
+    for dir in "${NC_DIRS[@]}"; do
+        # OC_Util::checkServer also demands pdo and simplexml, the setup check of opcache has no list
+        for ext in $(nc_setup_check_modules_ "$dir" REQUIRED) pdo simplexml; do
+            add_nc_need_ $ext required "$dir" "setup check"
+        done
+        for ext in $(nc_setup_check_modules_ "$dir" RECOMMENDED) opcache; do
+            add_nc_need_ $ext recommended "$dir" "setup check"
+        done
+        if [[ -z ${NC_CONF[$dir]:-} ]]; then
+            NC_NEED_UNKNOWN+=("$dir")
+            continue
+        fi
+        case "$(nc_conf_ "$dir" '.dbtype // "sqlite3"')" in
+              mysql) add_nc_need_ pdo_mysql required "$dir" dbtype ;;
+              pgsql) add_nc_need_ pdo_pgsql required "$dir" dbtype ;;
+            sqlite*) add_nc_need_ pdo_sqlite required "$dir" dbtype ;;
+                oci) add_nc_need_ oci8 required "$dir" dbtype
+        esac
+        for key in memcache.local memcache.distributed memcache.locking; do
+            ext="$(nc_conf_ "$dir" ".[\"$key\"] // empty | ascii_downcase")"
+            case "${ext##*\\}" in apcu|redis|memcached) add_nc_need_ "${ext##*\\}" required "$dir" "$key"; esac
+        done
+        if mapfile -t apps < <(nc_enabled_apps_ "$dir") && (( ${#apps[@]} )); then
+            mapfile -t libs < <(nc_app_libs_ "$dir" "${apps[@]}")
+            for app in "${libs[@]}"; do
+                add_nc_need_ "${app#* }" app "$dir" "${app%% *}"
+            done
+        else
+            NC_NEED_UNKNOWN+=("$dir")
+        fi
+    done
+    kill_spinner keep
+    mh "$(fn_ln) extensions needed: $(p_sort "${!NC_NEED[@]}" | ${X[tr]} '\n' ' ')"
+    (( ${#NC_NEED_UNKNOWN[@]} )) && mh "$(fn_ln) not completely known for: ${NC_NEED_UNKNOWN[*]}"
+    return 0
+}
+
+# print who needs extension $1, the lines of NC_NEED. populate_nc_need_ has to be called before.
+# Returns 1 if no Nextcloud needs it and 2 if that is not certain, because not everything about each Nextcloud is known
+nc_need_(){
+    required_args 1 "$@"
+    local ext
+    ext="${1,,}"
+    [[ -n $ext && -n ${NC_NEED[$ext]:-} ]] && { printf '%s' "${NC_NEED[$ext]}"; return 0; }
+    (( ${#NC_NEED[@]} && ! ${#NC_NEED_UNKNOWN[@]} )) && return 1
+    return 2
 }
 
 # keep the decision for or against the Nextcloud installations, an earlier one is replaced: include_nc or no_include_nc.
