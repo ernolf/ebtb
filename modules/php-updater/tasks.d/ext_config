@@ -73,6 +73,8 @@ detect_(){
             local pv ini_directive result
             pv="$1" ini_directive="$2"
             ${X[find]} /etc/php/$pv -name "*.ini" ! -type l | while read -r ini_file; do
+                # stripconf takes long, and most files do not contain the directive at all
+                ${X[grep]} -qs "$ini_directive" "$ini_file" || continue
                 if result="$(stripconf "$ini_file" | ${X[grep]} "$ini_directive")"; then
                     echo "$ini_file:$result"
                 fi
@@ -1150,6 +1152,329 @@ opcache_built_in_(){
     [ -x "/usr/bin/php$1" ] && "/usr/bin/php$1" -n -m 2>$NUL | ${X[grep]} -qsx "Zend OPcache"
 }
 
+# write the lines on stdin, which say where the sessions are stored, into file $2 of php version $1: an ini file, or a file of php-fpm if $3
+# is the name of a pool. $4 is the group the file gets if it must not be readable for everyone, "-" keeps the group, and empty the mode too.
+# $5… are the users php runs as, they have to see the values of an ini file. Returns 1 if that failed, the file is then as it was before
+session_write_(){
+    required_args 2 "$@"
+    local pv file pool group was mode backup handler user
+    local -i ret=0
+    pv="$1" file="$2" pool="$3" group="$4"
+    shift 4
+    IFS=' ' read -r was mode <<< "$(${X[stat]} -L -c '%G %a' "$file")"
+    backup="$(tf)"
+    ${X[cat]} "$file" > "$backup"
+    # before the password is in there
+    [[ $group == @(-|'') ]] || ${X[chown]} ":$group" "$file" &> >(log_trace)
+    [[ $group == '' ]] || ${X[chmod]} "$([[ $group == '-' ]] && echo o= || echo 640)" "$file" &> >(log_trace)
+    ini_replace_ "$file" "session.save_handler session.save_path" "$pool" || ret=1
+    if [[ -n $pool ]]; then
+        q0 ${X[php-fpm$pv]} -t || ret=1
+    else
+        handler="$(varval "$(ini_lines_ "$file" session.save_handler)")"
+        for user in "$@"; do
+            [[ $user == UNKNOWN ]] && continue
+            [[ "$(${X[sudo]} -u "$user" ${X[php$pv]} -r 'echo ini_get("session.save_handler");' 2>$NUL)" == "${handler//[[:space:]]/}" ]] || ret=1
+        done
+    fi
+    if (( ret )); then
+        ${X[cat]} "$backup" > "$file"
+        ${X[chown]} ":$was" "$file" &> >(log_trace)
+        ${X[chmod]} "$mode" "$file" &> >(log_trace)
+    fi
+    # it can contain a password
+    ${X[rm]} -f -- "$backup"
+    mh "$(fn_ln) $file${pool:+, pool $pool}: $( (( ret )) && echo "failed, restored" || ${X[stat]} -L -c 'written, group %G, mode %a' "$file")"
+    return $ret
+}
+
+# print why a file only its owner root and the group $1 may read is not possible for the users $2…. Returns 1 if all of them can read it
+session_unreadable_for_(){
+    required_args 1 "$@"
+    local group user
+    group="$1"
+    shift
+    for user in "$@"; do
+        [[ $user == root || " $(q2 ${X[id]} -nG "$user") " == *" $group "* ]] && continue
+        if [[ $user == UNKNOWN ]]; then
+            echo "the user php runs as could not be determined for every Nextcloud"
+        else
+            echo "the user $user does not belong to the group $group and could no longer load the extension redis"
+        fi
+        return 0
+    done
+    return 1
+}
+
+# files of php version $1 with the password of Redis that every user can read: offer to restrict them. $2 is redis.ini, $3 the group for it,
+# $4… the users php runs as
+check_session_secrets_(){
+    required_args 4 "$@"
+    local pv ini group file line reason mode
+    local -a files lines
+    pv="$1" ini="$2" group="$3"
+    shift 3
+    has_auth_ "$(ini_lines_ "$ini" session.save_path)" && files=("$ini")
+    mapfile -t lines < <(fpm_pool_values_ "$pv" session.save_path)
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r _ file line <<< "$line"
+        has_auth_ "$line" && [[ " ${files[*]} " != *" $file "* ]] && files+=("$file")
+    done
+    for file in "${files[@]}"; do
+        mode="$(${X[stat]} -L -c %a "$file")"
+        (( 0$mode & 07 )) || continue
+        separator
+        bundle echo "$(xpf; format_string "Every user of this server can read $(O)$file$(N) (mode $(O)$mode$(N)). It contains the password of Redis in $(C)session.save_path$(N)." 3; N)"
+        if [[ $file != "$ini" ]]; then
+            if ask "$(qpf)Do you want to take the access to $(C)$file$(N) from everyone except its owner and its group" "$YES"; then
+                ${X[chmod]} o= "$file" &> >(log_trace)
+            else
+                bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+                continue
+            fi
+        elif reason="$(session_unreadable_for_ "$group" "$@")"; then
+            bundle echo "$(es3; format_string "This cannot be changed here, because $reason." 3; N)"
+            continue
+        else
+            bundle echo "$(es3; format_string "Users who do not belong to the group $(C)$group$(N) then use php on the command line without the extension redis." 3; N)"
+            if ask "$(qpf)Do you want to set the group $(Y)$group$(N) and the mode $(Y)640$(N) for $(C)$file$(N)" "$YES"; then
+                ${X[chown]} ":$group" "$file" &> >(log_trace)
+                ${X[chmod]} 640 "$file" &> >(log_trace)
+            else
+                bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+                continue
+            fi
+        fi
+        if (( 0$(${X[stat]} -L -c %a "$file") & 07 )); then
+            something_went_wrong
+        else
+            bundle echo "$(rpf; lG)$file is now only accessible for its owner and its group."; N
+        fi
+    done
+}
+
+# let the admin choose where the lines about the sessions belong: $1 is redis.ini or empty if that is not possible,
+# $2… are lines <pool> TAB <file> TAB <user> TAB <directory of the Nextcloud it serves, or empty>.
+# MENU_RESULT is then ini, the name of a pool, or s to leave everything as it is
+choose_session_target_(){
+    local ini line pool file user dir otf
+    ini="$1"
+    shift
+    otf="$(tf)"
+    declare -g MENU_CHOICE='' MENU_RESULT=''
+    {
+        echo "title=\"Where to set session.save_handler and session.save_path\""
+        echo "prompt=\"Choose the file\""
+        echo "items=() descr=() x_items=([s]=\"change nothing\")"
+        [[ -n $ini ]] && printf 'items+=(ini) descr[ini]=%q\n' "$ini, for everything that runs with this php version $(lG)(recommended)$(W)"
+        for line in "$@"; do
+            IFS=$'\t' read -r pool file user dir <<< "$line"
+            printf 'items+=(%q) descr[%q]=%q\n' "$pool" "$pool" "$file, only for the pool [$pool], user $user${dir:+, used by Nextcloud in $dir}"
+        done
+    } > "$otf"
+    menu "$otf" || exit1
+}
+
+# offer to store the sessions in the Redis of config.php, if a Nextcloud that uses it is served with php version $1. $2 is redis.ini.
+# Returns 0 if something was written, php then has to be reloaded
+redis_session_fix_(){
+    required_args 2 "$@"
+    local pv ini names dir main version user part line pool file target group text secret unreadable
+    local -i written=0 pool_ct ini_ok
+    local -a dirs lines users ini_users waiting options values new
+    local -A served pool_file pool_user works
+    pv="$1" ini="$2" names="session.save_handler session.save_path"
+    populate_nc_need_
+    mapfile -t dirs < <(nc_redis_dirs_)
+    (( ${#dirs[@]} )) || return 1
+    # everyone who runs php for a Nextcloud has to be able to read redis.ini, whatever version is used now
+    for dir in "${NC_DIRS[@]}"; do
+        mapfile -t lines < <(nc_php_users_ "$dir")
+        for line in "${lines[@]}"; do
+            IFS=$'\t' read -r version user part <<< "$line"
+            [[ " ${users[*]} " == *" $user "* ]] || users+=("$user")
+            [[ $version == "$pv" ]] && printf '%s\n' "${dirs[@]}" | ${X[grep]} -qxF -e "$dir" || continue
+            # "-" stands for the module of apache2, which has no pools
+            case "$part" in
+                "fpm pool "*) pool="${part#fpm pool }" ;;
+                     apache2) pool='-' ;;
+                           *) continue
+            esac
+            [[ -n ${served[$pool]:-} ]] || served[$pool]="$dir"
+        done
+    done
+    (( ${#served[@]} )) || return 1
+    # a handler of an extension that is not loaded would leave php without sessions
+    for part in fpm apache2; do
+        [[ $part == apache2 && -z ${served[-]:-} ]] && continue
+        ${X[phpquery]} -q -v "$pv" -s "$part" -m redis && continue
+        mh "$(fn_ln) php$pv: redis is not enabled for $part"
+        [[ $part == apache2 || -z ${served[-]:-} ]] && return 1
+    done
+    mapfile -t lines < <(fpm_pool_values_ "$pv" user)
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r pool file user <<< "$line"
+        pool_file[$pool]="$file" pool_user[$pool]="$user"
+    done
+    pool_ct=${#pool_file[@]}
+    main="${served[-]:-}"
+    for dir in "${dirs[@]}"; do
+        [[ -z $main ]] && printf '%s\n' "${served[@]}" | ${X[grep]} -qxF -e "$dir" && main="$dir"
+    done
+    group="$(${X[stat]} -L -c %G "$(nc_config_dir_ "$main")/config.php")"
+    # pools with a handler of their own are decided, whatever it is
+    mapfile -t lines < <(fpm_pool_values_ "$pv" session.save_handler)
+    for line in "${lines[@]}"; do
+        pool="${line%%$'\t'*}"
+        unset -v 'pool_file[$pool]' 'served[$pool]'
+    done
+    # so is one in an ini file. The one of the command line does not matter
+    mapfile -t lines < <(detect_ ini_directive "$pv" "^\s*session\.save_handler\s*=" | ${X[gawk]} -F: '$1 !~ /\/cli\/php\.ini$/')
+    target=''
+    for line in "${lines[@]}"; do
+        file="${line%%:*}" line="$(varval "$line")"
+        [[ "${line//[\"\'[:space:]]/}" == files ]] || target+="${target:+ }$file"
+    done
+    kill_spinner
+    if [[ -n $target ]]; then
+        mh "$(fn_ln) php$pv: session.save_handler is set in $target"
+        mapfile -t values < <(ini_lines_ "$ini" "$names")
+        # with more than one pool, only those that need the password should have it, unless the admin has already decided
+        if [[ $target == "$ini" && -z ${served[-]:-} ]] && (( pool_ct > 1 && ${#pool_file[@]} )) && has_auth_ "${values[*]}" \
+            && ! ${X[grep]} -qsxF -e "$(session_marker_)" "$ini"; then
+            for pool in $(p_sort "${!pool_file[@]}"); do
+                printf '%s\n' "${values[@]}" | session_works_ "$pv" "${pool_user[$pool]}" || continue
+                options+=("$pool"$'\t'"${pool_file[$pool]}"$'\t'"${pool_user[$pool]}"$'\t'"${served[$pool]:-}")
+            done
+            if (( ${#options[@]} )); then
+                separator
+                bundle echo "$(pf; format_string "The sessions of php$pv are stored in Redis with values in $(C)$ini$(N). They contain the password, so every pool of php$pv gets it. They can also be moved into the file of one pool. The other pools then store their sessions as set in $(C)php.ini$(N)." 3; N)"
+                choose_session_target_ "$ini" "${options[@]}"
+                case "$MENU_RESULT" in
+                    s)
+                        bundle echo "$(rpf; R)you chose $(box s), nothing changed."; N
+                        ;;
+                    ini)
+                        append_line_ "$(session_marker_)" "$ini"
+                        bundle echo "$(rpf; lG)The values stay in $ini, a comment line there keeps this decision."; N
+                        ;;
+                    *)
+                        pool="$MENU_RESULT" file="${pool_file[$MENU_RESULT]}" new=()
+                        text=''
+                        for line in "${values[@]}"; do
+                            text+="${text:+ and }$(Y)$(mask_auth_ "$line")$(N)"
+                            part="${line%%=*}"
+                            new+=("php_value[${part//[[:space:]]/}] =${line#*=}")
+                        done
+                        if ! ask "$(qpf)Do you want to move $text from $(C)$ini$(N) into the pool $(C)[$pool]$(N) in $(C)$file$(N)" "$YES"; then
+                            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+                        elif printf '%s\n' "${new[@]}" | session_write_ "$pv" "$file" "$pool" '-' "${pool_user[$pool]}" && ini_replace_ "$ini" "$names" < $NUL; then
+                            bundle echo "$(rpf; lG)successfully moved into $file."; N
+                            written=1
+                        else
+                            something_went_wrong
+                        fi
+                esac
+            fi
+        fi
+        check_session_secrets_ "$pv" "$ini" "$group" "${users[@]}"
+        (( written ))
+        return
+    fi
+    mapfile -t waiting < <(printf '%s\n' "${!served[@]}" | ${X[grep]} . | ${X[sort]})
+    # redis.ini applies to all of them, so each has to reach this Redis
+    for pool in "${!pool_file[@]}"; do
+        [[ " ${ini_users[*]} " == *" ${pool_user[$pool]} "* ]] || ini_users+=("${pool_user[$pool]}")
+    done
+    if [[ -n ${served[-]:-} ]]; then
+        user="$(nc_php_users_ "$main" | ${X[gawk]} -F'\t' '$3 == "apache2" {print $2; exit}')"
+        [[ " ${ini_users[*]} " == *" $user "* ]] || ini_users+=("$user")
+    fi
+    while (( ${#waiting[@]} )); do
+        mapfile -t values < <(nc_session_values_ "$main")
+        has_auth_ "${values[1]:-}" && secret=: || secret=_
+        # once the values of a Nextcloud are in a pool, those of the others go there too
+        ini_ok=$(( ! written )) options=() unreadable=''
+        for user in "${ini_users[@]}"; do
+            [[ -n ${works[$main:$user]:-} ]] || { printf '%s\n' "${values[@]}" | session_works_ "$pv" "$user" && works[$main:$user]=: || works[$main:$user]=_; }
+            ${works[$main:$user]} && continue
+            ini_ok=0
+            mh "$(fn_ln) php$pv as user $user cannot store a session in the Redis of $main"
+        done
+        (( ini_ok )) && $secret && unreadable="$(session_unreadable_for_ "$group" "${users[@]}")" && ini_ok=0
+        if [[ -z ${served[-]:-} ]]; then
+            for pool in $(p_sort "${!pool_file[@]}"); do
+                dir="${served[$pool]:-$main}" user="${pool_user[$pool]}"
+                [[ -n ${works[$dir:$user]:-} ]] || { nc_session_values_ "$dir" | session_works_ "$pv" "$user" && works[$dir:$user]=: || works[$dir:$user]=_; }
+                ${works[$dir:$user]} && options+=("$pool"$'\t'"${pool_file[$pool]}"$'\t'"$user"$'\t'"${served[$pool]:-}")
+            done
+        fi
+        if (( ! ini_ok && ! ${#options[@]} )); then
+            mh "$(fn_ln) php$pv: sessions in Redis are not possible${unreadable:+, $unreadable}"
+            break
+        fi
+        separator
+        bundle echo "$(pf; P; format_string "$(message_ $pv good_to_be_fixed)" 3; N)"
+        f
+        bundle echo "   - $(O)session.save_handler$(N), $(O)session.save_path$(N)"
+        text="Nextcloud in $(C)$main$(W) uses Redis, but the sessions of php$pv are stored in files. They can be stored in the same Redis, with the values of config.php. All users are logged out once by this change."
+        [[ -n $unreadable ]] && text+=" The values contain a password. They cannot be written into $(C)$ini$(W), because $unreadable."
+        bundle echo "$(ipfl; format_string "$text" 6; N)"
+        f
+        target=ini
+        (( ini_ok )) || target="${options[0]%%$'\t'*}"
+        if (( pool_ct > 1 && ${#options[@]} + ini_ok > 1 )); then
+            (( ini_ok )) && line="$ini" || line=''
+            choose_session_target_ "$line" "${options[@]}"
+            target="$MENU_RESULT"
+            if [[ $target == s ]]; then
+                bundle echo "$(rpf; R)you chose $(box s), nothing changed."; N
+                break
+            fi
+        fi
+        if [[ $target == ini ]]; then
+            pool='' file="$ini" text="$(C)$ini$(N)" part=''
+            if $secret; then
+                part="$group"
+                bundle echo "$(es3; format_string "Because of the password, $(C)$ini$(N) gets the group $(C)$group$(N) and the mode $(C)640$(N). Users who do not belong to this group then use php on the command line without the extension redis." 3; N)"
+            fi
+        else
+            pool="$target" file="${pool_file[$target]}" text="the pool $(C)[$target]$(N) in $(C)${pool_file[$target]}$(N)" part=''
+            $secret && part='-'
+            mapfile -t values < <(nc_session_values_ "${served[$target]:-$main}")
+            has_auth_ "${values[1]}" && part='-'
+        fi
+        # one is useless without the other
+        for line in "${values[@]}"; do
+            if ! ask "$(qpf)Do you want to write $(Y)$(mask_auth_ "$line")$(N) into $text" "$YES"; then
+                bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+                break 2
+            fi
+        done
+        if [[ -n $pool ]]; then
+            new=("php_value[session.save_handler] =${values[0]#*=}" "php_value[session.save_path] =${values[1]#*=}")
+            lines=("${pool_user[$pool]}")
+        else
+            new=("${values[@]}") lines=("${users[@]}")
+            # the decision of the admin, a later run does not ask for a pool again
+            (( pool_ct > 1 && ${#options[@]} )) && $secret && new+=("$(session_marker_)")
+        fi
+        if ! printf '%s\n' "${new[@]}" | session_write_ "$pv" "$file" "$pool" "$part" "${lines[@]}"; then
+            something_went_wrong "$file is as it was before."
+            break
+        fi
+        bundle echo "$(rpf; lG)session.save_handler and session.save_path successfully written in $file."; N
+        written=1
+        # a pool without a Nextcloud was chosen on purpose
+        [[ -z $pool || -z ${served[$pool]:-} ]] && break
+        unset -v 'pool_file[$pool]' 'served[$pool]'
+        mapfile -t waiting < <(printf '%s\n' "${!served[@]}" | ${X[grep]} . | ${X[sort]})
+        (( ${#waiting[@]} )) && main="${served[${waiting[0]}]}"
+    done
+    check_session_secrets_ "$pv" "$ini" "$group" "${users[@]}"
+    (( written ))
+}
+
 ext_config_fix(){
     required_args 2 "$@"
     local pv ext ext_ini xtmp itmp pattern sapi php_ini line plu be ini_string ini_string_ key val basic_infstr infstr infstr1 infstr2 infstr3 infstr4 oldstring optionblock optionblock_r optionblock_sorted optionblock_rsorted
@@ -1161,7 +1486,11 @@ ext_config_fix(){
     case $ext in
         redis)
             local -a sessionsavehandler found pools unset_pools no_locking
-            local -i asked=0 global=0
+            local -i asked=0 global=0 reload=0
+            # first where the sessions are stored, the locking below only matters for redis
+            if tnh1_strg include_nc && (( ${#NC_DIRS[@]} )); then
+                redis_session_fix_ "$pv" "$ext_ini" && reload=1
+            fi
             mapfile -t sessionsavehandler< <(detect_ ini_directive "$pv" "^\s*session\.save_handler\s*=")
             for line in "${sessionsavehandler[@]}"; do
                 line="$(varval "${line##*:}")"
@@ -1260,6 +1589,10 @@ ext_config_fix(){
                 fi
                 break
             done
+            if (( reload )); then
+                ${X[systemctl]} try-reload-or-restart php$pv-fpm &> >(log_trace)
+                [[ ${SAPI_A2[$pv]:-} == a ]] && ${X[systemctl]} try-reload-or-restart apache2 &> >(log_trace)
+            fi
             ;;
         apcu)
             > $xtmp; > $itmp

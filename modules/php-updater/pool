@@ -89,7 +89,11 @@ check_fpm_pool_files(){
                     fi
                 fi
                 for i in ${!alt_files[@]}; do
-                    sed_ "s/$old/$new/g" "$odir/${alt_files[i]}" "$ndir/${alt_files[i]}"
+                    # a pool file can hold a password: the new one gets the same owner and mode first, and the version is not replaced in there
+                    > "$ndir/${alt_files[i]}"
+                    ${X[chown]} --reference="$odir/${alt_files[i]}" "$ndir/${alt_files[i]}" &> >(log_trace)
+                    ${X[chmod]} --reference="$odir/${alt_files[i]}" "$ndir/${alt_files[i]}" &> >(log_trace)
+                    sed_ "/auth[^=]*=/!s/$old/$new/g" "$odir/${alt_files[i]}" >> "$ndir/${alt_files[i]}"
                     if [ -f "$ndir/${alt_files[i]}" ];then
                         bundle echo "$(rpf; format_string "Successfully created poolfile $(C)"$ndir/${alt_files[i]}"$(N)" 3;N)"
                     fi
