@@ -42,7 +42,7 @@ packages_diff(){
     # what the old version has is taken over anyway, these are only added blindly if the needs of Nextcloud are not known
     (( ${#NC_NEED[@]} && ! ${#NC_NEED_UNKNOWN[@]} )) || x1+=(igbinary redis smbclient)
     if (( ${#NC_NEED[@]} )); then
-        mapfile -t needed < <(ext_packages_ "$pvn" "${!NC_NEED[@]}" | ${X[sed]} "s/^.* php$pvn-//" | ${X[sort]} -u)
+        mapfile -t needed < <(ext_packages_ "$pvn" "${!NC_NEED[@]}" | sed_ "s/^.* php$pvn-//" | ${X[sort]} -u)
         x1+=("${needed[@]}")
     fi
     x2=(common json opcache readline) # excludes, since installed as dependecy
@@ -59,7 +59,7 @@ packages_diff(){
         echo "${SAPI[$sapi]/@VER@/$pvn}"
     done < <(${X[comm]} -23 <(p_sort $(${X[phpquery]} -v $pvo -S)) <(p_sort $(${X[phpquery]} -v $pvn -S)))
     # all other packages but sapi
-    mapfile -t wanted < <(${X[comm]} -23 <(pdiff_inst "$pvo" "${x1[@]}" "${eia[@]}") <(pdiff_inst "$pvn" "${x2[@]}") | ${X[sed]} "s/php/php$pvn/; /^php$pvn\$/d")
+    mapfile -t wanted < <(${X[comm]} -23 <(pdiff_inst "$pvo" "${x1[@]}" "${eia[@]}") <(pdiff_inst "$pvn" "${x2[@]}") | sed_ "s/php/php$pvn/; /^php$pvn\$/d")
     (( ${#wanted[@]} )) || return 0
     mapfile -t candidates < <(apt_candidates_ "${wanted[@]}")
     # one simulation for all of them is enough, only if it fails each one is tried

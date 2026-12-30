@@ -513,9 +513,9 @@ OPTS
             return 1
             ;;
         comment)
-            haul echo "${X[sed]} -E -i '$(comment_out_expr_ "$n" "as chosen by the admin")' '$file'"
-            ${X[sed]} -E -i "$(comment_out_expr_ "$n" "as chosen by the admin")" "$file"
-            echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "$(comment_out_expr_ 1 "as chosen by the admin" "$(lG)" "$(dG)")" <<<"$raw")$(N)"
+            haul echo "sed_ '$(comment_out_expr_ "$n" "as chosen by the admin")' '$file' -i"
+            sed_ "$(comment_out_expr_ "$n" "as chosen by the admin")" "$file" -i
+            echo "$(bGbg)FIX:$(N) $(dG)$(sed_ "$(comment_out_expr_ 1 "as chosen by the admin" "$(lG)" "$(dG)")" "$raw" -s)$(N)"
             return 0
             ;;
         enter)
@@ -537,13 +537,13 @@ OPTS
     else
         pat="=([[:space:]]*)$w"
     fi
-    haul echo "${X[sed]} -E -i '${n}s/$pat/=\\1$value/' '$file'"
-    ${X[sed]} -E -i "${n}s/$pat/=\\1$value/" "$file"
+    haul echo "sed_ '${n}s/$pat/=\\1$value/' '$file' -i"
+    sed_ "${n}s/$pat/=\\1$value/" "$file" -i
     # where only quotes are added, only the quotes are the change
     if [ "$value" = "\"$w\"" ]; then
-        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/=\\1$(lG)\"$(dG)$w$(lG)\"$(dG)/" <<<"$raw")$(N)"
+        echo "$(bGbg)FIX:$(N) $(dG)$(sed_ "s/$pat/=\\1$(lG)\"$(dG)$w$(lG)\"$(dG)/" "$raw" -s)$(N)"
     else
-        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/=\\1$(lG)$value$(dG)/" <<<"$raw")$(N)"
+        echo "$(bGbg)FIX:$(N) $(dG)$(sed_ "s/$pat/=\\1$(lG)$value$(dG)/" "$raw" -s)$(N)"
     fi
 }
 
@@ -647,8 +647,8 @@ check_scanner_words(){
                 if [ "$class" = "zero" ]; then
                     infstr+=" The fix writes $(C)0$(W), which PHP reads the same way, so nothing changes in effect."
                     pat="=([[:space:]]*).$w."
-                    echo "${X[sed]} -E -i '${n}s/$pat/=\\10/' '$file'" >>"$xtmp"
-                    fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)0$(dG)/" <<<"$raw")"
+                    echo "sed_ '${n}s/$pat/=\\10/' '$file' -i" >>"$xtmp"
+                    fixed="$(sed_ "s/$pat/=\\1$(lG)0$(dG)/" "$raw" -s)"
                 else
                     infstr+=" Which value is meant cannot be told from the line, so you choose it below."
                 fi
@@ -661,34 +661,34 @@ check_scanner_words(){
                     *)
                         infstr="$(Y)$key$(W) accepts numeric strings only $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). The text $(C)$q$w$q$(W) is rejected with a warning, and PHP uses the default instead, in a pool file the value of the .ini files. The fix comments the line out, which has the same effect without the warning, unless another file sets $(Y)$key$(W) as well."
                 esac
-                echo "${X[sed]} -E -i '$(comment_out_expr_ "$n" "due to an invalid value")' '$file'" >>"$xtmp"
-                fixed="$(${X[sed]} -E "$(comment_out_expr_ 1 "due to an invalid value" "$(lG)" "$(dG)")" <<<"$raw")"
+                echo "sed_ '$(comment_out_expr_ "$n" "due to an invalid value")' '$file' -i" >>"$xtmp"
+                fixed="$(sed_ "$(comment_out_expr_ 1 "due to an invalid value" "$(lG)" "$(dG)")" "$raw" -s)"
                 ;;
             quote)
                 case "$key" in
                     session.cookie_samesite)
                         infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty $(Y)$key$(W), PHP sends no SameSite attribute at all, not SameSite=None $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For SameSite=None the value must be quoted, and browsers expect the Secure attribute with it, so $(Y)session.cookie_secure$(W) must be 1 as well. Quoting it sends SameSite=None from then on, which changes the behaviour of the session cookie. The fix writes $(C)\"None\"$(W)."
                         pat="=([[:space:]]*)$w"
-                        echo "${X[sed]} -E -i '${n}s/$pat/=\\1\"None\"/' '$file'" >>"$qtmp"
+                        echo "sed_ '${n}s/$pat/=\\1\"None\"/' '$file' -i" >>"$qtmp"
                         # only the quotes are added, the word is changed as well only if its case differs
                         if [ "$w" = "None" ]; then
                             wcol="$(dG)"
                         else
                             wcol="$(lG)"
                         fi
-                        fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)\"${wcol}None$(lG)\"$(dG)/" <<<"$raw")"
+                        fixed="$(sed_ "s/$pat/=\\1$(lG)\"${wcol}None$(lG)\"$(dG)/" "$raw" -s)"
                         ;;
                     mbstring.substitute_character)
                         infstr="Without quotes, $(C)$w$(W) is one of the words the INI scanner turns into an empty value. With an empty value, $(Y)$key$(W) keeps the current substitute character (by default ?) instead of switching to the mode none, which drops invalid characters $(GRAY)(php-src $pv: ${ihandler["$key"]} in ${isrc["$key"]})$(W). For the mode none the value must be quoted. The fix writes $(C)\"none\"$(W)."
                         pat="=([[:space:]]*)$w"
-                        echo "${X[sed]} -E -i '${n}s/$pat/=\\1\"none\"/' '$file'" >>"$qtmp"
+                        echo "sed_ '${n}s/$pat/=\\1\"none\"/' '$file' -i" >>"$qtmp"
                         # only the quotes are added, the word is changed as well only if its case differs
                         if [ "$w" = "none" ]; then
                             wcol="$(dG)"
                         else
                             wcol="$(lG)"
                         fi
-                        fixed="$(${X[sed]} -E "s/$pat/=\\1$(lG)\"${wcol}none$(lG)\"$(dG)/" <<<"$raw")"
+                        fixed="$(sed_ "s/$pat/=\\1$(lG)\"${wcol}none$(lG)\"$(dG)/" "$raw" -s)"
                 esac
         esac
         echo "$(es6; W; format_string "$infstr" 6; N)" >>"$btmp"
@@ -747,7 +747,7 @@ check_scanner_words(){
         # a full separator between the groups, the light line only between the findings of one group
         if (( groups++ )); then
             separator
-            bundle echo "$(${X[sed]} 1d "$qinf")"
+            bundle echo "$(sed_ 1d "$qinf")"
         else
             bundle cat "$qinf"
         fi
@@ -892,8 +892,8 @@ check_jit_buffer(){
         IFS=$'\t' read -r file n raw <<<"$finding"
         echo -e "\n   - $(O)Line $(C)$n$(O) in $(C)$file$(O):$(N)" >>"$itmp"
         echo "$(Rbg)IS :$(N) $(R)$raw$(N)" >>"$itmp"
-        echo "$(bGbg)FIX:$(N) $(dG)$(${X[sed]} -E "s/$pat/\\1$(lG)$size$(dG)/" <<<"$raw")$(N)" >>"$itmp"
-        echo "${X[sed]} -E -i '${n}s/$pat/\\1$size/' '$file'" >>"$xtmp"
+        echo "$(bGbg)FIX:$(N) $(dG)$(sed_ "s/$pat/\\1$(lG)$size$(dG)/" "$raw" -s)$(N)" >>"$itmp"
+        echo "sed_ '${n}s/$pat/\\1$size/' '$file' -i" >>"$xtmp"
     done
     echo "$(ipfl; format_string "$infstr" 6; N)" >>"$itmp"
     if (( ${#findings[@]} > 1 )); then
@@ -1239,7 +1239,7 @@ ext_config_fix(){
                     if ask "$(qpf)Do you want to write $(Y)$key=$val$(N) into $(C)$ext_ini$(N)$infstr1" "$YES"; then
                         append_line_ "$key=$val" "$ext_ini"
                         for php_ini in "${inifiles1_[@]}"; do
-                            ${X[sed]} -i "/^\s*${key//./\\.}\s*=/d" "$php_ini"
+                            sed_ "/^\s*${key//./\\.}\s*=/d" "$php_ini" -i
                         done
                         if ! ${X[grep]} -qsxF -e "$key=$val" "$ext_ini"; then
                             something_went_wrong
