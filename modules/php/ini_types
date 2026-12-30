@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${INI_TYPES_BASHLIB:-_} && return
-INI_TYPES_BASHLIB=:
+${PHP_INI_TYPES_BASHLIB:-_} && return
+PHP_INI_TYPES_BASHLIB=:
 
 . <(lrequire data)
 
