@@ -446,8 +446,8 @@ list_installed(){
 #    if ! ${bool[quiet]} && ${B[supported]}; then
     f
     if ${bool[lonly]:-_}; then
-        # the script goes on with the tasks itself
-        include_nc_task
+        # the script goes on with the tasks itself, packages_diff takes the extensions Nextcloud needs into account
+        include_nc_task && populate_nc_need_
         return 0
     fi
     ${bool[only]:-_} && exit 0 || anykey
@@ -465,6 +465,8 @@ list_installed(){
         change_sapi
         remove_dependency_packages
         remove_meta_packages
+        # before check_config, which then also checks the ini files of the new extensions
+        add_missing_exts
         kill_spinner keep
         cursor_ hide
         spinner C " . check_config() searching known configuration errors ." &

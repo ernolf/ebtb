@@ -33,12 +33,18 @@ pdiff_inst(){
 packages_diff(){
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     local pvo pvn pkgmod pkg sapi px
-    local -a eia x1 x2
+    local -a eia x1 x2 needed
     local -i i
     pvo="$1" pvn="$2"
     local -n C4EIBY4_pvo="C4EIBY4_${pvo//./}"
     # baseline modules vs. new-php defaults
-    x1=(apcu bcmath bz2 curl gd gmp igbinary intl mbstring redis smbclient xml zip) # TODO: igbinary, redis and smbclient should be detected in a smarter way
+    x1=(apcu bcmath bz2 curl gd gmp intl mbstring xml zip)
+    # what the old version has is taken over anyway, these are only added blindly if the needs of Nextcloud are not known
+    (( ${#NC_NEED[@]} && ! ${#NC_NEED_UNKNOWN[@]} )) || x1+=(igbinary redis smbclient)
+    if (( ${#NC_NEED[@]} )); then
+        mapfile -t needed < <(ext_packages_ "$pvn" "${!NC_NEED[@]}" | ${X[sed]} "s/^.* php$pvn-//" | ${X[sort]} -u)
+        x1+=("${needed[@]}")
+    fi
     x2=(common json opcache readline) # excludes, since installed as dependecy
     # collect admin-installed module names
     if (( ${#EXTS_ADMIN[@]} )); then

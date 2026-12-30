@@ -270,6 +270,17 @@ apt_available(){
         $1 == "Candidate:" && $2 != installed && $2 != "(none)" {print pkg "/" $2}'
 }
 
+# print what the installation of the given packages would do: "new/<package>", "update/<package>" or "remove/<package>".
+# Returns 1 if apt cannot install them
+apt_install_effects_(){
+    required_args 1 "$@"
+    local plan
+    plan="$(${X[apt-get]} -s -q --ignore-hold --allow-change-held-packages --no-install-recommends install "$@" 2> >(log_trace))" || return 1
+    ${X[gawk]} '
+        $1 == "Inst" {print ($3 ~ /^\[/ ? "update/" : "new/") $2}
+        $1 == "Remv" {print "remove/" $2}' <<< "$plan"
+}
+
 # print what else the update of the given packages would do: "new/<package>" or "remove/<package>"
 apt_upgrade_side_effects_(){
     required_args 1 "$@"

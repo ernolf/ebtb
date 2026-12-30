@@ -1,0 +1,179 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${TASKS_MISSING_EXTS_BASHLIB:-_} && return
+TASKS_MISSING_EXTS_BASHLIB=:
+
+. <(lrequire php-updater/tasks.d/include_nc)
+
+# print the php versions the Nextcloud installations run with: the default version (cron and occ) and those of the webservers
+nc_php_versions_(){
+    local -a used
+    mapfile -t used < <(
+        echo "${PHP[v]}"
+        fpm_nc_servers_ | ${X[gawk]} -F'\t' '$3 != "-" {print $3}'
+        for pv in "${!SAPI_A2[@]}"; do [[ ${SAPI_A2[$pv]} == a ]] && echo "$pv"; done
+    )
+    ${X[phpquery]} -V | ${X[grep]} -Fxf <(printf '%s\n' "${used[@]}") | ${X[sort]} -V
+}
+
+# print one line for each Nextcloud that needs extension $1 with the reasons
+nc_need_text_(){
+    required_args 1 "$@"
+    nc_need_ "$1" | ${X[gawk]} -F'\t' -v ext="$1" '
+        !($2 in level) {level[$2] = $1; dirs[++n] = $2}
+        {why[$2] = why[$2] (why[$2] ? ", " : "") ($1 == "app" ? "app " $3 : $3 ~ /^(dbtype|memcache\.)/ ? $3 " in config.php" : $3)}
+        END {for (d = 1; d <= n; d++) print ext ": " (level[dirs[d]] == "recommended" ? "recommended for" : "needed by") " Nextcloud in " dirs[d] " (" why[dirs[d]] ")"}'
+}
+
+# show the reasons for the extensions $@
+show_nc_need_(){
+    required_args 1 "$@"
+    local ext line
+    local -a reasons
+    for ext in "$@"; do
+        mapfile -t reasons < <(nc_need_text_ "$ext")
+        for line in "${reasons[@]}"; do
+            bundle echo "$(es3; dY; format_string "- $line" 5; N)"
+        done
+    done
+}
+
+# print "extension sapi" for each extension the Nextcloud installations need that php version $1 does not load.
+# Returns 1 if the loaded extensions of a sapi cannot be determined
+nc_missing_exts_(){
+    required_args 1 "$@"
+    local sapi ext loaded
+    local -i ret=0
+    for sapi in $(${X[phpquery]} -v "$1" -S); do
+        [[ $sapi == @(cli|fpm|apache2) ]] || continue
+        if ! loaded=" $(loaded_exts_ "$1" "$sapi" | ${X[tr]} '\n' ' ')" || [[ $loaded != *' core '* ]]; then
+            mh "$(fn_ln) php$1 $sapi: the loaded extensions cannot be determined"
+            ret=1
+            continue
+        fi
+        for ext in $(p_sort "${!NC_NEED[@]}"); do
+            # only used on the command line
+            [[ $ext == @(pcntl|phar) && $sapi != cli ]] && continue
+            [[ $loaded == *" $ext "* ]] || echo "$ext $sapi"
+        done
+    done
+    return $ret
+}
+
+# offer php version $1 the extensions the Nextcloud installations need. Returns 1 if there was nothing to report
+add_missing_exts_(){
+    required_args 1 "$@"
+    local pv line ext pkg sapi effects plu
+    local -a missing disabled broken absent changed sapis exts still
+    local -A in_sapis pkg_of exts_of
+    pv="$1"
+    cursor_ hide
+    spinner C " . searching extensions your Nextcloud needs in php$pv ." &
+    mapfile -t missing < <(nc_missing_exts_ "$pv")
+    for line in "${missing[@]}"; do
+        in_sapis[${line% *}]+="${line#* } "
+    done
+    if (( ! ${#in_sapis[@]} )); then
+        kill_spinner keep
+        mh "$(fn_ln) php$pv: no extension is missing"
+        return 1
+    fi
+    mapfile -t exts < <(p_sort "${!in_sapis[@]}")
+    mapfile -t missing < <(ext_packages_ "$pv" "${exts[@]}")
+    for line in "${missing[@]}"; do
+        pkg_of[${line% *}]="${line#* }"
+    done
+    for ext in "${exts[@]}"; do
+        pkg="${pkg_of[$ext]:-}"
+        if [[ -f /etc/php/$pv/mods-available/$ext.ini && -f $(extension_dir_of_ "$pv")/$ext.so ]]; then
+            disabled+=("$ext")
+        elif [[ -z $pkg ]]; then
+            absent+=("$ext")
+        elif [[ $(q2 ${X[dpkg-query]} -W -f '${db:Status-Status}' "$pkg") == installed ]]; then
+            broken+=("$ext")
+        else
+            exts_of[$pkg]+="$ext "
+        fi
+    done
+    kill_spinner
+    mh "$(fn_ln) php$pv: disabled: ${disabled[*]:-none}; packages: ${!exts_of[*]}; no package: ${absent[*]:-none}; package installed, but not loaded: ${broken[*]:-none}"
+
+    for ext in "${disabled[@]}"; do
+        read -ra sapis <<< "${in_sapis[$ext]}"
+        bundle echo "$(xpf; format_string "The extension $(O)$ext$(N) is installed, but not enabled in php$pv for $(listify_ C N "${sapis[@]}"):" 3; N)"
+        show_nc_need_ "$ext"
+        ask "$(qpf)Do you want to enable $(C)$ext$(N) in php$pv for $(listify_ C N "${sapis[@]}")" "$YES" || continue
+        for sapi in "${sapis[@]}"; do
+            ${X[phpenmod]} -v "$pv" -s "$sapi" "$ext" &> >(log_trace)
+        done
+        changed+=("$ext")
+    done
+    # a package restarts the services itself
+    if (( ${#changed[@]} )); then
+        [[ " ${in_sapis[*]} " == *' fpm '* ]] && ${X[systemctl]} restart php$pv-fpm &> >(log_trace)
+        [[ " ${in_sapis[*]} " == *' apache2 '* ]] && ${X[systemctl]} restart apache2 &> >(log_trace)
+    fi
+
+    (( ${#exts_of[@]} )) && apt_need_update
+    for pkg in $(p_sort "${!exts_of[@]}"); do
+        read -ra exts <<< "${exts_of[$pkg]}"
+        (( ${#exts[@]} == 1 )) && plu='' || plu='s'
+        bundle echo "$(xpf; format_string "The package $(O)$pkg$(N) with the extension$plu $(listify_ C N "${exts[@]}") is not installed:" 3; N)"
+        show_nc_need_ "${exts[@]}"
+        if ! effects="$(apt_install_effects_ "$pkg")"; then
+            bundle echo "$(es3; O; format_string "The package manager cannot install $pkg at present, the reason is in the log." 3; N)"
+            continue
+        elif [[ $effects == *remove/* ]]; then
+            bundle echo "$(es3; O; format_string "It is not offered, because the installation would remove other packages: $(listify_ C O $(${X[sed]} -n 's/^remove\///p' <<< "$effects"))" 3; N)"
+            continue
+        fi
+        [[ $effects == *update/* ]] && bundle echo "$(es3; format_string "The installation also updates: $(listify_ C N $(${X[sed]} -n 's/^update\///p' <<< "$effects"))" 3; N)"
+        ask "$(qpf)Do you want to install the package $(C)$pkg$(N)" "$YES" || continue
+        apt_ install --yes "$pkg"
+        changed+=("${exts[@]}")
+    done
+
+    for ext in "${absent[@]}"; do
+        bundle echo "$(xpf; format_string "Your package sources have no package for php$pv with the extension $(O)$ext$(N):" 3; N)"
+        show_nc_need_ "$ext"
+    done
+    for ext in "${broken[@]}"; do
+        bundle echo "$(xpf; format_string "The package $(C)${pkg_of[$ext]}$(N) is installed, but its extension $(O)$ext$(N) is incomplete, $(C)/etc/php/$pv/mods-available/$ext.ini$(N) or the module itself is missing:" 3; N)"
+        show_nc_need_ "$ext"
+    done
+    if [[ -n ${in_sapis[memcached]:-} ]] && ${X[grep]} -qx memcache < <(loaded_exts_ "$pv" cli); then
+        bundle echo "$(es3; format_string "The installed extension $(C)memcache$(N) is a different one, Nextcloud cannot use it instead of $(C)memcached$(N)." 3; N)"
+    fi
+
+    if (( ${#changed[@]} )); then
+        mapfile -t missing < <(nc_missing_exts_ "$pv")
+        for ext in "${changed[@]}"; do
+            [[ " ${missing[*]}" == *" $ext "* ]] && still+=("$ext")
+        done
+        if (( ${#still[@]} )); then
+            bundle echo "$(xpf; O; format_string "php$pv still does not load $(listify_ C O "${still[@]}")." 3; N)"
+        else
+            bundle echo "$(pf; lG; format_string "php$pv now loads $(listify_ C lG "${changed[@]}")." 3; N)"
+        fi
+    fi
+}
+
+# offer the missing extensions for each php version the Nextcloud installations run with
+add_missing_exts(){
+    local pv
+    local -a versions
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
+    populate_nc_need_
+    mapfile -t versions < <(nc_php_versions_)
+    for pv in "${versions[@]}"; do
+        add_missing_exts_ "$pv" && anykey
+    done
+    return 0
+}
