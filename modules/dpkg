@@ -258,7 +258,16 @@ apt_exist(){
 # this is absolute overkill and slow:
 #    ${X[apt-get]} -qqs install "$1" 2>&1 | ${X[grep]} -Eqs "(has no installation candidate|Unable to locate package)" && return 1
 # TODO 2 <--
-    q0 ${X[apt-get]} -qqs install "$1"
+    # the same options as apt_, or a package on hold makes a package look as if it could not be installed
+    q0 apt_install_effects_ "$1"
+}
+
+# print those of the given packages that have a candidate in the package sources
+apt_candidates_(){
+    required_args 1 "$@"
+    q2 ${X[apt-cache]} policy "$@" | ${X[gawk]} '
+        /^[^ ]/ {pkg = $1; sub(/(:[a-z0-9]+)?:$/, "", pkg)}
+        $1 == "Candidate:" && $2 != "(none)" {print pkg}'
 }
 
 # print "<package>/<new version>" for each of the given installed packages with an update
@@ -275,7 +284,11 @@ apt_available(){
 apt_install_effects_(){
     required_args 1 "$@"
     local plan
-    plan="$(${X[apt-get]} -s -q --ignore-hold --allow-change-held-packages --no-install-recommends install "$@" 2> >(log_trace))" || return 1
+    plan="$(${X[apt-get]} -s -q --ignore-hold --allow-change-held-packages --no-install-recommends install "$@" 2>&1)" || {
+        # apt names the reason on stdout, in indented lines. For several packages it would only repeat what the single ones tell
+        (( $# > 1 )) || mh "$(fn_ln) $1: $(${X[gawk]} '/^ |^E:/ {$1 = $1; printf "%s; ", $0}' <<< "$plan")"
+        return 1
+    }
     ${X[gawk]} '
         $1 == "Inst" {print ($3 ~ /^\[/ ? "update/" : "new/") $2}
         $1 == "Remv" {print "remove/" $2}' <<< "$plan"
