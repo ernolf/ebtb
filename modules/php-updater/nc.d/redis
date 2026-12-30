@@ -10,7 +10,7 @@ __license__
 ${NC_REDIS_BASHLIB:-_} && return
 NC_REDIS_BASHLIB=:
 
-# The connection of Nextcloud to Redis. The ini values of the extension belong to the case redis in ext_config_fix().
+# The connection of Nextcloud to Redis and who else has access to that Redis. The ini values of the extension belong to the case redis in ext_config_fix().
 
 . <(lrequire php/fpm)
 . <(lrequire php-updater/nc.d/include_nc)
@@ -96,10 +96,232 @@ redis_socket_group_(){
     echo "$group"
 }
 
-# check for each Nextcloud that uses Redis, whether php can reach it with the values of config.php
+# print the services to restart, so that php running as user $1 gets a new group. $2… are lines of nc_php_users_
+nc_php_services_(){
+    required_args 2 "$@"
+    local user
+    user="$1"
+    shift
+    # cron and occ start a new process each time
+    printf '%s\n' "$@" | ${X[gawk]} -F'\t' -v user="$user" '$2 == user && $3 ~ /^fpm pool/ {print "php" $1 "-fpm"} $2 == user && $3 == "apache2" {print $3}' | ${X[sort]} -u
+}
+
+# print the Redis on this host that listens on $1, a unix socket or <host>:<port>: <pid> TAB <user> TAB <group> TAB <socket>.
+# Returns 1 if there is none, such as one on another host or in a container
+redis_server_(){
+    required_args 1 "$@"
+    local line pid
+    local -a lines
+    mapfile -t lines < <(${X[ss]} -lnxtp | ${X[gawk]} 'match($0, /"(redis|valkey)-server",pid=([0-9]+)/, m) {print m[2] "\t" $5}')
+    for line in "${lines[@]}"; do
+        pid="${line%%$'\t'*}" line="${line#*$'\t'}"
+        fpm_socket_match_ "$line" "$1" || continue
+        printf '%s\t%s\t%s\t%s\n' "$pid" "$(${X[ps]} -o user:64= -p "$pid" | ${X[tr]} -d ' ')" "$(${X[ps]} -o group:64= -p "$pid" | ${X[tr]} -d ' ')" "$line"
+        return 0
+    done
+    return 1
+}
+
+# print the value of the directive $2 in the configuration $1 of Redis, the last one applies. Returns 1 if it is not set
+redis_conf_value_(){
+    required_args 2 "$@"
+    ${X[gawk]} -v name="$2" 'tolower($1) == name {value = $2; found = 1} END {gsub(/["\047]/, "", value); if (found) print value; exit !found}' "$1"
+}
+
+# print the configuration file of the Redis with the process id $1 that listens on $2
+redis_conf_file_(){
+    required_args 2 "$@"
+    local unit file value
+    local -a files
+    unit="$(${X[ps]} -o unit= -p "$1")"
+    # a unit made from an init script does not name the file
+    mapfile -t files < <(q2 ${X[systemctl]} show -p ExecStart --value "${unit:--}" | ${X[grep]} -oE '/[^ ;]+\.conf')
+    for file in "${files[@]}" /etc/redis/*.conf /etc/valkey/*.conf; do
+        [[ -f $file ]] || continue
+        if [[ $2 == /* ]]; then
+            value="$(redis_conf_value_ "$file" unixsocket)" && [[ $value -ef $2 ]] || continue
+        else
+            value="$(redis_conf_value_ "$file" port)" || value=6379
+            [[ "${2##*:}" == @("$value"|"$(redis_conf_value_ "$file" tls-port)") ]] || continue
+        fi
+        echo "$file"
+        return 0
+    done
+    return 1
+}
+
+# the configuration of Redis can contain passwords: offer to take the access to file $1 from everyone else.
+# $2 and $3 are the user and the group Redis runs as. Returns 1 if there was nothing to report
+check_redis_conf_mode_(){
+    required_args 3 "$@"
+    local mode owner group question
+    IFS=' ' read -r mode owner group <<< "$(${X[stat]} -L -c '%a %U %G' "$1")"
+    (( 0$mode & 07 )) || return 1
+    bundle echo "$(xpf; format_string "Every user of this server has access to the configuration of Redis $(O)$1$(N) (owner $owner, group $group, mode $(O)$mode$(N)). It can contain the password of Redis." 3; N)"
+    question="the mode $(Y)640$(N)"
+    # without the group Redis itself could no longer read it
+    [[ $owner == "$2" || $group == "$3" ]] || question="the group $(Y)$3$(N) and $question"
+    if ! ask "$(qpf)Do you want to set $question for $(C)$1$(N)" "$YES"; then
+        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+        return 0
+    fi
+    [[ $owner == "$2" || $group == "$3" ]] || ${X[chown]} ":$3" "$1" &> >(log_trace)
+    ${X[chmod]} 640 "$1" &> >(log_trace)
+    if ${X[sudo]} -u "$2" ${X[test]} -r "$1" && [[ "$(${X[stat]} -L -c %a "$1")" == 640 ]]; then
+        bundle echo "$(rpf; lG)$1 is now only accessible for its owner and its group."; N
+    else
+        ${X[chown]} "$owner:$group" "$1" &> >(log_trace)
+        ${X[chmod]} "$mode" "$1" &> >(log_trace)
+        something_went_wrong "Redis could not read $1 any more, the previous owner, group and mode are restored."
+    fi
+    return 0
+}
+
+# write unixsocketperm $2 into the configuration $1 of Redis
+redis_set_socketperm_(){
+    required_args 2 "$@"
+    redis_conf_value_ "$1" unixsocketperm >$NUL && sed_ "s/^(\s*unixsocketperm\s+).*/\1$2/I" "$1" -i
+    # an included file can set it too, the last one applies
+    if [[ "$(redis_conf_value_ "$1" unixsocketperm)" != "$2" ]] || ${X[grep]} -Eqi '^\s*include\s' "$1"; then
+        printf '\nunixsocketperm %s\n' "$2" >> "$1"
+    fi
+}
+
+# a unix socket everyone may write to gives every user of the server access to all data in Redis: offer to restrict it to the group.
+# $1 socket, $2 configuration of Redis, $3… lines of nc_php_users_ with the directory of the Nextcloud in front.
+# Returns 1 if there was nothing to report
+check_redis_socket_mode_(){
+    required_args 3 "$@"
+    local socket conf mode group perm was backup line dir version user part service failed text
+    local -a lines users services
+    local -A before
+    socket="$1" conf="$2"
+    shift 2
+    lines=("$@")
+    IFS=' ' read -r mode group <<< "$(${X[stat]} -L -c '%a %G' "$socket")"
+    perm="$(redis_conf_value_ "$conf" unixsocketperm)" || perm='not set'
+    was="$perm"
+    # one that is only corrected at the socket comes back with the next start of Redis
+    [[ $perm =~ ^[0-7]+$ ]] || perm=0
+    (( 0$mode & 02 || 0$perm & 02 )) || return 1
+    text="Every user of this server has access to all data in Redis: the socket $(C)$socket$(N) has the mode $(O)$mode$(N)"
+    (( 0$perm )) && text+=", $(O)unixsocketperm $perm$(N) is set in $(C)$conf$(N)"
+    bundle echo "$(xpf; format_string "$text. It should only be accessible for the group." 3; N)"
+    if [[ $group == @(root|UNKNOWN) ]]; then
+        bundle echo "$(es3; format_string "This cannot be changed here, because the group of the socket is $(O)$group$(N). Redis should run as a user and a group of its own." 3; N)"
+        return 0
+    fi
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r dir version user part <<< "$line"
+        if [[ $user == UNKNOWN ]]; then
+            bundle echo "$(es3; format_string "This cannot be changed here, because the user of $(O)$part$(N) (php$version) is not known, it could lose the access." 3; N)"
+            return 0
+        fi
+        [[ -n ${before[$dir$'\t'$version$'\t'$user]:-} ]] || before[$dir$'\t'$version$'\t'$user]="$(nc_redis_connect_ "$dir" "$version" "$user")"
+        [[ $user != root && " ${users[*]} " != *" $user "* && " $(${X[id]} -nG "$user") " != *" $group "* ]] && users+=("$user")
+    done
+    text=''
+    if (( ${#users[@]} )); then
+        text=" and add the user $(listify_ Y N "${users[@]}") to the group $(Y)$group$(N)"
+        for user in "${users[@]}"; do
+            mapfile -t -O "${#services[@]}" services < <(nc_php_services_ "$user" "${lines[@]#*$'\t'}")
+        done
+        mapfile -t services < <(printf '%s\n' "${services[@]}" | ${X[grep]} . | ${X[sort]} -u)
+    fi
+    line="Other applications on this server that use this Redis need a user in the group $(C)$group$(N) as well."
+    (( ${#services[@]} )) && line+=" $(listify_ C N "${services[@]}") will be restarted."
+    bundle echo "$(es3; format_string "$line" 3; N)"
+    if ! ask "$(qpf)Do you want to write $(Y)unixsocketperm 770$(N) into $(C)$conf$(N), set this mode for the socket$text" "$YES"; then
+        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+        return 0
+    fi
+    # the group first, so that php never loses the access
+    for user in "${users[@]}"; do ${X[usermod]} -aG "$group" "$user" &> >(log_trace); done
+    for service in "${services[@]}"; do ${X[systemctl]} restart "$service" &> >(log_trace); done
+    backup="$(tf)"
+    ${X[cat]} "$conf" > "$backup"
+    redis_set_socketperm_ "$conf" 770
+    # Redis sets the mode only when it starts, a restart could lose data
+    ${X[chmod]} 770 "$socket" &> >(log_trace)
+    for line in "${!before[@]}"; do
+        IFS=$'\t' read -r dir version user <<< "$line"
+        [[ ${before[$line]} != ok || "$(nc_redis_connect_ "$dir" "$version" "$user")" == ok ]] || failed+="${failed:+, }php$version as user $user"
+    done
+    if [[ -z $failed && "$(${X[stat]} -L -c %a "$socket")" == 770 && "$(redis_conf_value_ "$conf" unixsocketperm)" == 770 ]]; then
+        mh "$(fn_ln) $socket: mode $mode -> 770, $conf: unixsocketperm $was -> 770, new in group $group: ${users[*]:-none}, restarted: ${services[*]:-none}"
+        bundle echo "$(rpf; lG)The socket is now only accessible for the group $group, Nextcloud still reaches Redis."; N
+    else
+        # written into the same file, so owner and mode stay
+        ${X[cat]} "$backup" > "$conf"
+        ${X[chmod]} "$mode" "$socket" &> >(log_trace)
+        something_went_wrong "the previous mode of the socket and the previous configuration of Redis are restored.${failed:+ Without access to Redis were: $failed.}"
+    fi
+    # it can contain the password of Redis
+    ${X[rm]} -f -- "$backup"
+    return 0
+}
+
+# Redis without a password that accepts connections from other hosts. $1 pid, $2 configuration. Returns 1 if there was nothing to report
+check_redis_network_(){
+    required_args 2 "$@"
+    local listen address
+    # protected mode, the default, refuses other hosts as long as there is no password
+    [[ "$(redis_conf_value_ "$2" protected-mode)" == no ]] || return 1
+    # with an include or an acl file a password can be set there
+    ${X[grep]} -Eqi '^\s*(requirepass\s+[^"[:space:]]|requirepass\s+"[^"]|user\s|aclfile\s|include\s)' "$2" && return 1
+    for address in $(${X[ss]} -lntp | ${X[gawk]} -v pid="pid=$1," 'index($0, pid) {print $4}'); do
+        [[ $address == @(127.*|'[::1]'*) ]] || listen+="${listen:+, }$address"
+    done
+    [[ -n $listen ]] || return 1
+    bundle echo "$(xpf; format_string "Redis accepts connections from other hosts without a password ($(O)$listen$(N)). Everyone who reaches this server over the network can read and change all data in it. In $(C)$2$(N), $(C)protected-mode$(N) is turned off and $(C)requirepass$(N) is not set. If only this server uses Redis, $(C)bind$(N) should only contain 127.0.0.1 and ::1." 3; N)"
+}
+
+# check the access to each Redis on this host. $@ are lines of nc_php_users_ with the socket Nextcloud uses and its directory in front
+check_redis_servers_(){
+    local line rest socket pid user group listen conf
+    local -a pids users
+    local -A infos lines
+    local -i shown
+    for line in "$@"; do
+        socket="${line%%$'\t'*}"
+        [[ -n ${infos[$socket]:-} ]] || infos[$socket]="$(redis_server_ "$socket")" || infos[$socket]='-'
+        IFS=$'\t' read -r pid rest <<< "${infos[$socket]}"
+        if [[ $pid == '-' ]]; then
+            [[ -n ${lines[$socket]:-} ]] || mh "$(fn_ln) $socket: no Redis on this host, not checked"
+            lines[$socket]=:
+            continue
+        fi
+        # the same Redis can be reached through several names, and through a socket and a port
+        [[ " ${pids[*]} " == *" $pid "* ]] || pids+=("$pid")
+        [[ $socket == /* ]] && lines[$pid]+="${line#*$'\t'}"$'\n'
+        [[ -n ${infos[$pid]:-} && $socket != /* ]] || infos[$pid]="$rest"
+    done
+    for pid in "${pids[@]}"; do
+        shown=0
+        IFS=$'\t' read -r user group listen <<< "${infos[$pid]}"
+        if ! conf="$(redis_conf_file_ "$pid" "$listen")"; then
+            mh "$(fn_ln) $listen: configuration of this Redis not found, not checked"
+            continue
+        fi
+        check_redis_conf_mode_ "$conf" "$user" "$group" && shown=1
+        if [[ -n ${lines[$pid]:-} ]]; then
+            mapfile -t users <<< "${lines[$pid]%$'\n'}"
+            check_redis_socket_mode_ "$listen" "$conf" "${users[@]}" && shown=1
+        fi
+        check_redis_network_ "$pid" "$conf" && shown=1
+        if (( shown )); then
+            anykey
+        else
+            mh "$(fn_ln) $listen, $conf: access is restricted"
+        fi
+    done
+    return 0
+}
+
+# check for each Nextcloud that uses Redis, whether php can reach it with the values of config.php, and who else can
 check_nc_redis(){
     local dir line version user part result socket group key text
-    local -a dirs lines services
+    local -a dirs lines services users servers
     local -A parts results
     local -i shown
     tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
@@ -110,7 +332,8 @@ check_nc_redis(){
         parts=() results=() shown=0
         cursor_ hide
         spinner C " . checking the connection to Redis for Nextcloud in $dir ." &
-        mapfile -t lines < <(nc_php_users_ "$dir")
+        mapfile -t users < <(nc_php_users_ "$dir")
+        lines=("${users[@]}")
         for line in "${lines[@]}"; do
             IFS=$'\t' read -r version user part <<< "$line"
             [[ $user != UNKNOWN ]] || { mh "$(fn_ln) $dir: php$version, $part: user not known"; continue; }
@@ -154,12 +377,11 @@ check_nc_redis(){
                 bundle echo "$(es3; format_string "The socket $(C)$socket$(N) is only for the group $(C)$group$(N), and the user $(O)$user$(N) does not belong to it. As a member, everything that runs as $user can use this Redis." 3; N)"
                 ask "$(qpf)Do you want to add the user $(C)$user$(N) to the group $(C)$group$(N)" "$YES" || continue
                 ${X[usermod]} -aG "$group" "$user" &> >(log_trace)
+                # running processes keep their groups
+                mapfile -t -O "${#services[@]}" services < <(nc_php_services_ "$user" "${users[@]}")
                 for key in "${lines[@]}"; do
                     [[ ${key#*$'\t'} == "$user" ]] || continue
                     version="${key%%$'\t'*}"
-                    # running processes keep their groups
-                    [[ ${parts[$key]} == *'fpm pool'* ]] && services+=("php$version-fpm")
-                    [[ ${parts[$key]} == *apache2* ]] && services+=(apache2)
                     results[$key]="$(nc_redis_connect_ "$dir" "$version" "$user")"
                     if [[ ${results[$key]} == ok ]]; then
                         bundle echo "$(rpf; lG; format_string "php$version as user $user now reaches Redis." 3; N)"
@@ -174,6 +396,10 @@ check_nc_redis(){
             done
         done
         (( shown )) && anykey
+        line="$(nc_conf_ "$dir" 'if has("redis.cluster") then empty else .redis // {} | (.host // "127.0.0.1") as $h
+            | if $h | startswith("/") then $h else ($h | ltrimstr("tls://")) as $n | (if $n | test("^[^\\[].*:.*:") then "[\($n)]" else $n end) + ":\(.port // 6379)" end end')"
+        [[ -n $line ]] && servers+=("${users[@]/#/$line$'\t'$dir$'\t'}")
     done
+    check_redis_servers_ "${servers[@]}"
     return 0
 }
