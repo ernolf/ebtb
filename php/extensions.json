@@ -1,0 +1,2399 @@
+{
+ "amqp": {
+  "packages": {
+   "5.6": "amqp",
+   "7.0": "amqp",
+   "7.1": "amqp",
+   "7.2": "amqp",
+   "7.3": "amqp",
+   "7.4": "amqp",
+   "8.0": "amqp",
+   "8.1": "amqp",
+   "8.2": "amqp",
+   "8.3": "amqp",
+   "8.4": "amqp",
+   "8.5": "amqp",
+   "8.6": "amqp"
+  }
+ },
+ "apc": {
+  "packages": {
+   "7.0": "apcu-bc",
+   "7.1": "apcu-bc",
+   "7.2": "apcu-bc",
+   "7.3": "apcu-bc",
+   "7.4": "apcu-bc"
+  }
+ },
+ "apcu": {
+  "packages": {
+   "5.6": "apcu",
+   "7.0": "apcu",
+   "7.1": "apcu",
+   "7.2": "apcu",
+   "7.3": "apcu",
+   "7.4": "apcu",
+   "8.0": "apcu",
+   "8.1": "apcu",
+   "8.2": "apcu",
+   "8.3": "apcu",
+   "8.4": "apcu",
+   "8.5": "apcu",
+   "8.6": "apcu"
+  }
+ },
+ "ast": {
+  "packages": {
+   "7.0": "ast",
+   "7.1": "ast",
+   "7.2": "ast",
+   "7.3": "ast",
+   "7.4": "ast",
+   "8.0": "ast",
+   "8.1": "ast",
+   "8.2": "ast",
+   "8.3": "ast",
+   "8.4": "ast",
+   "8.5": "ast",
+   "8.6": "ast"
+  }
+ },
+ "bcmath": {
+  "packages": {
+   "5.6": "bcmath",
+   "7.0": "bcmath",
+   "7.1": "bcmath",
+   "7.2": "bcmath",
+   "7.3": "bcmath",
+   "7.4": "bcmath",
+   "8.0": "bcmath",
+   "8.1": "bcmath",
+   "8.2": "bcmath",
+   "8.3": "bcmath",
+   "8.4": "bcmath",
+   "8.5": "bcmath",
+   "8.6": "bcmath"
+  }
+ },
+ "brotli": {
+  "packages": {
+   "7.0": "brotli",
+   "7.1": "brotli",
+   "7.2": "brotli",
+   "7.3": "brotli",
+   "7.4": "brotli",
+   "8.0": "brotli",
+   "8.1": "brotli",
+   "8.2": "brotli",
+   "8.3": "brotli",
+   "8.4": "brotli",
+   "8.5": "brotli",
+   "8.6": "brotli"
+  }
+ },
+ "bz2": {
+  "packages": {
+   "5.6": "bz2",
+   "7.0": "bz2",
+   "7.1": "bz2",
+   "7.2": "bz2",
+   "7.3": "bz2",
+   "7.4": "bz2",
+   "8.0": "bz2",
+   "8.1": "bz2",
+   "8.2": "bz2",
+   "8.3": "bz2",
+   "8.4": "bz2",
+   "8.5": "bz2",
+   "8.6": "bz2"
+  }
+ },
+ "calendar": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "core": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "couchbase": {
+  "source": "https://pecl.php.net/package/couchbase"
+ },
+ "crypto": {
+  "source": "https://pecl.php.net/package/crypto"
+ },
+ "ctype": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "curl": {
+  "packages": {
+   "5.6": "curl",
+   "7.0": "curl",
+   "7.1": "curl",
+   "7.2": "curl",
+   "7.3": "curl",
+   "7.4": "curl",
+   "8.0": "curl",
+   "8.1": "curl",
+   "8.2": "curl",
+   "8.3": "curl",
+   "8.4": "curl",
+   "8.5": "curl",
+   "8.6": "curl"
+  }
+ },
+ "date": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "dba": {
+  "packages": {
+   "5.6": "dba",
+   "7.0": "dba",
+   "7.1": "dba",
+   "7.2": "dba",
+   "7.3": "dba",
+   "7.4": "dba",
+   "8.0": "dba",
+   "8.1": "dba",
+   "8.2": "dba",
+   "8.3": "dba",
+   "8.4": "dba",
+   "8.5": "dba",
+   "8.6": "dba"
+  }
+ },
+ "decimal": {
+  "packages": {
+   "7.0": "decimal",
+   "7.1": "decimal",
+   "7.2": "decimal",
+   "7.3": "decimal",
+   "7.4": "decimal",
+   "8.0": "decimal",
+   "8.1": "decimal",
+   "8.2": "decimal",
+   "8.3": "decimal",
+   "8.4": "decimal",
+   "8.5": "decimal",
+   "8.6": "decimal"
+  }
+ },
+ "deepclone": {
+  "packages": {
+   "8.2": "deepclone",
+   "8.3": "deepclone",
+   "8.4": "deepclone",
+   "8.5": "deepclone",
+   "8.6": "deepclone"
+  }
+ },
+ "dio": {
+  "packages": {
+   "5.6": "dio",
+   "7.0": "dio",
+   "7.1": "dio",
+   "7.2": "dio",
+   "7.3": "dio",
+   "7.4": "dio",
+   "8.0": "dio",
+   "8.1": "dio",
+   "8.2": "dio",
+   "8.3": "dio",
+   "8.4": "dio",
+   "8.5": "dio",
+   "8.6": "dio"
+  }
+ },
+ "dom": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "ds": {
+  "packages": {
+   "7.0": "ds",
+   "7.1": "ds",
+   "7.2": "ds",
+   "7.3": "ds",
+   "7.4": "ds",
+   "8.0": "ds",
+   "8.1": "ds",
+   "8.2": "ds",
+   "8.3": "ds",
+   "8.4": "ds",
+   "8.5": "ds",
+   "8.6": "ds"
+  }
+ },
+ "eio": {
+  "source": "https://pecl.php.net/package/eio"
+ },
+ "enchant": {
+  "packages": {
+   "5.6": "enchant",
+   "7.0": "enchant",
+   "7.1": "enchant",
+   "7.2": "enchant",
+   "7.3": "enchant",
+   "7.4": "enchant",
+   "8.0": "enchant",
+   "8.1": "enchant",
+   "8.2": "enchant",
+   "8.3": "enchant",
+   "8.4": "enchant",
+   "8.5": "enchant",
+   "8.6": "enchant"
+  }
+ },
+ "ereg": {
+  "builtin": [
+   "5.6"
+  ]
+ },
+ "ev": {
+  "source": "https://pecl.php.net/package/ev"
+ },
+ "event": {
+  "source": "https://pecl.php.net/package/event"
+ },
+ "excimer": {
+  "packages": {
+   "7.1": "excimer",
+   "7.2": "excimer",
+   "7.3": "excimer",
+   "7.4": "excimer",
+   "8.0": "excimer",
+   "8.1": "excimer",
+   "8.2": "excimer",
+   "8.3": "excimer",
+   "8.4": "excimer",
+   "8.5": "excimer",
+   "8.6": "excimer"
+  }
+ },
+ "exif": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "facedetect": {
+  "source": "https://github.com/infusion/PHP-Facedetect"
+ },
+ "ffi": {
+  "packages": {
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "fileinfo": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "filter": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "ftp": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "gd": {
+  "packages": {
+   "5.6": "gd",
+   "7.0": "gd",
+   "7.1": "gd",
+   "7.2": "gd",
+   "7.3": "gd",
+   "7.4": "gd",
+   "8.0": "gd",
+   "8.1": "gd",
+   "8.2": "gd",
+   "8.3": "gd",
+   "8.4": "gd",
+   "8.5": "gd",
+   "8.6": "gd"
+  }
+ },
+ "gearman": {
+  "packages": {
+   "5.6": "gearman",
+   "7.0": "gearman",
+   "7.1": "gearman",
+   "7.2": "gearman",
+   "7.3": "gearman",
+   "7.4": "gearman",
+   "8.0": "gearman",
+   "8.1": "gearman",
+   "8.2": "gearman",
+   "8.3": "gearman",
+   "8.4": "gearman",
+   "8.5": "gearman",
+   "8.6": "gearman"
+  }
+ },
+ "geoip": {
+  "packages": {
+   "5.6": "geoip",
+   "7.0": "geoip",
+   "7.1": "geoip",
+   "7.2": "geoip",
+   "7.3": "geoip",
+   "7.4": "geoip"
+  }
+ },
+ "geospatial": {
+  "source": "https://pecl.php.net/package/geospatial"
+ },
+ "gettext": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "gmagick": {
+  "packages": {
+   "5.6": "gmagick",
+   "7.0": "gmagick",
+   "7.1": "gmagick",
+   "7.2": "gmagick",
+   "7.3": "gmagick",
+   "7.4": "gmagick",
+   "8.0": "gmagick",
+   "8.1": "gmagick",
+   "8.2": "gmagick",
+   "8.3": "gmagick",
+   "8.4": "gmagick",
+   "8.5": "gmagick",
+   "8.6": "gmagick"
+  }
+ },
+ "gmp": {
+  "packages": {
+   "5.6": "gmp",
+   "7.0": "gmp",
+   "7.1": "gmp",
+   "7.2": "gmp",
+   "7.3": "gmp",
+   "7.4": "gmp",
+   "8.0": "gmp",
+   "8.1": "gmp",
+   "8.2": "gmp",
+   "8.3": "gmp",
+   "8.4": "gmp",
+   "8.5": "gmp",
+   "8.6": "gmp"
+  }
+ },
+ "gnupg": {
+  "packages": {
+   "5.6": "gnupg",
+   "7.0": "gnupg",
+   "7.1": "gnupg",
+   "7.2": "gnupg",
+   "7.3": "gnupg",
+   "7.4": "gnupg",
+   "8.0": "gnupg",
+   "8.1": "gnupg",
+   "8.2": "gnupg",
+   "8.3": "gnupg",
+   "8.4": "gnupg",
+   "8.5": "gnupg",
+   "8.6": "gnupg"
+  }
+ },
+ "grpc": {
+  "packages": {
+   "5.6": "grpc",
+   "7.0": "grpc",
+   "7.1": "grpc",
+   "7.2": "grpc",
+   "7.3": "grpc",
+   "7.4": "grpc",
+   "8.0": "grpc",
+   "8.1": "grpc",
+   "8.2": "grpc",
+   "8.3": "grpc",
+   "8.4": "grpc",
+   "8.5": "grpc",
+   "8.6": "grpc"
+  }
+ },
+ "hash": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "http": {
+  "packages": {
+   "5.6": "http",
+   "7.0": "http",
+   "7.1": "http",
+   "7.2": "http",
+   "7.3": "http",
+   "7.4": "http",
+   "8.0": "http",
+   "8.1": "http",
+   "8.2": "http",
+   "8.3": "http",
+   "8.4": "http",
+   "8.5": "http",
+   "8.6": "http"
+  }
+ },
+ "ibm_db2": {
+  "source": "https://pecl.php.net/package/ibm_db2"
+ },
+ "iconv": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "igbinary": {
+  "packages": {
+   "5.6": "igbinary",
+   "7.0": "igbinary",
+   "7.1": "igbinary",
+   "7.2": "igbinary",
+   "7.3": "igbinary",
+   "7.4": "igbinary",
+   "8.0": "igbinary",
+   "8.1": "igbinary",
+   "8.2": "igbinary",
+   "8.3": "igbinary",
+   "8.4": "igbinary",
+   "8.5": "igbinary",
+   "8.6": "igbinary"
+  }
+ },
+ "imagick": {
+  "packages": {
+   "5.6": "imagick",
+   "7.0": "imagick",
+   "7.1": "imagick",
+   "7.2": "imagick",
+   "7.3": "imagick",
+   "7.4": "imagick",
+   "8.0": "imagick",
+   "8.1": "imagick",
+   "8.2": "imagick",
+   "8.3": "imagick",
+   "8.4": "imagick",
+   "8.5": "imagick",
+   "8.6": "imagick"
+  }
+ },
+ "imap": {
+  "packages": {
+   "5.6": "imap",
+   "7.0": "imap",
+   "7.1": "imap",
+   "7.2": "imap",
+   "7.3": "imap",
+   "7.4": "imap",
+   "8.0": "imap",
+   "8.1": "imap",
+   "8.2": "imap",
+   "8.3": "imap",
+   "8.4": "imap",
+   "8.5": "imap",
+   "8.6": "imap"
+  }
+ },
+ "inotify": {
+  "packages": {
+   "5.6": "inotify",
+   "7.0": "inotify",
+   "7.1": "inotify",
+   "7.2": "inotify",
+   "7.3": "inotify",
+   "7.4": "inotify",
+   "8.0": "inotify",
+   "8.1": "inotify",
+   "8.2": "inotify",
+   "8.3": "inotify",
+   "8.4": "inotify",
+   "8.5": "inotify",
+   "8.6": "inotify"
+  }
+ },
+ "interbase": {
+  "packages": {
+   "5.6": "interbase",
+   "7.0": "interbase",
+   "7.1": "interbase",
+   "7.2": "interbase",
+   "7.3": "interbase"
+  }
+ },
+ "intl": {
+  "packages": {
+   "5.6": "intl",
+   "7.0": "intl",
+   "7.1": "intl",
+   "7.2": "intl",
+   "7.3": "intl",
+   "7.4": "intl",
+   "8.0": "intl",
+   "8.1": "intl",
+   "8.2": "intl",
+   "8.3": "intl",
+   "8.4": "intl",
+   "8.5": "intl",
+   "8.6": "intl"
+  }
+ },
+ "json": {
+  "builtin": [
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ],
+  "packages": {
+   "5.6": "json",
+   "7.0": "json",
+   "7.1": "json",
+   "7.2": "json",
+   "7.3": "json",
+   "7.4": "json"
+  }
+ },
+ "jsonpath": {
+  "source": "https://pecl.php.net/package/jsonpath"
+ },
+ "krb5": {
+  "source": "https://pecl.php.net/package/krb5"
+ },
+ "ldap": {
+  "packages": {
+   "5.6": "ldap",
+   "7.0": "ldap",
+   "7.1": "ldap",
+   "7.2": "ldap",
+   "7.3": "ldap",
+   "7.4": "ldap",
+   "8.0": "ldap",
+   "8.1": "ldap",
+   "8.2": "ldap",
+   "8.3": "ldap",
+   "8.4": "ldap",
+   "8.5": "ldap",
+   "8.6": "ldap"
+  }
+ },
+ "lexbor": {
+  "builtin": [
+   "8.5",
+   "8.6"
+  ]
+ },
+ "libvirt": {
+  "packages": {
+   "5.6": "libvirt-php",
+   "7.0": "libvirt-php",
+   "7.1": "libvirt-php",
+   "7.2": "libvirt-php",
+   "7.3": "libvirt-php",
+   "7.4": "libvirt-php",
+   "8.0": "libvirt-php",
+   "8.1": "libvirt-php",
+   "8.2": "libvirt-php",
+   "8.3": "libvirt-php",
+   "8.4": "libvirt-php",
+   "8.5": "libvirt-php",
+   "8.6": "libvirt-php"
+  }
+ },
+ "libxml": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "lua": {
+  "packages": {
+   "5.6": "lua",
+   "7.0": "lua",
+   "7.1": "lua",
+   "7.2": "lua",
+   "7.3": "lua",
+   "7.4": "lua"
+  },
+  "source": "https://github.com/badoo/php-lua"
+ },
+ "luasandbox": {
+  "source": "https://pecl.php.net/package/LuaSandbox"
+ },
+ "lz4": {
+  "packages": {
+   "5.6": "lz4",
+   "7.0": "lz4",
+   "7.1": "lz4",
+   "7.2": "lz4",
+   "7.3": "lz4",
+   "7.4": "lz4",
+   "8.0": "lz4",
+   "8.1": "lz4",
+   "8.2": "lz4",
+   "8.3": "lz4",
+   "8.4": "lz4",
+   "8.5": "lz4",
+   "8.6": "lz4"
+  }
+ },
+ "lzf": {
+  "source": "https://pecl.php.net/package/lzf"
+ },
+ "mailparse": {
+  "packages": {
+   "5.6": "mailparse",
+   "7.0": "mailparse",
+   "7.1": "mailparse",
+   "7.2": "mailparse",
+   "7.3": "mailparse",
+   "7.4": "mailparse",
+   "8.0": "mailparse",
+   "8.1": "mailparse",
+   "8.2": "mailparse",
+   "8.3": "mailparse",
+   "8.4": "mailparse",
+   "8.5": "mailparse",
+   "8.6": "mailparse"
+  }
+ },
+ "maxminddb": {
+  "packages": {
+   "7.2": "maxminddb",
+   "7.3": "maxminddb",
+   "7.4": "maxminddb",
+   "8.0": "maxminddb",
+   "8.1": "maxminddb",
+   "8.2": "maxminddb",
+   "8.3": "maxminddb",
+   "8.4": "maxminddb",
+   "8.5": "maxminddb",
+   "8.6": "maxminddb"
+  }
+ },
+ "mbstring": {
+  "packages": {
+   "5.6": "mbstring",
+   "7.0": "mbstring",
+   "7.1": "mbstring",
+   "7.2": "mbstring",
+   "7.3": "mbstring",
+   "7.4": "mbstring",
+   "8.0": "mbstring",
+   "8.1": "mbstring",
+   "8.2": "mbstring",
+   "8.3": "mbstring",
+   "8.4": "mbstring",
+   "8.5": "mbstring",
+   "8.6": "mbstring"
+  }
+ },
+ "mcrypt": {
+  "packages": {
+   "5.6": "mcrypt",
+   "7.0": "mcrypt",
+   "7.1": "mcrypt",
+   "7.2": "mcrypt",
+   "7.3": "mcrypt",
+   "7.4": "mcrypt",
+   "8.0": "mcrypt",
+   "8.1": "mcrypt",
+   "8.2": "mcrypt",
+   "8.3": "mcrypt",
+   "8.4": "mcrypt",
+   "8.5": "mcrypt",
+   "8.6": "mcrypt"
+  }
+ },
+ "memcache": {
+  "packages": {
+   "5.6": "memcache",
+   "7.0": "memcache",
+   "7.1": "memcache",
+   "7.2": "memcache",
+   "7.3": "memcache",
+   "7.4": "memcache",
+   "8.0": "memcache",
+   "8.1": "memcache",
+   "8.2": "memcache",
+   "8.3": "memcache",
+   "8.4": "memcache",
+   "8.5": "memcache",
+   "8.6": "memcache"
+  }
+ },
+ "memcached": {
+  "packages": {
+   "5.6": "memcached",
+   "7.0": "memcached",
+   "7.1": "memcached",
+   "7.2": "memcached",
+   "7.3": "memcached",
+   "7.4": "memcached",
+   "8.0": "memcached",
+   "8.1": "memcached",
+   "8.2": "memcached",
+   "8.3": "memcached",
+   "8.4": "memcached",
+   "8.5": "memcached",
+   "8.6": "memcached"
+  }
+ },
+ "memprof": {
+  "source": "https://pecl.php.net/package/memprof"
+ },
+ "mhash": {
+  "builtin": [
+   "5.6"
+  ]
+ },
+ "mongo": {
+  "packages": {
+   "5.6": "mongo"
+  }
+ },
+ "mongodb": {
+  "packages": {
+   "5.6": "mongodb",
+   "7.0": "mongodb",
+   "7.1": "mongodb",
+   "7.2": "mongodb",
+   "7.3": "mongodb",
+   "7.4": "mongodb",
+   "8.0": "mongodb",
+   "8.1": "mongodb",
+   "8.2": "mongodb",
+   "8.3": "mongodb",
+   "8.4": "mongodb",
+   "8.5": "mongodb",
+   "8.6": "mongodb"
+  }
+ },
+ "msgpack": {
+  "packages": {
+   "5.6": "msgpack",
+   "7.0": "msgpack",
+   "7.1": "msgpack",
+   "7.2": "msgpack",
+   "7.3": "msgpack",
+   "7.4": "msgpack",
+   "8.0": "msgpack",
+   "8.1": "msgpack",
+   "8.2": "msgpack",
+   "8.3": "msgpack",
+   "8.4": "msgpack",
+   "8.5": "msgpack",
+   "8.6": "msgpack"
+  }
+ },
+ "mssql": {
+  "packages": {
+   "5.6": "sybase"
+  }
+ },
+ "mustache": {
+  "packages": {
+   "8.0": "mustache",
+   "8.1": "mustache",
+   "8.2": "mustache",
+   "8.3": "mustache",
+   "8.4": "mustache",
+   "8.5": "mustache",
+   "8.6": "mustache"
+  }
+ },
+ "mysql": {
+  "packages": {
+   "5.6": "mysql"
+  }
+ },
+ "mysqli": {
+  "packages": {
+   "5.6": "mysql",
+   "7.0": "mysql",
+   "7.1": "mysql",
+   "7.2": "mysql",
+   "7.3": "mysql",
+   "7.4": "mysql",
+   "8.0": "mysql",
+   "8.1": "mysql",
+   "8.2": "mysql",
+   "8.3": "mysql",
+   "8.4": "mysql",
+   "8.5": "mysql",
+   "8.6": "mysql"
+  }
+ },
+ "mysqlnd": {
+  "packages": {
+   "5.6": "mysql",
+   "7.0": "mysql",
+   "7.1": "mysql",
+   "7.2": "mysql",
+   "7.3": "mysql",
+   "7.4": "mysql",
+   "8.0": "mysql",
+   "8.1": "mysql",
+   "8.2": "mysql",
+   "8.3": "mysql",
+   "8.4": "mysql",
+   "8.5": "mysql",
+   "8.6": "mysql"
+  }
+ },
+ "mysqlnd_ed25519": {
+  "packages": {
+   "8.2": "mysqlnd-ed25519",
+   "8.3": "mysqlnd-ed25519",
+   "8.4": "mysqlnd-ed25519",
+   "8.5": "mysqlnd-ed25519",
+   "8.6": "mysqlnd-ed25519"
+  }
+ },
+ "mysqlnd_ms": {
+  "packages": {
+   "5.6": "mysqlnd-ms"
+  }
+ },
+ "mysqlnd_parsec": {
+  "packages": {
+   "8.2": "mysqlnd-parsec",
+   "8.3": "mysqlnd-parsec",
+   "8.4": "mysqlnd-parsec",
+   "8.5": "mysqlnd-parsec",
+   "8.6": "mysqlnd-parsec"
+  }
+ },
+ "oauth": {
+  "packages": {
+   "5.6": "oauth",
+   "7.0": "oauth",
+   "7.1": "oauth",
+   "7.2": "oauth",
+   "7.3": "oauth",
+   "7.4": "oauth",
+   "8.0": "oauth",
+   "8.1": "oauth",
+   "8.2": "oauth",
+   "8.3": "oauth",
+   "8.4": "oauth",
+   "8.5": "oauth",
+   "8.6": "oauth"
+  }
+ },
+ "oci8": {
+  "source": "https://pecl.php.net/package/oci8"
+ },
+ "odbc": {
+  "packages": {
+   "5.6": "odbc",
+   "7.0": "odbc",
+   "7.1": "odbc",
+   "7.2": "odbc",
+   "7.3": "odbc",
+   "7.4": "odbc",
+   "8.0": "odbc",
+   "8.1": "odbc",
+   "8.2": "odbc",
+   "8.3": "odbc",
+   "8.4": "odbc",
+   "8.5": "odbc",
+   "8.6": "odbc"
+  }
+ },
+ "opcache": {
+  "builtin": [
+   "8.5",
+   "8.6"
+  ],
+  "packages": {
+   "5.6": "opcache",
+   "7.0": "opcache",
+   "7.1": "opcache",
+   "7.2": "opcache",
+   "7.3": "opcache",
+   "7.4": "opcache",
+   "8.0": "opcache",
+   "8.1": "opcache",
+   "8.2": "opcache",
+   "8.3": "opcache",
+   "8.4": "opcache"
+  }
+ },
+ "openssl": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "openswoole": {
+  "packages": {
+   "8.2": "openswoole",
+   "8.3": "openswoole",
+   "8.4": "openswoole",
+   "8.5": "openswoole",
+   "8.6": "openswoole"
+  }
+ },
+ "opentelemetry": {
+  "packages": {
+   "8.0": "opentelemetry",
+   "8.1": "opentelemetry",
+   "8.2": "opentelemetry",
+   "8.3": "opentelemetry",
+   "8.4": "opentelemetry",
+   "8.5": "opentelemetry",
+   "8.6": "opentelemetry"
+  }
+ },
+ "pam": {
+  "source": "https://pecl.php.net/package/PAM"
+ },
+ "parallel": {
+  "source": "https://pecl.php.net/package/parallel"
+ },
+ "pcntl": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "pcov": {
+  "packages": {
+   "7.1": "pcov",
+   "7.2": "pcov",
+   "7.3": "pcov",
+   "7.4": "pcov",
+   "8.0": "pcov",
+   "8.1": "pcov",
+   "8.2": "pcov",
+   "8.3": "pcov",
+   "8.4": "pcov",
+   "8.5": "pcov",
+   "8.6": "pcov"
+  }
+ },
+ "pcre": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "pdlib": {
+  "source": "https://github.com/goodspb/pdlib"
+ },
+ "pdo": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "pdo_dblib": {
+  "packages": {
+   "5.6": "sybase",
+   "7.0": "sybase",
+   "7.1": "sybase",
+   "7.2": "sybase",
+   "7.3": "sybase",
+   "7.4": "sybase",
+   "8.0": "sybase",
+   "8.1": "sybase",
+   "8.2": "sybase",
+   "8.3": "sybase",
+   "8.4": "sybase",
+   "8.5": "sybase",
+   "8.6": "sybase"
+  }
+ },
+ "pdo_firebird": {
+  "packages": {
+   "5.6": "interbase",
+   "7.0": "interbase",
+   "7.1": "interbase",
+   "7.2": "interbase",
+   "7.3": "interbase",
+   "7.4": "interbase",
+   "8.0": "interbase",
+   "8.1": "interbase",
+   "8.2": "interbase",
+   "8.3": "interbase",
+   "8.4": "interbase",
+   "8.5": "interbase",
+   "8.6": "interbase"
+  }
+ },
+ "pdo_ibm": {
+  "source": "https://pecl.php.net/package/PDO_IBM"
+ },
+ "pdo_mysql": {
+  "packages": {
+   "5.6": "mysql",
+   "7.0": "mysql",
+   "7.1": "mysql",
+   "7.2": "mysql",
+   "7.3": "mysql",
+   "7.4": "mysql",
+   "8.0": "mysql",
+   "8.1": "mysql",
+   "8.2": "mysql",
+   "8.3": "mysql",
+   "8.4": "mysql",
+   "8.5": "mysql",
+   "8.6": "mysql"
+  }
+ },
+ "pdo_oci": {
+  "source": "https://pecl.php.net/package/PDO_OCI"
+ },
+ "pdo_odbc": {
+  "packages": {
+   "5.6": "odbc",
+   "7.0": "odbc",
+   "7.1": "odbc",
+   "7.2": "odbc",
+   "7.3": "odbc",
+   "7.4": "odbc",
+   "8.0": "odbc",
+   "8.1": "odbc",
+   "8.2": "odbc",
+   "8.3": "odbc",
+   "8.4": "odbc",
+   "8.5": "odbc",
+   "8.6": "odbc"
+  }
+ },
+ "pdo_pgsql": {
+  "packages": {
+   "5.6": "pgsql",
+   "7.0": "pgsql",
+   "7.1": "pgsql",
+   "7.2": "pgsql",
+   "7.3": "pgsql",
+   "7.4": "pgsql",
+   "8.0": "pgsql",
+   "8.1": "pgsql",
+   "8.2": "pgsql",
+   "8.3": "pgsql",
+   "8.4": "pgsql",
+   "8.5": "pgsql",
+   "8.6": "pgsql"
+  }
+ },
+ "pdo_sqlite": {
+  "packages": {
+   "5.6": "sqlite3",
+   "7.0": "sqlite3",
+   "7.1": "sqlite3",
+   "7.2": "sqlite3",
+   "7.3": "sqlite3",
+   "7.4": "sqlite3",
+   "8.0": "sqlite3",
+   "8.1": "sqlite3",
+   "8.2": "sqlite3",
+   "8.3": "sqlite3",
+   "8.4": "sqlite3",
+   "8.5": "sqlite3",
+   "8.6": "sqlite3"
+  }
+ },
+ "pdo_sqlsrv": {
+  "packages": {
+   "8.0": "pdo-sqlsrv",
+   "8.3": "pdo-sqlsrv",
+   "8.4": "pdo-sqlsrv",
+   "8.5": "pdo-sqlsrv",
+   "8.6": "pdo-sqlsrv"
+  }
+ },
+ "pgsql": {
+  "packages": {
+   "5.6": "pgsql",
+   "7.0": "pgsql",
+   "7.1": "pgsql",
+   "7.2": "pgsql",
+   "7.3": "pgsql",
+   "7.4": "pgsql",
+   "8.0": "pgsql",
+   "8.1": "pgsql",
+   "8.2": "pgsql",
+   "8.3": "pgsql",
+   "8.4": "pgsql",
+   "8.5": "pgsql",
+   "8.6": "pgsql"
+  }
+ },
+ "phalcon": {
+  "packages": {
+   "5.6": "phalcon3",
+   "7.0": "phalcon3",
+   "7.1": "phalcon3",
+   "7.2": "phalcon3 phalcon4",
+   "7.3": "phalcon3 phalcon4",
+   "7.4": "phalcon4 phalcon5",
+   "8.1": "phalcon5",
+   "8.2": "phalcon5",
+   "8.3": "phalcon5",
+   "8.4": "phalcon5",
+   "8.5": "phalcon5",
+   "8.6": "phalcon5"
+  }
+ },
+ "phar": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "phpser": {
+  "packages": {
+   "8.2": "phpser",
+   "8.3": "phpser",
+   "8.4": "phpser",
+   "8.5": "phpser",
+   "8.6": "phpser"
+  }
+ },
+ "pinba": {
+  "packages": {
+   "7.0": "pinba",
+   "7.1": "pinba",
+   "7.2": "pinba",
+   "7.3": "pinba",
+   "7.4": "pinba",
+   "8.0": "pinba",
+   "8.1": "pinba",
+   "8.2": "pinba",
+   "8.3": "pinba",
+   "8.4": "pinba",
+   "8.5": "pinba",
+   "8.6": "pinba"
+  }
+ },
+ "pkcs11": {
+  "source": "https://pecl.php.net/package/PKCS11"
+ },
+ "posix": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "pq": {
+  "packages": {
+   "7.0": "pq",
+   "7.1": "pq",
+   "7.2": "pq",
+   "7.3": "pq",
+   "7.4": "pq",
+   "8.0": "pq",
+   "8.1": "pq",
+   "8.2": "pq",
+   "8.3": "pq",
+   "8.4": "pq",
+   "8.5": "pq",
+   "8.6": "pq"
+  }
+ },
+ "propro": {
+  "packages": {
+   "5.6": "propro",
+   "7.0": "propro",
+   "7.1": "propro",
+   "7.2": "propro",
+   "7.3": "propro",
+   "7.4": "propro",
+   "8.0": "propro",
+   "8.1": "propro",
+   "8.2": "propro"
+  }
+ },
+ "protobuf": {
+  "packages": {
+   "5.6": "protobuf",
+   "7.0": "protobuf",
+   "7.1": "protobuf",
+   "7.2": "protobuf",
+   "7.3": "protobuf",
+   "7.4": "protobuf",
+   "8.0": "protobuf",
+   "8.1": "protobuf",
+   "8.2": "protobuf",
+   "8.3": "protobuf",
+   "8.4": "protobuf",
+   "8.5": "protobuf",
+   "8.6": "protobuf"
+  }
+ },
+ "ps": {
+  "packages": {
+   "5.6": "ps",
+   "7.0": "ps",
+   "7.1": "ps",
+   "7.2": "ps",
+   "7.3": "ps",
+   "7.4": "ps",
+   "8.0": "ps",
+   "8.1": "ps",
+   "8.2": "ps",
+   "8.3": "ps",
+   "8.4": "ps",
+   "8.5": "ps",
+   "8.6": "ps"
+  }
+ },
+ "pspell": {
+  "packages": {
+   "5.6": "pspell",
+   "7.0": "pspell",
+   "7.1": "pspell",
+   "7.2": "pspell",
+   "7.3": "pspell",
+   "7.4": "pspell",
+   "8.0": "pspell",
+   "8.1": "pspell",
+   "8.2": "pspell",
+   "8.3": "pspell",
+   "8.4": "pspell",
+   "8.5": "pspell",
+   "8.6": "pspell"
+  }
+ },
+ "psr": {
+  "packages": {
+   "7.0": "psr",
+   "7.1": "psr",
+   "7.2": "psr",
+   "7.3": "psr",
+   "7.4": "psr",
+   "8.0": "psr",
+   "8.1": "psr",
+   "8.2": "psr",
+   "8.3": "psr",
+   "8.4": "psr",
+   "8.5": "psr",
+   "8.6": "psr"
+  }
+ },
+ "radius": {
+  "packages": {
+   "5.6": "radius",
+   "7.0": "radius",
+   "7.1": "radius",
+   "7.2": "radius",
+   "7.3": "radius",
+   "7.4": "radius"
+  }
+ },
+ "random": {
+  "builtin": [
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "raphf": {
+  "packages": {
+   "5.6": "raphf",
+   "7.0": "raphf",
+   "7.1": "raphf",
+   "7.2": "raphf",
+   "7.3": "raphf",
+   "7.4": "raphf",
+   "8.0": "raphf",
+   "8.1": "raphf",
+   "8.2": "raphf",
+   "8.3": "raphf",
+   "8.4": "raphf",
+   "8.5": "raphf",
+   "8.6": "raphf"
+  }
+ },
+ "rar": {
+  "source": "https://pecl.php.net/package/rar"
+ },
+ "rdkafka": {
+  "packages": {
+   "7.0": "rdkafka",
+   "7.1": "rdkafka",
+   "7.2": "rdkafka",
+   "7.3": "rdkafka",
+   "7.4": "rdkafka",
+   "8.0": "rdkafka",
+   "8.1": "rdkafka",
+   "8.2": "rdkafka",
+   "8.3": "rdkafka",
+   "8.4": "rdkafka",
+   "8.5": "rdkafka",
+   "8.6": "rdkafka"
+  }
+ },
+ "readline": {
+  "packages": {
+   "5.6": "readline",
+   "7.0": "readline",
+   "7.1": "readline",
+   "7.2": "readline",
+   "7.3": "readline",
+   "7.4": "readline",
+   "8.0": "readline",
+   "8.1": "readline",
+   "8.2": "readline",
+   "8.3": "readline",
+   "8.4": "readline",
+   "8.5": "readline",
+   "8.6": "readline"
+  }
+ },
+ "recode": {
+  "packages": {
+   "5.6": "recode",
+   "7.0": "recode",
+   "7.1": "recode",
+   "7.2": "recode",
+   "7.3": "recode"
+  }
+ },
+ "redis": {
+  "packages": {
+   "5.6": "redis",
+   "7.0": "redis",
+   "7.1": "redis",
+   "7.2": "redis",
+   "7.3": "redis",
+   "7.4": "redis",
+   "8.0": "redis",
+   "8.1": "redis",
+   "8.2": "redis",
+   "8.3": "redis",
+   "8.4": "redis",
+   "8.5": "redis",
+   "8.6": "redis"
+  }
+ },
+ "reflection": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "rpminfo": {
+  "source": "https://pecl.php.net/package/rpminfo"
+ },
+ "rrd": {
+  "packages": {
+   "5.6": "rrd",
+   "7.0": "rrd",
+   "7.1": "rrd",
+   "7.2": "rrd",
+   "7.3": "rrd",
+   "7.4": "rrd",
+   "8.0": "rrd",
+   "8.1": "rrd",
+   "8.2": "rrd",
+   "8.3": "rrd",
+   "8.4": "rrd",
+   "8.5": "rrd",
+   "8.6": "rrd"
+  }
+ },
+ "selinux": {
+  "source": "https://pecl.php.net/package/selinux"
+ },
+ "session": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "shmop": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "simdjson": {
+  "source": "https://pecl.php.net/package/simdjson"
+ },
+ "simplexml": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "smbclient": {
+  "packages": {
+   "5.6": "smbclient",
+   "7.0": "smbclient",
+   "7.1": "smbclient",
+   "7.2": "smbclient",
+   "7.3": "smbclient",
+   "7.4": "smbclient",
+   "8.0": "smbclient",
+   "8.1": "smbclient",
+   "8.2": "smbclient",
+   "8.3": "smbclient",
+   "8.4": "smbclient",
+   "8.5": "smbclient",
+   "8.6": "smbclient"
+  }
+ },
+ "snmp": {
+  "packages": {
+   "5.6": "snmp",
+   "7.0": "snmp",
+   "7.1": "snmp",
+   "7.2": "snmp",
+   "7.3": "snmp",
+   "7.4": "snmp",
+   "8.0": "snmp",
+   "8.1": "snmp",
+   "8.2": "snmp",
+   "8.3": "snmp",
+   "8.4": "snmp",
+   "8.5": "snmp",
+   "8.6": "snmp"
+  }
+ },
+ "snuffleupagus": {
+  "packages": {
+   "7.0": "snuffleupagus",
+   "7.1": "snuffleupagus",
+   "7.2": "snuffleupagus",
+   "7.3": "snuffleupagus",
+   "7.4": "snuffleupagus",
+   "8.0": "snuffleupagus",
+   "8.1": "snuffleupagus",
+   "8.2": "snuffleupagus",
+   "8.3": "snuffleupagus",
+   "8.4": "snuffleupagus",
+   "8.5": "snuffleupagus",
+   "8.6": "snuffleupagus"
+  }
+ },
+ "soap": {
+  "packages": {
+   "5.6": "soap",
+   "7.0": "soap",
+   "7.1": "soap",
+   "7.2": "soap",
+   "7.3": "soap",
+   "7.4": "soap",
+   "8.0": "soap",
+   "8.1": "soap",
+   "8.2": "soap",
+   "8.3": "soap",
+   "8.4": "soap",
+   "8.5": "soap",
+   "8.6": "soap"
+  }
+ },
+ "sockets": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "sodium": {
+  "builtin": [
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ],
+  "packages": {
+   "7.0": "sodium",
+   "7.1": "sodium",
+   "7.2": "sodium"
+  }
+ },
+ "solr": {
+  "packages": {
+   "5.6": "solr",
+   "7.0": "solr",
+   "7.1": "solr",
+   "7.2": "solr",
+   "7.3": "solr",
+   "7.4": "solr",
+   "8.0": "solr",
+   "8.1": "solr",
+   "8.2": "solr",
+   "8.3": "solr",
+   "8.4": "solr",
+   "8.5": "solr",
+   "8.6": "solr"
+  }
+ },
+ "spl": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "sqlite3": {
+  "packages": {
+   "5.6": "sqlite3",
+   "7.0": "sqlite3",
+   "7.1": "sqlite3",
+   "7.2": "sqlite3",
+   "7.3": "sqlite3",
+   "7.4": "sqlite3",
+   "8.0": "sqlite3",
+   "8.1": "sqlite3",
+   "8.2": "sqlite3",
+   "8.3": "sqlite3",
+   "8.4": "sqlite3",
+   "8.5": "sqlite3",
+   "8.6": "sqlite3"
+  }
+ },
+ "sqlsrv": {
+  "packages": {
+   "8.1": "sqlsrv",
+   "8.2": "sqlsrv",
+   "8.3": "sqlsrv",
+   "8.4": "sqlsrv",
+   "8.5": "sqlsrv",
+   "8.6": "sqlsrv"
+  }
+ },
+ "ssh2": {
+  "packages": {
+   "5.6": "ssh2",
+   "7.0": "ssh2",
+   "7.1": "ssh2",
+   "7.2": "ssh2",
+   "7.3": "ssh2",
+   "7.4": "ssh2",
+   "8.0": "ssh2",
+   "8.1": "ssh2",
+   "8.2": "ssh2",
+   "8.3": "ssh2",
+   "8.4": "ssh2",
+   "8.5": "ssh2",
+   "8.6": "ssh2"
+  }
+ },
+ "standard": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "stats": {
+  "source": "https://pecl.php.net/package/stats"
+ },
+ "stomp": {
+  "packages": {
+   "5.6": "stomp",
+   "7.0": "stomp",
+   "7.1": "stomp",
+   "7.2": "stomp",
+   "7.3": "stomp",
+   "7.4": "stomp",
+   "8.0": "stomp",
+   "8.1": "stomp",
+   "8.2": "stomp",
+   "8.3": "stomp",
+   "8.4": "stomp",
+   "8.5": "stomp",
+   "8.6": "stomp"
+  }
+ },
+ "swoole": {
+  "packages": {
+   "7.2": "swoole",
+   "7.3": "swoole",
+   "7.4": "swoole",
+   "8.0": "swoole",
+   "8.1": "swoole",
+   "8.2": "swoole",
+   "8.3": "swoole",
+   "8.4": "swoole",
+   "8.5": "swoole"
+  }
+ },
+ "sync": {
+  "source": "https://pecl.php.net/package/sync"
+ },
+ "sysvmsg": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "sysvsem": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "sysvshm": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "taint": {
+  "source": "https://pecl.php.net/package/taint"
+ },
+ "tideways_xhprof": {
+  "packages": {
+   "7.0": "tideways",
+   "7.1": "tideways",
+   "7.2": "tideways",
+   "7.3": "tideways",
+   "7.4": "tideways",
+   "8.0": "tideways",
+   "8.1": "tideways",
+   "8.2": "tideways"
+  }
+ },
+ "tidy": {
+  "packages": {
+   "5.6": "tidy",
+   "7.0": "tidy",
+   "7.1": "tidy",
+   "7.2": "tidy",
+   "7.3": "tidy",
+   "7.4": "tidy",
+   "8.0": "tidy",
+   "8.1": "tidy",
+   "8.2": "tidy",
+   "8.3": "tidy",
+   "8.4": "tidy",
+   "8.5": "tidy",
+   "8.6": "tidy"
+  }
+ },
+ "timezonedb": {
+  "source": "https://pecl.php.net/package/timezonedb"
+ },
+ "tokenizer": {
+  "packages": {
+   "5.6": "common",
+   "7.0": "common",
+   "7.1": "common",
+   "7.2": "common",
+   "7.3": "common",
+   "7.4": "common",
+   "8.0": "common",
+   "8.1": "common",
+   "8.2": "common",
+   "8.3": "common",
+   "8.4": "common",
+   "8.5": "common",
+   "8.6": "common"
+  }
+ },
+ "trader": {
+  "source": "https://pecl.php.net/package/trader"
+ },
+ "uopz": {
+  "packages": {
+   "7.1": "uopz",
+   "7.2": "uopz",
+   "7.3": "uopz",
+   "7.4": "uopz",
+   "8.0": "uopz",
+   "8.1": "uopz",
+   "8.2": "uopz",
+   "8.3": "uopz",
+   "8.4": "uopz",
+   "8.5": "uopz",
+   "8.6": "uopz"
+  }
+ },
+ "uploadprogress": {
+  "packages": {
+   "5.6": "uploadprogress",
+   "7.0": "uploadprogress",
+   "7.1": "uploadprogress",
+   "7.2": "uploadprogress",
+   "7.3": "uploadprogress",
+   "7.4": "uploadprogress",
+   "8.0": "uploadprogress",
+   "8.1": "uploadprogress",
+   "8.2": "uploadprogress",
+   "8.3": "uploadprogress",
+   "8.4": "uploadprogress",
+   "8.5": "uploadprogress",
+   "8.6": "uploadprogress"
+  }
+ },
+ "uri": {
+  "builtin": [
+   "8.5",
+   "8.6"
+  ]
+ },
+ "uuid": {
+  "packages": {
+   "7.0": "uuid",
+   "7.1": "uuid",
+   "7.2": "uuid",
+   "7.3": "uuid",
+   "7.4": "uuid",
+   "8.0": "uuid",
+   "8.1": "uuid",
+   "8.2": "uuid",
+   "8.3": "uuid",
+   "8.4": "uuid",
+   "8.5": "uuid",
+   "8.6": "uuid"
+  }
+ },
+ "uv": {
+  "source": "https://pecl.php.net/package/uv"
+ },
+ "vips": {
+  "packages": {
+   "7.0": "vips",
+   "7.1": "vips",
+   "7.2": "vips",
+   "7.3": "vips",
+   "7.4": "vips",
+   "8.0": "vips",
+   "8.1": "vips",
+   "8.2": "vips",
+   "8.3": "vips",
+   "8.4": "vips",
+   "8.5": "vips",
+   "8.6": "vips"
+  }
+ },
+ "vld": {
+  "source": "https://pecl.php.net/package/vld"
+ },
+ "wddx": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml"
+  }
+ },
+ "xattr": {
+  "source": "https://pecl.php.net/package/xattr"
+ },
+ "xcache": {
+  "packages": {
+   "5.6": "xcache"
+  }
+ },
+ "xdebug": {
+  "packages": {
+   "5.6": "xdebug",
+   "7.0": "xdebug",
+   "7.1": "xdebug",
+   "7.2": "xdebug",
+   "7.3": "xdebug",
+   "7.4": "xdebug",
+   "8.0": "xdebug",
+   "8.1": "xdebug",
+   "8.2": "xdebug",
+   "8.3": "xdebug",
+   "8.4": "xdebug",
+   "8.5": "xdebug",
+   "8.6": "xdebug"
+  }
+ },
+ "xdiff": {
+  "source": "https://pecl.php.net/package/xdiff"
+ },
+ "xhprof": {
+  "packages": {
+   "5.6": "xhprof",
+   "7.0": "xhprof",
+   "7.1": "xhprof",
+   "7.2": "xhprof",
+   "7.3": "xhprof",
+   "7.4": "xhprof",
+   "8.0": "xhprof",
+   "8.1": "xhprof",
+   "8.2": "xhprof",
+   "8.3": "xhprof",
+   "8.4": "xhprof",
+   "8.5": "xhprof",
+   "8.6": "xhprof"
+  }
+ },
+ "xlswriter": {
+  "packages": {
+   "7.0": "xlswriter",
+   "7.1": "xlswriter",
+   "7.2": "xlswriter",
+   "7.3": "xlswriter",
+   "7.4": "xlswriter",
+   "8.0": "xlswriter",
+   "8.1": "xlswriter",
+   "8.2": "xlswriter",
+   "8.3": "xlswriter",
+   "8.4": "xlswriter",
+   "8.5": "xlswriter",
+   "8.6": "xlswriter"
+  }
+ },
+ "xml": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "xmldiff": {
+  "source": "https://pecl.php.net/package/xmldiff"
+ },
+ "xmlreader": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "xmlrpc": {
+  "packages": {
+   "5.6": "xmlrpc",
+   "7.0": "xmlrpc",
+   "7.1": "xmlrpc",
+   "7.2": "xmlrpc",
+   "7.3": "xmlrpc",
+   "7.4": "xmlrpc",
+   "8.0": "xmlrpc",
+   "8.1": "xmlrpc",
+   "8.2": "xmlrpc",
+   "8.3": "xmlrpc",
+   "8.4": "xmlrpc",
+   "8.5": "xmlrpc",
+   "8.6": "xmlrpc"
+  }
+ },
+ "xmlwriter": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "xsl": {
+  "packages": {
+   "5.6": "xml",
+   "7.0": "xml",
+   "7.1": "xml",
+   "7.2": "xml",
+   "7.3": "xml",
+   "7.4": "xml",
+   "8.0": "xml",
+   "8.1": "xml",
+   "8.2": "xml",
+   "8.3": "xml",
+   "8.4": "xml",
+   "8.5": "xml",
+   "8.6": "xml"
+  }
+ },
+ "yac": {
+  "packages": {
+   "5.6": "yac",
+   "7.0": "yac",
+   "7.1": "yac",
+   "7.2": "yac",
+   "7.3": "yac",
+   "7.4": "yac",
+   "8.0": "yac",
+   "8.1": "yac",
+   "8.2": "yac",
+   "8.3": "yac",
+   "8.4": "yac",
+   "8.5": "yac",
+   "8.6": "yac"
+  }
+ },
+ "yaconf": {
+  "source": "https://pecl.php.net/package/yaconf"
+ },
+ "yaf": {
+  "source": "https://pecl.php.net/package/yaf"
+ },
+ "yaml": {
+  "packages": {
+   "5.6": "yaml",
+   "7.0": "yaml",
+   "7.1": "yaml",
+   "7.2": "yaml",
+   "7.3": "yaml",
+   "7.4": "yaml",
+   "8.0": "yaml",
+   "8.1": "yaml",
+   "8.2": "yaml",
+   "8.3": "yaml",
+   "8.4": "yaml",
+   "8.5": "yaml",
+   "8.6": "yaml"
+  }
+ },
+ "yar": {
+  "source": "https://pecl.php.net/package/yar"
+ },
+ "zip": {
+  "packages": {
+   "5.6": "zip",
+   "7.0": "zip",
+   "7.1": "zip",
+   "7.2": "zip",
+   "7.3": "zip",
+   "7.4": "zip",
+   "8.0": "zip",
+   "8.1": "zip",
+   "8.2": "zip",
+   "8.3": "zip",
+   "8.4": "zip",
+   "8.5": "zip",
+   "8.6": "zip"
+  }
+ },
+ "zlib": {
+  "builtin": [
+   "5.6",
+   "7.0",
+   "7.1",
+   "7.2",
+   "7.3",
+   "7.4",
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3",
+   "8.4",
+   "8.5",
+   "8.6"
+  ]
+ },
+ "zmq": {
+  "packages": {
+   "5.6": "zmq",
+   "7.0": "zmq",
+   "7.1": "zmq",
+   "7.2": "zmq",
+   "7.3": "zmq",
+   "7.4": "zmq",
+   "8.0": "zmq",
+   "8.1": "zmq",
+   "8.2": "zmq",
+   "8.3": "zmq",
+   "8.4": "zmq",
+   "8.5": "zmq",
+   "8.6": "zmq"
+  }
+ },
+ "zookeeper": {
+  "source": "https://pecl.php.net/package/zookeeper"
+ },
+ "zstd": {
+  "packages": {
+   "5.6": "zstd",
+   "7.0": "zstd",
+   "7.1": "zstd",
+   "7.2": "zstd",
+   "7.3": "zstd",
+   "7.4": "zstd",
+   "8.0": "zstd",
+   "8.1": "zstd",
+   "8.2": "zstd",
+   "8.3": "zstd",
+   "8.4": "zstd",
+   "8.5": "zstd",
+   "8.6": "zstd"
+  }
+ }
+}
