@@ -1160,13 +1160,33 @@ ext_config_fix(){
     xtmp="$(tf)" itmp="$(tf)"
     case $ext in
         redis)
-            local -a sessionsavehandler found
-            local -i asked=0
-            mapfile -t sessionsavehandler< <(detect_ ini_directive "$pv" "session.save_handler")
+            local -a sessionsavehandler found pools unset_pools no_locking
+            local -i asked=0 global=0
+            mapfile -t sessionsavehandler< <(detect_ ini_directive "$pv" "^\s*session\.save_handler\s*=")
             for line in "${sessionsavehandler[@]}"; do
-                [[ "$(varval "${line##*:}")" == "redis" && "${line%%:*}" == "$ext_ini" ]] || continue
+                line="$(varval "${line##*:}")"
+                [[ "${line//[\"\'[:space:]]/}" == "redis" ]] && global=1
+            done
+            # a pool with its own handler, unless the admin has turned the locking off there
+            mapfile -t found< <(fpm_pool_values_ "$pv" redis.session.locking_enabled)
+            for line in "${found[@]}"; do
+                [[ "$(boolean "${line##*$'\t'}")" == "false" ]] && no_locking+=("${line%%$'\t'*}")
+            done
+            mapfile -t found< <(fpm_pool_values_ "$pv" session.save_handler | ${X[gawk]} -F'\t' '$3 == "redis" {print $1}')
+            for line in "${found[@]}"; do
+                [[ " ${no_locking[*]} " == *" $line "* ]] || pools+=("$line")
+            done
+            while (( global || ${#pools[@]} )); do
                 for key in redis.session.locking_enabled redis.session.lock_wait_time redis.session.lock_retries; do
-                    inifiles1_=() inifiles2_=() val=''
+                    inifiles1_=() inifiles2_=() val='' unset_pools=()
+                    # nothing is missing if each of these pools has its own value
+                    if (( ! global )); then
+                        mapfile -t found< <(fpm_pool_values_ "$pv" "$key" | ${X[gawk]} -F'\t' '{print $1}')
+                        for line in "${pools[@]}"; do
+                            [[ " ${found[*]} " == *" $line "* ]] || unset_pools+=("$line")
+                        done
+                        (( ${#unset_pools[@]} )) || continue
+                    fi
                     mapfile -t found< <(detect_ ini_directive "$pv" "^\s*${key//./\\.}\s*=")
                     for oldstring in "${found[@]}"; do
                         [[ "$oldstring" == /etc/php/* ]] || continue
@@ -1187,7 +1207,9 @@ ext_config_fix(){
                     (( ${#inifiles1_[@]} && ! ${#inifiles2_[@]} )) && continue
                     case "$key" in
                         *.locking_enabled)
-                            infstr="Sessions are stored in redis. Without locking, requests that run at the same time can overwrite the session data of each other."
+                            (( ${#unset_pools[@]} > 1 )) && plu=s || plu=''
+                            (( global )) && infstr="Sessions" || infstr="The sessions of the fpm pool$plu $(listify_ C W "${unset_pools[@]}")"
+                            infstr+=" are stored in redis. Without locking, requests that run at the same time can overwrite the session data of each other."
                             val="${val:-1}"
                             ;;
                         *.lock_wait_time)

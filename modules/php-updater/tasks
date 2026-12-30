@@ -27,4 +27,5 @@ ${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/tasks.d
 . <(lrequire php-updater/tasks.d/change_sapi)
 . <(lrequire php-updater/tasks.d/missing_inis)
 . <(lrequire php-updater/tasks.d/missing_exts)
+. <(lrequire php-updater/tasks.d/redis)
 . <(lrequire php-updater/tasks.d/ext_config)
