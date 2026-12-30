@@ -161,6 +161,9 @@ populate_nc_need_(){
         for ext in $(nc_setup_check_modules_ "$dir" RECOMMENDED) opcache; do
             add_nc_need_ $ext recommended "$dir" "setup check"
         done
+        # occ can only be interrupted cleanly with pcntl, the updater on the command line is a phar archive
+        add_nc_need_ pcntl recommended "$dir" occ
+        add_nc_need_ phar recommended "$dir" updater.phar
         if [[ -z ${NC_CONF[$dir]:-} ]]; then
             NC_NEED_UNKNOWN+=("$dir")
             continue

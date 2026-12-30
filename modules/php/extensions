@@ -120,6 +120,30 @@ extension_dir_of_(){
     echo "/usr/lib/php/${EXG[$pv]%%;*}"
 }
 
+# print the extensions sapi $2 of php version $1 loads, one per line in lower case. The cli binary reads the ini files of
+# the sapi, so it works for apache2 as well
+loaded_exts_(){
+    required_args 2 "$@"
+    PHP_INI_SCAN_DIR="/etc/php/$1/$2/conf.d" ${X[php$1]} -c "/etc/php/$1/$2/php.ini" -m 2>$NUL | ${X[gawk]} '{$0 = tolower($0); sub(/^zend /, "")} /^[a-z0-9_]+$/ && !seen[$0]++'
+}
+
+# print "extension package" for each of the extensions $2… of php version $1 that a package in the package sources contains,
+# either under its own name or, such as pdo_mysql in php-mysql, under the name of another package that provides it
+ext_packages_(){
+    required_args 2 "$@"
+    local pv
+    local -a names
+    pv="$1"
+    shift
+    names=("${@//_/-}")
+    q2 ${X[apt-cache]} showpkg "${names[@]/#/php$pv-}" | ${X[gawk]} -v prefix="php$pv-" '
+        /^Package: / {name = $2; ext = substr(name, length(prefix) + 1); gsub(/-/, "_", ext); found = 0; part = ""; next}
+        /^(Versions|Reverse Depends|Dependencies|Provides|Reverse Provides): *$/ {part = $0; next}
+        found || !NF {next}
+        part ~ /^Versions/ {print ext, name; found = 1}
+        part ~ /^Reverse Provides/ && index($1, prefix) == 1 {print ext, $1; found = 1}'
+}
+
 extension_ini_case(){
     local module
     module="$1"
