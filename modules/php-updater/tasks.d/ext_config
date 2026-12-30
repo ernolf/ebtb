@@ -1137,76 +1137,17 @@ ext_double_loaders(){
     fi
 }
 
-core_config_fix(){
-    require_arg "$@"
-    local pv xtmp itmp pattern sapi php_ini line plu be ini_string ini_string_ key val basic_infstr infstr infstr1 infstr2 infstr3 infstr4 oldstring optionblock optionblock_r optionblock_sorted optionblock_rsorted
-    local -a lines indexes inifiles1_ inifiles2_ php_inis
-    pv="$1"
-    xtmp="$(tf)" itmp="$(tf)"
-    ## output_buffering
-    inifiles1_=() php_inis=()
-    mapfile -t inifiles1_< <(detect_ ini_directive "$pv" "output_buffering")
-    mapfile -t php_inis< <(
-        for wob in "${inifiles1_[@]}"; do
-            [[ " $(varval "${wob##*:}") " =~ " "[Oo][Ff][Ff]" " && "${wob%%:*}" != "/etc/php/$pv/cli/php.ini" && -f "${wob%%:*}" ]] && echo "${wob%%:*}"
-        done; unset -v wob
-    )
-    if (( ${#php_inis[@]} )); then
-        > $xtmp; > $itmp
-        echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" > $itmp
-        pattern='^\s*output_buffering\s*=\s*[Oo][Ff][Ff]\s*$'
-        line=$(${X[grep]} -ix "$pattern" ${php_inis[0]})
-        if (( ${#php_inis[@]} == 1 )); then
-            plu='' be=is ini_string_="$(C)${php_inis[0]}$(O)" ini_string="$(C)${php_inis[0]}$(W)"
-        else
-            plu='s' be=are ini_string_="$(listify_ C O ${php_inis[@]})" ini_string="$(listify_ C W ${php_inis[@]})"
-        fi
-        echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
-        infstr1="The default value is \"0\", i.e. off. However, if it is literally set to \"$(${X[grep]} -io off <<<$line)\", then according to PHP's syntax rules for boolean values it would actually be interpreted as \"true\" $(GRAY)(see https://www.php.net/manual/en/language.types.boolean.php for details)$(W). For backwards compatibility reasons, this is still interpreted as 0 though, but it internaly throws this warning:"
-        infstr2="\nPHP Warning: Invalid output_buffering setting. Invalid quantity $(${X[grep]} -io off <<<$line): no valid leading digits, interpreting as 0 for backwards compatibility in Unknown on line 0\n"
-        infstr3="therefore, if this value is to be switched off $(GRAY)(which is mandatory for operating a nextcloud server)$(W), it should be commented out with a ';' at the beginning of the line or set to 0. However, to make it easy for you to remember that output_buffering is turned off, it will be set to 0 in $ini_string instead of simply commenting it out."
-        infstr4="$(GRAY)In PHP-CLI this directive is always off, so it does not matter whatever quantity or value output_buffering in $(dB)/etc/php/$pv/cli/php.ini$(GRAY) has."
-        echo -e "\n$(R)$line$(N)" >> $itmp
-        echo "$(ipfl; format_string "$infstr1" 6; N)" >> $itmp
-        echo "$(R; format_string "$infstr2" 4; N)" >> $itmp
-        echo "$(es6; W; format_string "$infstr3" 6; N)" >> $itmp
-        echo "$(es6; GRAY; format_string "$infstr4" 6; N)" >> $itmp
-        for i in ${!php_inis[@]}; do
-            line=$(${X[grep]} -ix "$pattern" ${php_inis[i]})
-            if [[ -n "$line" && "$line" =~ $pattern ]]; then
-                echo "${X[sed]} -i 's/^$line$/output_buffering=0/' '${php_inis[i]}'" >> $xtmp
-            fi
-        done
-    fi
-    uniq_lines "$xtmp"
-    if (( $(${X[wc]} -c "$xtmp" | ${X[gawk]} '{print$1}') )); then
-        separator
-        bundle cat "$itmp"
-        f
-        haul cat "$xtmp"
-        if ask "$(qpf)Do you want to apply this fix" "$YES"; then
-            . $xtmp
-            if ${X[grep]} -Eqsiw "$pattern" ${php_inis[@]}; then
-                something_went_wrong
-            else
-                if [[ "$(echo $(${X[grep]} -Eil "^output_buffering=0" ${php_inis[@]}))" == "${php_inis[@]}" ]]; then
-                    bundle echo "$(rpf; lG)output_buffering successfully set to 0 in $(listify_ C lG ${php_inis[@]})."; N
-                else
-                    for php_ini in ${php_inis[@]}; do
-                        if [ "$(${X[grep]} -Eil "^output_buffering=0" $php_ini)" == "$php_ini" ]; then
-                            bundle echo "$(rpf; lG)output_buffering successfully set to 0 in $(C)$php_ini$(lG)."; N
-                        else
-                            something_went_wrong "Setting output_buffering to 0 in $(C)$php_ini$(R) failed."
-                        fi
-                    done
-                fi
-            fi
-        else
-            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
-        fi
-        anykey
-    fi
+# Appends a line to an ini file, also if the last line of the file has no newline.
+append_line_(){
+    required_args 2 "$@"
+    [ -z "$(${X[tail]} -c1 "$2")" ] || echo >> "$2"
+    printf '%s\n' "$1" >> "$2"
+}
 
+# OPcache can be built into PHP, then there is neither a package nor a file in mods-available for it.
+opcache_built_in_(){
+    require_arg "$@"
+    [ -x "/usr/bin/php$1" ] && "/usr/bin/php$1" -n -m 2>$NUL | ${X[grep]} -qsx "Zend OPcache"
 }
 
 ext_config_fix(){
@@ -1215,96 +1156,88 @@ ext_config_fix(){
     local -a lines indexes inifiles1_ inifiles2_ php_inis
     pv="$1" ext="$2"
     ext_ini="/etc/php/$pv/mods-available/$ext.ini"
-    [[ "$ext" == "core" || -f "$ext_ini" ]] || return
+    [[ "$ext" == "core" || -f "$ext_ini" ]] || { [ "$ext" = "opcache" ] && opcache_built_in_ "$pv"; } || return
     xtmp="$(tf)" itmp="$(tf)"
     case $ext in
         redis)
-            local -a sessionsavehandler
-            inifiles1_=() inifiles2_=()
+            local -a sessionsavehandler found
+            local -i asked=0
             mapfile -t sessionsavehandler< <(detect_ ini_directive "$pv" "session.save_handler")
-            if (( ${#sessionsavehandler[@]} )); then
-                for i in ${!sessionsavehandler[@]}; do
-                    if [[ "$(varval ${sessionsavehandler[i]##*:})" == "redis" && "${sessionsavehandler[i]%%:*}" == "/etc/php/$pv/mods-available/redis.ini" ]]; then
-                        > $xtmp; > $itmp
-                        basic_infstr="The redis module is installed on this server and if you want to use redis for session management, these directives should be added. The best place for this directives is $(C)$ext_ini$(W)"
-                        optionblock="redis.session.locking_enabled=1\nredis.session.lock_wait_time=10000\nredis.session.lock_retries=-1"
-                        optionblock_r="redis.session.lock_retries=-1\nredis.session.lock_wait_time=10000\nredis.session.locking_enabled=1"
-                        optionblock_sorted="redis.session.locking_enabled=1\nredis.session.lock_retries=-1\nredis.session.lock_wait_time=10000"
-                        optionblock_rsorted="redis.session.lock_wait_time=10000\nredis.session.lock_retries=-1\nredis.session.locking_enabled=1"
-                        pattern='redis\.session\.lock'
-                        if ! p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock" &&
-                           ! p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_r" &&
-                           ! p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_sorted" &&
-                           ! p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_rsorted"; then
-                            for sapi in $(${X[phpquery]} -v $pv -S); do
-                                php_ini="/etc/php/$pv/$sapi/php.ini"
-                                if [ -f "$php_ini" ]; then
-                                    if p_sort "$(stripconf "$php_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock" ||
-                                       p_sort "$(stripconf "$php_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_r" ||
-                                       p_sort "$(stripconf "$php_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_sorted" ||
-                                       p_sort "$(stripconf "$php_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_rsorted"; then
-                                        inifiles1_+=("$php_ini")
-                                    else
-                                        inifiles2_+=("$php_ini")
-                                    fi
-                                fi
-                            done
-                            if (( ${#inifiles1_[@]} == 0 )); then
-                                echo -e "\n$(pf; P; format_string "$(message_ $pv good_to_be_fixed)" 3; N)" > $itmp
-                                echo -e "\n   - $(O)Missing directives for redis session management feature in php$pv configuration:" >> $itmp
-                                infstr="$basic_infstr."
-                                echo -e "\n$(R)$optionblock$(N)" >> $itmp
-                                echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
-                                echo "echo -e '$optionblock' >> $ext_ini" >> $xtmp
-                            elif (( ${#inifiles2_[@]} )); then
-                                if (( ${#inifiles1_[@]} == 1 )); then
-                                    ini_string="$(C)${inifiles1_[0]}$(W)"
-                                else
-                                    ini_string="$(listify_ C W ${inifiles1_[@]})"
-                                fi
-                                echo -e "\n$(pf; P; format_string "$(message_ $pv good_to_be_fixed)" 3; N)" > $itmp
-                                echo -e "\n   - $(O)(Partially) missing directives for redis session management feature:" >> $itmp
-                                infstr="$basic_infstr but it is only located in $ini_string. So this lines will be removed from there and appended to $(C)$ext_ini$(W) to make it available to all SAPIs."
-                                echo -e "\n$(R)$optionblock$(N)" >> $itmp
-                                echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
-                                for i in ${!inifiles1_[@]}; do
-                                    echo "${X[sed]} -i '/$pattern/d' '${inifiles1_[i]}'" >> $xtmp
-                                done
-                                echo "echo -e '$optionblock' >> $ext_ini" >> $xtmp
-                            fi
+            for line in "${sessionsavehandler[@]}"; do
+                [[ "$(varval "${line##*:}")" == "redis" && "${line%%:*}" == "$ext_ini" ]] || continue
+                for key in redis.session.locking_enabled redis.session.lock_wait_time redis.session.lock_retries; do
+                    inifiles1_=() inifiles2_=() val=''
+                    mapfile -t found< <(detect_ ini_directive "$pv" "^\s*${key//./\\.}\s*=")
+                    for oldstring in "${found[@]}"; do
+                        [[ "$oldstring" == /etc/php/* ]] || continue
+                        php_ini="${oldstring%%:*}" oldstring="$(varval "$oldstring")"
+                        # without locking the other two have no meaning
+                        [[ "$key" == *.locking_enabled && "$(boolean "$oldstring")" == "false" ]] && break 2
+                        # a value outside of the php.ini files stays as the admin has set it, whatever it is
+                        [[ "$php_ini" == /etc/php/$pv/*/php.ini ]] || continue 2
+                        # different values for the SAPIs are intended
+                        [[ -n "$val" && "$val" != "$oldstring" ]] && continue 2
+                        val="$oldstring"
+                        inifiles1_+=("$php_ini")
+                    done
+                    for sapi in $(${X[phpquery]} -v $pv -S); do
+                        php_ini="/etc/php/$pv/$sapi/php.ini"
+                        [[ -f "$php_ini" && " ${inifiles1_[*]} " != *" $php_ini "* ]] && inifiles2_+=("$php_ini")
+                    done
+                    (( ${#inifiles1_[@]} && ! ${#inifiles2_[@]} )) && continue
+                    case "$key" in
+                        *.locking_enabled)
+                            infstr="Sessions are stored in redis. Without locking, requests that run at the same time can overwrite the session data of each other."
+                            val="${val:-1}"
+                            ;;
+                        *.lock_wait_time)
+                            infstr="This is the time in microseconds between two attempts to get the lock of a session."
+                            val="${val:-10000}"
+                            ;;
+                        *.lock_retries)
+                            infstr="This is the number of attempts to get the lock of a session, -1 means without limit."
+                            val="${val:--1}"
+                    esac
+                    if (( ! asked )); then
+                        separator
+                        bundle echo "$(pf; P; format_string "$(message_ $pv good_to_be_fixed)" 3; N)"
+                        asked=1
+                    fi
+                    if (( ${#inifiles1_[@]} )); then
+                        infstr+=" It is only set in $(listify_ C W ${inifiles1_[@]}), in $(C)$ext_ini$(W) it applies to all SAPIs."
+                        infstr1=" and remove it from $(listify_ C N ${inifiles1_[@]})"
+                    else
+                        infstr+=" It is not set."
+                        infstr1=''
+                    fi
+                    f
+                    bundle echo "   - $(O)$key$(N)"
+                    bundle echo "$(ipfl; format_string "$infstr" 6; N)"
+                    f
+                    if ask "$(qpf)Do you want to write $(Y)$key=$val$(N) into $(C)$ext_ini$(N)$infstr1" "$YES"; then
+                        append_line_ "$key=$val" "$ext_ini"
+                        for php_ini in "${inifiles1_[@]}"; do
+                            ${X[sed]} -i "/^\s*${key//./\\.}\s*=/d" "$php_ini"
+                        done
+                        if ! ${X[grep]} -qsxF -e "$key=$val" "$ext_ini"; then
+                            something_went_wrong
+                        elif (( ${#inifiles1_[@]} )) && ${X[grep]} -qs "^\s*${key//./\\.}\s*=" "${inifiles1_[@]}"; then
+                            something_went_wrong "removal from ${inifiles1_[*]} failed."
+                        else
+                            bundle echo "$(rpf; lG)$key=$val successfully written in $ext_ini."; N
                         fi
-                        if (( $(${X[wc]} -c "$xtmp" | ${X[gawk]} '{print$1}') )); then
-                            separator
-                            bundle cat "$itmp"
-                            f
-                            if ask "$(qpf)Do you want to apply this directives as suggested" "$YES"; then
-                                . $xtmp
-                                if p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock" ||
-                                   p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_r" ||
-                                   p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_sorted" ||
-                                   p_sort "$(stripconf "$ext_ini" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock_rsorted"; then
-                                    bundle echo "$(rpf; lG)Directives successfully written in $ext_ini."; N
-                                    for i in ${!inifiles1_[@]}; do
-                                        if p_sort "$(stripconf "${inifiles1_[i]}" | sed_ "/$pattern/{s/\s*=/=/; s/=\s*/=/p}")" | ${X[grep]} -qsPzw "$optionblock"; then
-                                            something_went_wrong "removal from ${inifiles1_[i]} failed."
-                                        else
-                                            bundle echo "$(rpf; lG)removal from ${inifiles1_[i]} was successful."; N
-                                        fi
-                                    done
-                                else
-                                    something_went_wrong
-                                fi
-                            else
-                                bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
-                            fi
-                            anykey
-                            cursor_ hide
-                            spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
-                        fi
-                        break
+                    else
+                        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+                        [[ "$key" == *.locking_enabled ]] && break
                     fi
                 done
-            fi
+                if (( asked )); then
+                    anykey
+                    cursor_ hide
+                    spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
+                fi
+                break
+            done
             ;;
         apcu)
             > $xtmp; > $itmp
@@ -1325,15 +1258,15 @@ ext_config_fix(){
                     plu='s' be=are ini_string_="$(listify_ C O ${inifiles1_[@]})" ini_string="$(listify_ C W ${inifiles1_[@]})"
                 fi
                 echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
-                if (( $(${X[grep]} -Eix "$pattern" "$ext_ini" "/etc/php/$pv/cli/php.ini" | ${X[wc]} -l) == 0 )); then
-                    infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the APCu (Alternative PHP user Cache) for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the APCu is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $(C)$ext_ini$(W) or $(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)/etc/php/$pv/cli/php.ini$(W)."
+                if ! ${X[grep]} -Eqsi '^\s*apc\.enable_cli\s*=' "$ext_ini" "/etc/php/$pv/cli/php.ini"; then
+                    infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the APCu (Alternative PHP user Cache) for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the APCu is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $(C)$ext_ini$(W) or $(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)$ext_ini$(W), where the directives of this module belong."
                     echo -e "\n$(R)$line$(N)" >> $itmp
                     echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
                     for i in ${!inifiles1_[@]}; do
                         line=$(${X[grep]} -Eix "$pattern" ${inifiles1_[i]})
                         echo "${X[sed]} -i '/^$line$/d' '${inifiles1_[i]}'" >> $xtmp
                     done
-                    echo "echo 'apc.enable_cli=1' >> /etc/php/$pv/cli/php.ini" >> $xtmp
+                    echo "append_line_ 'apc.enable_cli=1' '$ext_ini'" >> $xtmp
                 fi
             fi
             uniq_lines "$xtmp"
@@ -1342,10 +1275,10 @@ ext_config_fix(){
                 bundle cat "$itmp"
                 f
                 haul cat "$xtmp"
-                if ask "$(qpf)Do you want to apply this fixes" "$YES"; then
+                if ask "$(qpf)Do you want to write $(Y)apc.enable_cli=1$(N) into $(C)$ext_ini$(N) and remove it from $(listify_ C N ${inifiles1_[@]})" "$YES"; then
                     . $xtmp
-                    if ${X[grep]} -Eqsiw "$pattern" /etc/php/$pv/cli/php.ini; then
-                        bundle echo "$(rpf; lG)Directive successfully written in /etc/php/$pv/cli/php.ini."; N
+                    if ${X[grep]} -Eqsiw "$pattern" "$ext_ini"; then
+                        bundle echo "$(rpf; lG)Directive successfully written in $ext_ini."; N
                         mapfile -t inifiles2_< <(${X[grep]} -Eslix "$pattern" ${php_inis[@]})
                         if (( ${#inifiles2_[@]} )); then
                             something_went_wrong "removal from ${inifiles2_[@]} failed."
@@ -1382,8 +1315,10 @@ ext_config_fix(){
                     plu='s' be=are ini_string_="$(listify_ C O ${inifiles1_[@]})" ini_string="$(listify_ C W ${inifiles1_[@]})"
                 fi
                 echo -e "\n   - $(O)Invalid configuration line in $ini_string_:" >> $itmp
-                if (( $(${X[grep]} -Exi "$pattern" "$ext_ini" "/etc/php/$pv/cli/php.ini" | ${X[wc]} -l) == 0 )); then
-                    infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the opcode cache for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the opcode cache is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $(C)$ext_ini$(W) or $(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)/etc/php/$pv/cli/php.ini$(W)."
+                if ! ${X[grep]} -Eqsi '^\s*opcache\.enable_cli\s*=' "$ext_ini" "/etc/php/$pv/cli/php.ini"; then
+                    # there is no opcache.ini if OPcache is built into PHP
+                    [ -f "$ext_ini" ] && ini_string_="$(C)$ext_ini$(W) or " || ini_string_=''
+                    infstr="This directive has absolutely no effect in $ini_string. It is meant to enable the opcode cache for the CLI version of PHP (which is used on the commandline and for cron jobs). For all other SAPIs the opcode cache is enabled by default. Although it cannot cause any damage at this location$plu, this file$plu $be not sourced by the CLI version of PHP and in $ini_string_$(C)/etc/php/$pv/cli/php.ini$(W) from where the CLI SAPI obtains its directives, this directive is missing. So this line will be removed from here and inserted into $(C)/etc/php/$pv/cli/php.ini$(W)."
                     echo -e "\n$(R)$line$(N)" >> $itmp
                     echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
                     for i in ${!inifiles1_[@]}; do
@@ -1411,7 +1346,7 @@ ext_config_fix(){
                 bundle cat "$itmp"
                 f
                 haul cat "$xtmp"
-                if ask "$(qpf)Do you want to apply this fixes" "$YES"; then
+                if ask "$(qpf)Do you want to write $(Y)opcache.enable_cli=1$(N) into $(C)/etc/php/$pv/cli/php.ini$(N) and remove it from $(listify_ C N ${inifiles1_[@]})" "$YES"; then
                     . $xtmp
                     if ${X[grep]} -Eqsiw "$pattern" /etc/php/$pv/cli/php.ini; then
                         bundle echo "$(rpf; lG)Directive successfully written in /etc/php/$pv/cli/php.ini."; N
@@ -1435,6 +1370,8 @@ ext_config_fix(){
         igbinary)
             > $xtmp; > $itmp
             echo -e "\n$(pf; P; format_string "$(message_ $pv must_be_fixed)" 3; N)" >> $itmp
+            # only the directives of this module and the title an installation script has set above them
+            pattern='^\s*(igbinary\.[a-z_]+\s*=|session\.serialize_handler\s*=\s*"?igbinary)|^# igbinary for PHP$'
             php_inis=()
             for sapi in $(${X[phpquery]} -v $pv -S); do
                 php_ini="/etc/php/$pv/$sapi/php.ini"
@@ -1443,7 +1380,7 @@ ext_config_fix(){
                 else
                     continue
                 fi
-                mapfile -t lines< <(${X[grep]} "$ext" "$php_ini") # treat ALL lines containing "$ext"
+                mapfile -t lines< <(${X[grep]} -E "$pattern" "$php_ini")
                 if (( ${#lines[@]} )); then
                     echo -e "\n   - $(O)Invalid configuration lines in $(C)$php_ini$(O):" >> $itmp
                     for i in ${!lines[@]}; do
@@ -1458,8 +1395,8 @@ ext_config_fix(){
                             echo -e "\n$(R)$line$(N)" >> $itmp
                             echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
                             echo "${X[sed]} -i '/^$line$/d' '$php_ini'" >> $xtmp
-                        elif ${X[grep]} -qswiE "^\s*$key\s*=\s*$val\s*$" "$ext_ini"; then
-                            infstr="This directive does not belong in $(C)$php_ini$(W) and is already defined in $(C)$ext_ini$(W). It will be removed from $(C)$php_ini$(W)."
+                        elif ${X[grep]} -qsiE "^\s*${key//./\\.}\s*=" "$ext_ini"; then
+                            infstr="This directive does not belong in $(C)$php_ini$(W) and is already defined in $(C)$ext_ini$(W), which PHP reads later, so the value there applies. It will be removed from $(C)$php_ini$(W)."
                             echo -e "\n$(R)$line$(N)" >> $itmp
                             echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
                             echo "${X[sed]} -i '/^$line$/d' '$php_ini'" >> $xtmp
@@ -1469,16 +1406,12 @@ ext_config_fix(){
                             echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
                             echo "${X[sed]} -i 's|$oldstring|$line|' '$ext_ini'" >> $xtmp
                             echo "${X[sed]} -i '/^$line$/d' '$php_ini'" >> $xtmp
-                        elif ! ${X[grep]} -qswiE "$key\s*=\s*$val" "$ext_ini"; then
+                        else
                             infstr="This directive does not belong in $(C)$php_ini$(W). It belongs in $(C)$ext_ini$(W). It will be removed from $(C)$php_ini$(W) and appendet at the end of $(C)$ext_ini$(W)."
                             echo -e "\n$(R)$line$(N)" >> $itmp
                             echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
-                            echo "echo '$line' >> '$ext_ini'" >> $xtmp
+                            echo "append_line_ '$line' '$ext_ini'" >> $xtmp
                             echo "${X[sed]} -i '/^$line$/d' '$php_ini'" >> $xtmp
-# TODO 1 -->
-                        else
-                            echo "${X[sed]} -i '/^$line$/d' '$php_ini'" >> $xtmp
-# TODO 1 <--
                         fi
                     done
                 fi
@@ -1492,7 +1425,7 @@ ext_config_fix(){
                 if ask "$(qpf)Do you want to apply this fixes" "$YES"; then
                     . $xtmp \
                     && for inifile in $ext_ini ${php_inis[@]}; do uniq_empty_lines $inifile; done; unset inifile
-                    if ${X[grep]} -qs "igbinary" ${php_inis[@]}; then
+                    if ${X[grep]} -Eqs "$pattern" ${php_inis[@]}; then
                         something_went_wrong
                     else
                         bundle echo "$(rpf; lG)this step was successful."; N
@@ -1576,9 +1509,9 @@ check_config(){
     spinner C " . check_config() searching known configuration errors in php$pv: uncommented priority definitions ." &
     # get rid of uncommented priority definitions
     pattern='^\s*priority\s*=\s*[1-9][0-9]?\s*$'
-    mapfile -t ext_inis< <(${X[grep]} -El $pattern $amdir/*.ini)
+    mapfile -t ext_inis< <(${X[grep]} -El "$pattern" $amdir/*.ini)
     if (( ${#ext_inis[@]} )); then
-        echo -e "\n$(pf; P; format_string "$(message_ $pv will_be_fixed)" 3; N)" >> $itmp
+        echo -e "\n$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)" >> $itmp
         line=$(${X[grep]} -Eix "$pattern" ${ext_inis[0]})
         if (( ${#ext_inis[@]} == 1 )); then
             plu='' be=is ini_string_="$(C)${ext_inis[0]}$(O)" ini_string="$(C)${ext_inis[0]}$(W)"
@@ -1588,13 +1521,13 @@ check_config(){
         fi
         echo -e "\n   - $(O)Uncommented \"priority=\$nr\" lines were detected in $ini_string_:" >> $itmp
         infstr1="'priority=\$nr' is not a directive and must not be uncommented. It is used exclusively by the \`/usr/sbin/phpenmod\` tool to determine the name of the symbolic link, which in turn defines the loading order of the module."
-        infstr2="This script will fix this issue by commenting out all occurrences of 'priority=\$nr' without further prompt, as it constitutes a critical configuration error."
+        infstr2="PHP ignores this line and loads the module, but \`phpenmod\` reads the number only from the comment '; priority=\$nr' and otherwise takes 20. The fix comments the line out."
         echo -e "\n$(R)${line##\s}$(N)" >> $itmp
         echo "$(ipfl; format_string "$infstr1" 6; N)" >> $itmp
         echo "$(es6; W; format_string "$infstr2" 6; N)" >> $itmp
         for i in ${!ext_inis[@]}; do
             line=$(${X[grep]} -Eix "$pattern" ${ext_inis[i]})
-            echo "${X[sed]} -i 's|^$line$|; ${line// /}|g' '${ext_inis[i]}'" >> $xtmp
+            echo "${X[sed]} -i 's|^$line$|; ${line//[[:space:]]/}|g' '${ext_inis[i]}'" >> $xtmp
         done
     fi
     uniq_lines "$xtmp"
@@ -1603,27 +1536,31 @@ check_config(){
         bundle cat "$itmp"
         f
         haul cat "$xtmp"
-        anykey
-        . $xtmp
-        if ${X[grep]} -Eqsiw "$pattern" ${ext_inis[@]}; then
-            something_went_wrong
-        else
-            if [[ "$(echo $(${X[grep]} -Eil "^;\s*priority" ${ext_inis[@]}))" == "${ext_inis[@]}" ]]; then
-                bundle echo "$(rpf; W)priority=\$nr $(lG)successfully commented out in $(listify_ C lG ${ext_inis[@]})."; N
+        if ask "$(qpf)Do you want to comment out $(W)priority=\$nr$(N) in $(listify_ C N ${ext_inis[@]})" "$YES"; then
+            . $xtmp
+            if ${X[grep]} -Eqsiw "$pattern" ${ext_inis[@]}; then
+                something_went_wrong
             else
-                for php_ini in ${ext_inis[@]}; do
-                    if [ "$(${X[grep]} -Eil "^;\s*priority" $php_ini)" == "$php_ini" ]; then
-                        bundle echo "$(rpf; W)priority=\$nr $(lG)successfully commented out in $(C)$php_ini$(lG)."; N
-                    else
-                        something_went_wrong "Commenting out $(W)priority=\$nr$(R) in $(C)$php_ini$(R) failed."
-                    fi
-                done
+                if [[ "$(echo $(${X[grep]} -Eil "^;\s*priority" ${ext_inis[@]}))" == "${ext_inis[@]}" ]]; then
+                    bundle echo "$(rpf; W)priority=\$nr $(lG)successfully commented out in $(listify_ C lG ${ext_inis[@]})."; N
+                else
+                    for php_ini in ${ext_inis[@]}; do
+                        if [ "$(${X[grep]} -Eil "^;\s*priority" $php_ini)" == "$php_ini" ]; then
+                            bundle echo "$(rpf; W)priority=\$nr $(lG)successfully commented out in $(C)$php_ini$(lG)."; N
+                        else
+                            something_went_wrong "Commenting out $(W)priority=\$nr$(R) in $(C)$php_ini$(R) failed."
+                        fi
+                    done
+                fi
             fi
+        else
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
         fi
         anykey
     fi
 
     mapfile -t am_ini_files< <(${X[ls]} "$amdir" | ${X[gawk]} -F. '/\.ini$/{print$1}')
+    [[ " ${am_ini_files[*]} " == *" opcache "* ]] || ! opcache_built_in_ "$pv" || am_ini_files+=(opcache)
     for am in core ${am_ini_files[@]}; do
         kill_spinner keep
         cursor_ hide

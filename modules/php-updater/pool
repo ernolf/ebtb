@@ -25,9 +25,9 @@ check_fpm_pool_files(){
         f
         exit1
     }
-    local old new pkgold pkgnew odir ndir ext be plu this
+    local old new pkgold pkgnew odir ndir ext be plu this www_off
     local -a ofiles nfiles alt_indexes alt_files pools
-    local -i i www_index alt_index
+    local -i i alt_index
     old="$1" new="$2"
     [[ "$(${X[phpquery]} -v "$old" -S)" =~ fpm ]] || return # return if no fpm installed for php$old
     old_config=$(fpm_configfile "$old") || fpm_configfile_corupt "$old" "$old_config"
@@ -40,10 +40,10 @@ check_fpm_pool_files(){
     nonullglob "$ndir/*" && nfiles=($(${X[ls]} "$ndir"))
     [ "$(fpm_include "$old" ext)" = "$(fpm_include "$new" ext)" ] && ext="$(fpm_include "$old" ext)" || return #
 
-    if (( ${#ofiles[@]} > 1 ));then
-        if [[ "${ofiles[@]}" =~ www.$ext && ! " ${ofiles[@]} " =~ " www.$ext " ]];then
+    if (( ${#ofiles[@]} ));then
+        if [ ! -f "$odir/www.$ext" ];then
             for i in ${!ofiles[@]};do
-                [[ "${ofiles[i]}" =~ www.$ext && ! -f "$ndir/${ofiles[i]}" ]]&&www_index=$i
+                [[ "${ofiles[i]}" == *www.$ext* && "${ofiles[i]}" != *.$ext ]]&&www_off="${ofiles[i]}"
                 [[ "${ofiles[i]} " =~ ".$ext " && ! -f "$ndir/${ofiles[i]}" ]]&&alt_indexes+=($i)
             done
             if (( ${#alt_indexes[@]} ));then
@@ -54,7 +54,12 @@ check_fpm_pool_files(){
                     pools+=("$(${X[grep]} '^\[' "$odir/${ofiles[alt_index]}")")
                 done
                 poolstring="$(listify B ${pools[@]})"
-                string="The default fpm pool $(B)[www]$(N) for $pkgold is deactivated ($(GRAY)the file $odir/www.$ext has been renamed to $odir/${ofiles[www_index]}$(N)) but${plu%:*} custom created pool${plu#*:} $poolstring $be found"
+                if [ -n "$www_off" ];then
+                    string="the file $odir/www.$ext has been renamed to $odir/$www_off"
+                else
+                    string="there is no file $odir/www.$ext"
+                fi
+                string="The default fpm pool $(B)[www]$(N) for $pkgold is deactivated ($(GRAY)$string$(N)) but${plu%:*} custom created pool${plu#*:} $poolstring $be found"
             fi
         else
             for i in ${!ofiles[@]};do [[ "${ofiles[i]} " =~ ".$ext " && ! -f "$ndir/${ofiles[i]}" ]]&&alt_indexes+=($i);done
@@ -74,10 +79,13 @@ check_fpm_pool_files(){
             f
             bundle echo "$(pf; format_string "$string" 3)"
             if ask "$(qpf)Do you want to migrate $this pool${plu#*:} from $pkgold to $pkgnew" "$YES"; then
-                if ((www_index));then
-                    mv $ndir/www.$ext $ndir/${ofiles[www_index]}
-                    if [ -f "$ndir/${ofiles[www_index]}" ];then
-                        bundle echo "$(rpf; format_string "Successfully moved $(C)$ndir/www.$ext$(N) to $(C)$ndir/${ofiles[www_index]}" 3;N)"
+                # deactivated in the old version, so it must not become active in the new one
+                if [[ ! -f "$odir/www.$ext" && -f "$ndir/www.$ext" ]];then
+                    www_off="${www_off:-www.$ext.disabled}"
+                    while [ -e "$ndir/$www_off" ];do www_off+=".disabled";done
+                    ${X[mv]} "$ndir/www.$ext" "$ndir/$www_off"
+                    if [ -f "$ndir/$www_off" ];then
+                        bundle echo "$(rpf; format_string "Successfully moved $(C)$ndir/www.$ext$(N) to $(C)$ndir/$www_off" 3;N)"
                     fi
                 fi
                 for i in ${!alt_files[@]}; do
@@ -89,6 +97,6 @@ check_fpm_pool_files(){
                 separator
             fi
         fi
-        ${X[systemctl]} restart "$pkgnew"
+        (( ${#ofiles[@]} > 1 || ${#alt_files[@]} )) && ${X[systemctl]} restart "$pkgnew"
     fi
 }
