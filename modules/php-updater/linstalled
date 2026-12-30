@@ -448,12 +448,15 @@ list_installed(){
     if ${bool[lonly]:-_}; then
         # the script goes on with the tasks itself, packages_diff takes the extensions Nextcloud needs into account
         include_nc_task && populate_nc_need_
+        # before the migration, which needs the ini files of the new version
+        restore_ini_files
         return 0
     fi
     ${bool[only]:-_} && exit 0 || anykey
 
     if ${B[supported]:-_}; then
         include_nc_task
+        restore_ini_files
         # the order matters: replace_aim needs pecl, which may no longer work after an update
         if (( aimct ));then
             (( aimct == 1 )) && plu='s a:' || plu=':s'

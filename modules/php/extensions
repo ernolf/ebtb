@@ -127,6 +127,33 @@ loaded_exts_(){
     PHP_INI_SCAN_DIR="/etc/php/$1/$2/conf.d" ${X[php$1]} -c "/etc/php/$1/$2/php.ini" -m 2>$NUL | ${X[gawk]} '{$0 = tolower($0); sub(/^zend /, "")} /^[a-z0-9_]+$/ && !seen[$0]++'
 }
 
+# print the extensions that php version $1 loads and version $2 does not, for the sapis both have
+lost_exts_(){
+    required_args 2 "$@"
+    local sapi
+    for sapi in $(${X[comm]} -12 <(${X[phpquery]} -v "$1" -S | ${X[sort]}) <(${X[phpquery]} -v "$2" -S | ${X[sort]})); do
+        [[ $sapi == @(cli|fpm|apache2) ]] || continue
+        ${X[comm]} -23 <(loaded_exts_ "$1" "$sapi" | ${X[sort]}) <(loaded_exts_ "$2" "$sapi" | ${X[sort]})
+    done | ${X[sort]} -u
+}
+
+# print "package file" for each ini file of the installed packages of php version $1 that is missing or empty. A part of them
+# are conffiles of dpkg, the others are registered with ucf. Neither of the two restores a deleted file with an update
+missing_ini_files_(){
+    required_args 1 "$@"
+    local line
+    local -a files
+    mapfile -t files < <(${X[gawk]} -v dir="/etc/php/$1/" '
+        FNR == 1 {part++}
+        part == 1 && /^[^ ]/ {installed = ($1 == "installed"); pkg = $2; if (installed) known[pkg]; next}
+        part == 1 && installed && NF == 2 && index($1, dir) == 1 && $1 ~ /\.ini$/ {print pkg, $1}
+        part == 2 && ($1 in known) && index($2, dir) == 1 && $2 ~ /\.ini$/ {print $1, $2}
+        ' <(q2 ${X[dpkg-query]} -W -f '${db:Status-Status} ${Package}\n${Conffiles}\n' "*php$1*") <(q2 ${X[cat]} /var/lib/ucf/registry) | ${X[sort]} -u)
+    for line in "${files[@]}"; do
+        [[ -s ${line#* } ]] || echo "$line"
+    done
+}
+
 # print "extension package" for each of the extensions $2… of php version $1 that a package in the package sources contains,
 # either under its own name or, such as pdo_mysql in php-mysql, under the name of another package that provides it
 ext_packages_(){

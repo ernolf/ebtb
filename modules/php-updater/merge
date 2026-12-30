@@ -209,7 +209,6 @@ merge_settings_step_1_(){
 # Package and file to write to follow from the versions; if the SAPI changes too, they are given as $6 and $7.
 merge_settings(){
     required_args 5 "$@"
-    merge_settings_step_1_ "$@"
     local old new opkg npkg opath npath sapi key val question defaultanswer
     local -a settings2merge1_ settings2merge2_
     local -i i1 i2 last
@@ -217,6 +216,13 @@ merge_settings(){
     old="$1" new="$2" opkg="$3" opath="$4" sapi="$5" bool[ael]=:
     npkg="${6:-${opkg/$old/$new}}"
     npath="${7:-${opath/$old/$new}}"
+    # otherwise the values would end up in a new file that looks complete, but lacks everything the package brings along
+    if [[ ! -s $npath ]]; then
+        bundle echo "$(xpf; O; format_string "$(C)$npath$(O) is missing or empty, so nothing can be migrated from $(C)$opath$(O)." 3; N)"
+        return 0
+    fi
+    mh "$(fn_ln) $opath -> $npath"
+    merge_settings_step_1_ "$@"
     last=0
     mapfile -t settings2merge1_< <(comm_ 1 "$old" "$new" "$opath" "$npath")
     for i1 in "${!settings2merge1_[@]}"; do

@@ -26,7 +26,7 @@ ini_symlinks(){
         f
         GRAY; echo "- result:"
         for sapi in $(${X[phpquery]} -v $php_version -S); do
-            o2; lG; ${X[phpquery]} -v $php_version -s $sapi -m $module
+            bundle echo "$(o2; lG; ${X[phpquery]} -v $php_version -s $sapi -m $module)"
         done
         N
         f

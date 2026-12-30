@@ -37,7 +37,7 @@ no_conf_in_pool(){
 
 switch_default_version(){
     local key
-    local -a selections php_versions sapis
+    local -a selections php_versions sapis lost
     local -i i ret
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     include_nc_task
@@ -69,6 +69,9 @@ switch_default_version(){
         f
         bundle echo "$(es 10; button $((i + 1)); Y) - php${php_versions[i]} $(dY)supported by Nextcloud version $(listify_ C dY $(A_fld EXG ';' ${php_versions[i]} 4); Y)"
         warn_nc_php_ "${php_versions[i]}" 16
+        [[ ${php_versions[i]} == "${PHP[v]}" ]] || mapfile -t lost < <(lost_exts_ "${PHP[v]}" "${php_versions[i]}")
+        (( ${#lost[@]} )) && bundle echo "$(es 16; O; format_string "does not load these extensions of php${PHP[v]}: $(listify_ C O "${lost[@]}")" o16; N)"
+        lost=()
         Y
     done
     f
