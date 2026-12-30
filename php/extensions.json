@@ -1,5 +1,6 @@
 {
  "amqp": {
+  "description": "AMQP extension for PHP",
   "packages": {
    "5.6": "amqp",
    "7.0": "amqp",
@@ -17,6 +18,7 @@
   }
  },
  "apc": {
+  "description": "APCu Backwards Compatibility Module",
   "packages": {
    "7.0": "apcu-bc",
    "7.1": "apcu-bc",
@@ -26,6 +28,7 @@
   }
  },
  "apcu": {
+  "description": "APC User Cache for PHP",
   "packages": {
    "5.6": "apcu",
    "7.0": "apcu",
@@ -43,6 +46,7 @@
   }
  },
  "ast": {
+  "description": "Abstract syntax tree of PHP code",
   "packages": {
    "7.0": "ast",
    "7.1": "ast",
@@ -59,6 +63,7 @@
   }
  },
  "bcmath": {
+  "description": "Bcmath module for PHP",
   "packages": {
    "5.6": "bcmath",
    "7.0": "bcmath",
@@ -76,6 +81,7 @@
   }
  },
  "brotli": {
+  "description": "Brotli extension for PHP",
   "packages": {
    "7.0": "brotli",
    "7.1": "brotli",
@@ -92,6 +98,7 @@
   }
  },
  "bz2": {
+  "description": "bzip2 module for PHP",
   "packages": {
    "5.6": "bz2",
    "7.0": "bz2",
@@ -109,6 +116,7 @@
   }
  },
  "calendar": {
+  "description": "Conversion between calendar formats",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -140,15 +148,19 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Core of PHP"
  },
  "couchbase": {
+  "description": "Client for Couchbase Server",
   "source": "https://pecl.php.net/package/couchbase"
  },
  "crypto": {
+  "description": "Object-oriented wrapper for the OpenSSL crypto library",
   "source": "https://pecl.php.net/package/crypto"
  },
  "ctype": {
+  "description": "Character type checking",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -166,6 +178,7 @@
   }
  },
  "curl": {
+  "description": "CURL module for PHP",
   "packages": {
    "5.6": "curl",
    "7.0": "curl",
@@ -197,9 +210,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Date and time functions"
  },
  "dba": {
+  "description": "DBA module for PHP",
   "packages": {
    "5.6": "dba",
    "7.0": "dba",
@@ -217,6 +232,7 @@
   }
  },
  "decimal": {
+  "description": "Arbitrary precision floating-point decimal for PHP",
   "packages": {
    "7.0": "decimal",
    "7.1": "decimal",
@@ -233,6 +249,7 @@
   }
  },
  "deepclone": {
+  "description": "deep-cloning of serializable PHP values",
   "packages": {
    "8.2": "deepclone",
    "8.3": "deepclone",
@@ -242,6 +259,7 @@
   }
  },
  "dio": {
+  "description": "Direct I/O functions for PHP",
   "packages": {
    "5.6": "dio",
    "7.0": "dio",
@@ -259,6 +277,7 @@
   }
  },
  "dom": {
+  "description": "Document Object Model for XML and HTML",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -276,6 +295,7 @@
   }
  },
  "ds": {
+  "description": "PHP extension providing efficient data structures",
   "packages": {
    "7.0": "ds",
    "7.1": "ds",
@@ -292,9 +312,11 @@
   }
  },
  "eio": {
+  "description": "Asynchronous file operations with the libeio library",
   "source": "https://pecl.php.net/package/eio"
  },
  "enchant": {
+  "description": "Enchant module for PHP",
   "packages": {
    "5.6": "enchant",
    "7.0": "enchant",
@@ -314,15 +336,19 @@
  "ereg": {
   "builtin": [
    "5.6"
-  ]
+  ],
+  "description": "POSIX regular expressions, removed in PHP 7.0"
  },
  "ev": {
+  "description": "Event loop with the libev library",
   "source": "https://pecl.php.net/package/ev"
  },
  "event": {
+  "description": "Event loop with the libevent library",
   "source": "https://pecl.php.net/package/event"
  },
  "excimer": {
+  "description": "Interrupting timer and low-overhead sampling profiler for PHP",
   "packages": {
    "7.1": "excimer",
    "7.2": "excimer",
@@ -338,6 +364,7 @@
   }
  },
  "exif": {
+  "description": "Metadata of images",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -355,9 +382,11 @@
   }
  },
  "facedetect": {
+  "description": "OpenCV wrapper to detect faces on images",
   "source": "https://github.com/infusion/PHP-Facedetect"
  },
  "ffi": {
+  "description": "Foreign Function Interface: calls functions of C libraries",
   "packages": {
    "7.4": "common",
    "8.0": "common",
@@ -370,6 +399,7 @@
   }
  },
  "fileinfo": {
+  "description": "Detection of the type of a file from its content",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -401,9 +431,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Validation and filtering of data"
  },
  "ftp": {
+  "description": "FTP client",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -421,6 +453,7 @@
   }
  },
  "gd": {
+  "description": "GD module for PHP",
   "packages": {
    "5.6": "gd",
    "7.0": "gd",
@@ -438,6 +471,7 @@
   }
  },
  "gearman": {
+  "description": "PHP wrapper to libgearman",
   "packages": {
    "5.6": "gearman",
    "7.0": "gearman",
@@ -455,6 +489,7 @@
   }
  },
  "geoip": {
+  "description": "GeoIP module for PHP",
   "packages": {
    "5.6": "geoip",
    "7.0": "geoip",
@@ -465,9 +500,11 @@
   }
  },
  "geospatial": {
+  "description": "Common geospatial functions",
   "source": "https://pecl.php.net/package/geospatial"
  },
  "gettext": {
+  "description": "Translation of messages with gettext",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -485,6 +522,7 @@
   }
  },
  "gmagick": {
+  "description": "Provides a wrapper to the GraphicsMagick library",
   "packages": {
    "5.6": "gmagick",
    "7.0": "gmagick",
@@ -502,6 +540,7 @@
   }
  },
  "gmp": {
+  "description": "GMP module for PHP",
   "packages": {
    "5.6": "gmp",
    "7.0": "gmp",
@@ -519,6 +558,7 @@
   }
  },
  "gnupg": {
+  "description": "PHP wrapper around the gpgme library",
   "packages": {
    "5.6": "gnupg",
    "7.0": "gnupg",
@@ -536,6 +576,7 @@
   }
  },
  "grpc": {
+  "description": "High performance, open source, general RPC framework for PHP",
   "packages": {
    "5.6": "grpc",
    "7.0": "grpc",
@@ -567,9 +608,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Hash functions and message digests"
  },
  "http": {
+  "description": "PECL HTTP module for PHP Extended HTTP Support",
   "packages": {
    "5.6": "http",
    "7.0": "http",
@@ -587,9 +630,11 @@
   }
  },
  "ibm_db2": {
+  "description": "Client for IBM Db2 and compatible databases",
   "source": "https://pecl.php.net/package/ibm_db2"
  },
  "iconv": {
+  "description": "Conversion between character sets",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -607,6 +652,7 @@
   }
  },
  "igbinary": {
+  "description": "igbinary PHP serializer",
   "packages": {
    "5.6": "igbinary",
    "7.0": "igbinary",
@@ -624,6 +670,7 @@
   }
  },
  "imagick": {
+  "description": "Provides a wrapper to the ImageMagick library",
   "packages": {
    "5.6": "imagick",
    "7.0": "imagick",
@@ -641,6 +688,7 @@
   }
  },
  "imap": {
+  "description": "IMAP, NNTP and POP3 client",
   "packages": {
    "5.6": "imap",
    "7.0": "imap",
@@ -658,6 +706,7 @@
   }
  },
  "inotify": {
+  "description": "Inotify bindings for PHP",
   "packages": {
    "5.6": "inotify",
    "7.0": "inotify",
@@ -675,6 +724,7 @@
   }
  },
  "interbase": {
+  "description": "Firebird and InterBase client",
   "packages": {
    "5.6": "interbase",
    "7.0": "interbase",
@@ -684,6 +734,7 @@
   }
  },
  "intl": {
+  "description": "Internationalisation module for PHP",
   "packages": {
    "5.6": "intl",
    "7.0": "intl",
@@ -710,6 +761,7 @@
    "8.5",
    "8.6"
   ],
+  "description": "JSON module for PHP",
   "packages": {
    "5.6": "json",
    "7.0": "json",
@@ -720,12 +772,15 @@
   }
  },
  "jsonpath": {
+  "description": "Extract data using the JSONPath notation",
   "source": "https://pecl.php.net/package/jsonpath"
  },
  "krb5": {
+  "description": "Kerberos 5 credential caches and authentication",
   "source": "https://pecl.php.net/package/krb5"
  },
  "ldap": {
+  "description": "LDAP module for PHP",
   "packages": {
    "5.6": "ldap",
    "7.0": "ldap",
@@ -746,9 +801,11 @@
   "builtin": [
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "HTML and CSS parser library used by other extensions"
  },
  "libvirt": {
+  "description": "libvirt bindings for PHP",
   "packages": {
    "5.6": "libvirt-php",
    "7.0": "libvirt-php",
@@ -780,9 +837,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Common base of the XML extensions"
  },
  "lua": {
+  "description": "Embedded Lua interpreter",
   "packages": {
    "5.6": "lua",
    "7.0": "lua",
@@ -794,9 +853,11 @@
   "source": "https://github.com/badoo/php-lua"
  },
  "luasandbox": {
+  "description": "Lua interpreter with limits and a safe environment",
   "source": "https://pecl.php.net/package/LuaSandbox"
  },
  "lz4": {
+  "description": "LZ4 Extension for PHP",
   "packages": {
    "5.6": "lz4",
    "7.0": "lz4",
@@ -814,9 +875,11 @@
   }
  },
  "lzf": {
+  "description": "LZF compression",
   "source": "https://pecl.php.net/package/lzf"
  },
  "mailparse": {
+  "description": "Email message manipulation for PHP",
   "packages": {
    "5.6": "mailparse",
    "7.0": "mailparse",
@@ -834,6 +897,7 @@
   }
  },
  "maxminddb": {
+  "description": "Reader for the MaxMind DB file format for PHP",
   "packages": {
    "7.2": "maxminddb",
    "7.3": "maxminddb",
@@ -848,6 +912,7 @@
   }
  },
  "mbstring": {
+  "description": "MBSTRING module for PHP",
   "packages": {
    "5.6": "mbstring",
    "7.0": "mbstring",
@@ -865,6 +930,7 @@
   }
  },
  "mcrypt": {
+  "description": "PHP bindings for the libmcrypt library",
   "packages": {
    "5.6": "mcrypt",
    "7.0": "mcrypt",
@@ -882,6 +948,7 @@
   }
  },
  "memcache": {
+  "description": "memcache extension module for PHP",
   "packages": {
    "5.6": "memcache",
    "7.0": "memcache",
@@ -899,6 +966,7 @@
   }
  },
  "memcached": {
+  "description": "memcached extension module for PHP, uses libmemcached",
   "packages": {
    "5.6": "memcached",
    "7.0": "memcached",
@@ -916,19 +984,23 @@
   }
  },
  "memprof": {
+  "description": "Memory profiler",
   "source": "https://pecl.php.net/package/memprof"
  },
  "mhash": {
   "builtin": [
    "5.6"
-  ]
+  ],
+  "description": "Old interface to the hash functions"
  },
  "mongo": {
+  "description": "MongoDB database driver",
   "packages": {
    "5.6": "mongo"
   }
  },
  "mongodb": {
+  "description": "MongoDB driver for PHP",
   "packages": {
    "5.6": "mongodb",
    "7.0": "mongodb",
@@ -946,6 +1018,7 @@
   }
  },
  "msgpack": {
+  "description": "PHP extension for interfacing with MessagePack",
   "packages": {
    "5.6": "msgpack",
    "7.0": "msgpack",
@@ -963,11 +1036,13 @@
   }
  },
  "mssql": {
+  "description": "Old client for Microsoft SQL Server and Sybase, removed in PHP 7.0",
   "packages": {
    "5.6": "sybase"
   }
  },
  "mustache": {
+  "description": "Mustache template engine for PHP",
   "packages": {
    "8.0": "mustache",
    "8.1": "mustache",
@@ -979,11 +1054,13 @@
   }
  },
  "mysql": {
+  "description": "Old MySQL client, removed in PHP 7.0",
   "packages": {
    "5.6": "mysql"
   }
  },
  "mysqli": {
+  "description": "MySQL and MariaDB client (improved interface)",
   "packages": {
    "5.6": "mysql",
    "7.0": "mysql",
@@ -1001,6 +1078,7 @@
   }
  },
  "mysqlnd": {
+  "description": "MySQL native driver, the base of the MySQL extensions",
   "packages": {
    "5.6": "mysql",
    "7.0": "mysql",
@@ -1018,6 +1096,7 @@
   }
  },
  "mysqlnd_ed25519": {
+  "description": "MariaDB ed25519 authentication plugin for mysqlnd",
   "packages": {
    "8.2": "mysqlnd-ed25519",
    "8.3": "mysqlnd-ed25519",
@@ -1027,11 +1106,13 @@
   }
  },
  "mysqlnd_ms": {
+  "description": "MySQL replication and load balancing module for PHP",
   "packages": {
    "5.6": "mysqlnd-ms"
   }
  },
  "mysqlnd_parsec": {
+  "description": "MariaDB PARSEC authentication plugin for mysqlnd",
   "packages": {
    "8.2": "mysqlnd-parsec",
    "8.3": "mysqlnd-parsec",
@@ -1041,6 +1122,7 @@
   }
  },
  "oauth": {
+  "description": "OAuth 1.0 consumer and provider extension",
   "packages": {
    "5.6": "oauth",
    "7.0": "oauth",
@@ -1058,9 +1140,11 @@
   }
  },
  "oci8": {
+  "description": "Client for Oracle Database",
   "source": "https://pecl.php.net/package/oci8"
  },
  "odbc": {
+  "description": "ODBC client",
   "packages": {
    "5.6": "odbc",
    "7.0": "odbc",
@@ -1082,6 +1166,7 @@
    "8.5",
    "8.6"
   ],
+  "description": "Zend OpCache module for PHP",
   "packages": {
    "5.6": "opcache",
    "7.0": "opcache",
@@ -1111,9 +1196,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "OpenSSL cryptography, certificates and TLS"
  },
  "openswoole": {
+  "description": "OpenSwoole Coroutine Fiber Async Programming Framework for PHP",
   "packages": {
    "8.2": "openswoole",
    "8.3": "openswoole",
@@ -1123,6 +1210,7 @@
   }
  },
  "opentelemetry": {
+  "description": "OpenTelemetry auto-instrumentation support extension for PHP",
   "packages": {
    "8.0": "opentelemetry",
    "8.1": "opentelemetry",
@@ -1134,9 +1222,11 @@
   }
  },
  "pam": {
+  "description": "PAM (Pluggable Authentication Modules) integration",
   "source": "https://pecl.php.net/package/PAM"
  },
  "parallel": {
+  "description": "Parallel concurrency API",
   "source": "https://pecl.php.net/package/parallel"
  },
  "pcntl": {
@@ -1154,9 +1244,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Process control, command line only"
  },
  "pcov": {
+  "description": "Code coverage driver",
   "packages": {
    "7.1": "pcov",
    "7.2": "pcov",
@@ -1186,12 +1278,15 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Perl-compatible regular expressions"
  },
  "pdlib": {
+  "description": "Bindings for dlib: face detection, recognition and clustering",
   "source": "https://github.com/goodspb/pdlib"
  },
  "pdo": {
+  "description": "PHP Data Objects, the common base of the PDO database drivers",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1209,6 +1304,7 @@
   }
  },
  "pdo_dblib": {
+  "description": "PDO driver for Microsoft SQL Server and Sybase",
   "packages": {
    "5.6": "sybase",
    "7.0": "sybase",
@@ -1226,6 +1322,7 @@
   }
  },
  "pdo_firebird": {
+  "description": "PDO driver for Firebird",
   "packages": {
    "5.6": "interbase",
    "7.0": "interbase",
@@ -1243,9 +1340,11 @@
   }
  },
  "pdo_ibm": {
+  "description": "PDO driver for IBM databases",
   "source": "https://pecl.php.net/package/PDO_IBM"
  },
  "pdo_mysql": {
+  "description": "PDO driver for MySQL and MariaDB",
   "packages": {
    "5.6": "mysql",
    "7.0": "mysql",
@@ -1263,9 +1362,11 @@
   }
  },
  "pdo_oci": {
+  "description": "PDO driver for Oracle Database",
   "source": "https://pecl.php.net/package/PDO_OCI"
  },
  "pdo_odbc": {
+  "description": "PDO driver for ODBC",
   "packages": {
    "5.6": "odbc",
    "7.0": "odbc",
@@ -1283,6 +1384,7 @@
   }
  },
  "pdo_pgsql": {
+  "description": "PDO driver for PostgreSQL",
   "packages": {
    "5.6": "pgsql",
    "7.0": "pgsql",
@@ -1300,6 +1402,7 @@
   }
  },
  "pdo_sqlite": {
+  "description": "PDO driver for SQLite 3",
   "packages": {
    "5.6": "sqlite3",
    "7.0": "sqlite3",
@@ -1317,6 +1420,7 @@
   }
  },
  "pdo_sqlsrv": {
+  "description": "Microsoft Drivers for PHP for SQL Server (PDO_SQLSRV)",
   "packages": {
    "8.0": "pdo-sqlsrv",
    "8.3": "pdo-sqlsrv",
@@ -1326,6 +1430,7 @@
   }
  },
  "pgsql": {
+  "description": "PostgreSQL client",
   "packages": {
    "5.6": "pgsql",
    "7.0": "pgsql",
@@ -1343,6 +1448,7 @@
   }
  },
  "phalcon": {
+  "description": "full-stack PHP framework delivered as a C-extension",
   "packages": {
    "5.6": "phalcon3",
    "7.0": "phalcon3",
@@ -1359,6 +1465,7 @@
   }
  },
  "phar": {
+  "description": "PHP archives",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1376,6 +1483,7 @@
   }
  },
  "phpser": {
+  "description": "fast binary serializer for PHP cache workloads",
   "packages": {
    "8.2": "phpser",
    "8.3": "phpser",
@@ -1385,6 +1493,7 @@
   }
  },
  "pinba": {
+  "description": "Pinba module for PHP",
   "packages": {
    "7.0": "pinba",
    "7.1": "pinba",
@@ -1401,9 +1510,11 @@
   }
  },
  "pkcs11": {
+  "description": "Bindings for PKCS#11 modules such as hardware security modules",
   "source": "https://pecl.php.net/package/PKCS11"
  },
  "posix": {
+  "description": "POSIX functions such as users, groups and processes",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1421,6 +1532,7 @@
   }
  },
  "pq": {
+  "description": "PostgreSQL client library (libpq) binding for PHP",
   "packages": {
    "7.0": "pq",
    "7.1": "pq",
@@ -1437,6 +1549,7 @@
   }
  },
  "propro": {
+  "description": "Property proxy",
   "packages": {
    "5.6": "propro",
    "7.0": "propro",
@@ -1450,6 +1563,7 @@
   }
  },
  "protobuf": {
+  "description": "Protocol buffers bindings for PHP",
   "packages": {
    "5.6": "protobuf",
    "7.0": "protobuf",
@@ -1467,6 +1581,7 @@
   }
  },
  "ps": {
+  "description": "Creation of PostScript files",
   "packages": {
    "5.6": "ps",
    "7.0": "ps",
@@ -1484,6 +1599,7 @@
   }
  },
  "pspell": {
+  "description": "Spell checking",
   "packages": {
    "5.6": "pspell",
    "7.0": "pspell",
@@ -1501,6 +1617,7 @@
   }
  },
  "psr": {
+  "description": "PSR interfaces for PHP",
   "packages": {
    "7.0": "psr",
    "7.1": "psr",
@@ -1517,6 +1634,7 @@
   }
  },
  "radius": {
+  "description": "radius client library for PHP",
   "packages": {
    "5.6": "radius",
    "7.0": "radius",
@@ -1533,9 +1651,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Random number generators"
  },
  "raphf": {
+  "description": "Resource and persistent handles factory",
   "packages": {
    "5.6": "raphf",
    "7.0": "raphf",
@@ -1553,9 +1673,11 @@
   }
  },
  "rar": {
+  "description": "Reader for RAR archives",
   "source": "https://pecl.php.net/package/rar"
  },
  "rdkafka": {
+  "description": "Kafka client for PHP based on librdkafka",
   "packages": {
    "7.0": "rdkafka",
    "7.1": "rdkafka",
@@ -1572,6 +1694,7 @@
   }
  },
  "readline": {
+  "description": "readline module for PHP",
   "packages": {
    "5.6": "readline",
    "7.0": "readline",
@@ -1589,6 +1712,7 @@
   }
  },
  "recode": {
+  "description": "recode module for PHP",
   "packages": {
    "5.6": "recode",
    "7.0": "recode",
@@ -1598,6 +1722,7 @@
   }
  },
  "redis": {
+  "description": "PHP extension for interfacing with Redis",
   "packages": {
    "5.6": "redis",
    "7.0": "redis",
@@ -1629,12 +1754,15 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Introspection of classes, functions and extensions"
  },
  "rpminfo": {
+  "description": "Information about RPM packages",
   "source": "https://pecl.php.net/package/rpminfo"
  },
  "rrd": {
+  "description": "PHP bindings to rrd tool system",
   "packages": {
    "5.6": "rrd",
    "7.0": "rrd",
@@ -1652,6 +1780,7 @@
   }
  },
  "selinux": {
+  "description": "Bindings for SELinux",
   "source": "https://pecl.php.net/package/selinux"
  },
  "session": {
@@ -1669,9 +1798,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Session handling"
  },
  "shmop": {
+  "description": "Shared memory blocks",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1689,9 +1820,11 @@
   }
  },
  "simdjson": {
+  "description": "Fast JSON decoding with simdjson",
   "source": "https://pecl.php.net/package/simdjson"
  },
  "simplexml": {
+  "description": "Simple access to XML documents",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -1709,6 +1842,7 @@
   }
  },
  "smbclient": {
+  "description": "PHP wrapper for libsmbclient",
   "packages": {
    "5.6": "smbclient",
    "7.0": "smbclient",
@@ -1726,6 +1860,7 @@
   }
  },
  "snmp": {
+  "description": "SNMP module for PHP",
   "packages": {
    "5.6": "snmp",
    "7.0": "snmp",
@@ -1743,6 +1878,7 @@
   }
  },
  "snuffleupagus": {
+  "description": "Security module for PHP 7 and PHP 8",
   "packages": {
    "7.0": "snuffleupagus",
    "7.1": "snuffleupagus",
@@ -1759,6 +1895,7 @@
   }
  },
  "soap": {
+  "description": "SOAP module for PHP",
   "packages": {
    "5.6": "soap",
    "7.0": "soap",
@@ -1776,6 +1913,7 @@
   }
  },
  "sockets": {
+  "description": "Low-level network sockets",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1805,6 +1943,7 @@
    "8.5",
    "8.6"
   ],
+  "description": "PHP wrapper for the Sodium cryptographic library",
   "packages": {
    "7.0": "sodium",
    "7.1": "sodium",
@@ -1812,6 +1951,7 @@
   }
  },
  "solr": {
+  "description": "PHP extension for communicating with Apache Solr server",
   "packages": {
    "5.6": "solr",
    "7.0": "solr",
@@ -1843,9 +1983,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Standard PHP Library: data structures, iterators and autoloading"
  },
  "sqlite3": {
+  "description": "SQLite 3 database",
   "packages": {
    "5.6": "sqlite3",
    "7.0": "sqlite3",
@@ -1863,6 +2005,7 @@
   }
  },
  "sqlsrv": {
+  "description": "Microsoft Drivers for PHP for SQL Server (SQLSRV)",
   "packages": {
    "8.1": "sqlsrv",
    "8.2": "sqlsrv",
@@ -1873,6 +2016,7 @@
   }
  },
  "ssh2": {
+  "description": "Bindings for the libssh2 library",
   "packages": {
    "5.6": "ssh2",
    "7.0": "ssh2",
@@ -1904,12 +2048,15 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Standard functions of PHP"
  },
  "stats": {
+  "description": "Routines for statistical computation",
   "source": "https://pecl.php.net/package/stats"
  },
  "stomp": {
+  "description": "Streaming Text Oriented Messaging Protocol (STOMP) client module for PHP",
   "packages": {
    "5.6": "stomp",
    "7.0": "stomp",
@@ -1927,6 +2074,7 @@
   }
  },
  "swoole": {
+  "description": "Swoole Coroutine Fiber Async Programming Framework for PHP",
   "packages": {
    "7.2": "swoole",
    "7.3": "swoole",
@@ -1940,9 +2088,11 @@
   }
  },
  "sync": {
+  "description": "Synchronization objects such as mutexes and semaphores",
   "source": "https://pecl.php.net/package/sync"
  },
  "sysvmsg": {
+  "description": "System V message queues",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1960,6 +2110,7 @@
   }
  },
  "sysvsem": {
+  "description": "System V semaphores",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1977,6 +2128,7 @@
   }
  },
  "sysvshm": {
+  "description": "System V shared memory",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -1994,9 +2146,11 @@
   }
  },
  "taint": {
+  "description": "Detection of tainted strings that could lead to XSS or SQL injection",
   "source": "https://pecl.php.net/package/taint"
  },
  "tideways_xhprof": {
+  "description": "Tideways PHP Profiler Extension",
   "packages": {
    "7.0": "tideways",
    "7.1": "tideways",
@@ -2009,6 +2163,7 @@
   }
  },
  "tidy": {
+  "description": "tidy module for PHP",
   "packages": {
    "5.6": "tidy",
    "7.0": "tidy",
@@ -2026,9 +2181,11 @@
   }
  },
  "timezonedb": {
+  "description": "Time zone database for the date and time functions",
   "source": "https://pecl.php.net/package/timezonedb"
  },
  "tokenizer": {
+  "description": "Tokenizer for PHP source code",
   "packages": {
    "5.6": "common",
    "7.0": "common",
@@ -2046,9 +2203,11 @@
   }
  },
  "trader": {
+  "description": "Technical analysis of financial market data",
   "source": "https://pecl.php.net/package/trader"
  },
  "uopz": {
+  "description": "User operations for Zend, an aid for unit tests",
   "packages": {
    "7.1": "uopz",
    "7.2": "uopz",
@@ -2064,6 +2223,7 @@
   }
  },
  "uploadprogress": {
+  "description": "file upload progress tracking extension for PHP",
   "packages": {
    "5.6": "uploadprogress",
    "7.0": "uploadprogress",
@@ -2084,9 +2244,11 @@
   "builtin": [
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Parsing and handling of URIs and URLs"
  },
  "uuid": {
+  "description": "PHP UUID extension",
   "packages": {
    "7.0": "uuid",
    "7.1": "uuid",
@@ -2103,9 +2265,11 @@
   }
  },
  "uv": {
+  "description": "Wrapper for the libuv library",
   "source": "https://pecl.php.net/package/uv"
  },
  "vips": {
+  "description": "PHP extension for interfacing with libvips",
   "packages": {
    "7.0": "vips",
    "7.1": "vips",
@@ -2122,9 +2286,11 @@
   }
  },
  "vld": {
+  "description": "Dumps the internal representation of PHP scripts",
   "source": "https://pecl.php.net/package/vld"
  },
  "wddx": {
+  "description": "WDDX data exchange format, removed in PHP 7.4",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -2134,14 +2300,17 @@
   }
  },
  "xattr": {
+  "description": "Extended file attributes",
   "source": "https://pecl.php.net/package/xattr"
  },
  "xcache": {
+  "description": "fast, stable PHP opcode cacher",
   "packages": {
    "5.6": "xcache"
   }
  },
  "xdebug": {
+  "description": "Xdebug Module for PHP",
   "packages": {
    "5.6": "xdebug",
    "7.0": "xdebug",
@@ -2159,9 +2328,11 @@
   }
  },
  "xdiff": {
+  "description": "Differences and patches of text and binary files",
   "source": "https://pecl.php.net/package/xdiff"
  },
  "xhprof": {
+  "description": "Hierarchical Profiler for PHP",
   "packages": {
    "5.6": "xhprof",
    "7.0": "xhprof",
@@ -2179,6 +2350,7 @@
   }
  },
  "xlswriter": {
+  "description": "Efficient and fast xlsx file extension for PHP",
   "packages": {
    "7.0": "xlswriter",
    "7.1": "xlswriter",
@@ -2195,6 +2367,7 @@
   }
  },
  "xml": {
+  "description": "XML parser",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -2212,9 +2385,11 @@
   }
  },
  "xmldiff": {
+  "description": "Differences and merging of XML documents",
   "source": "https://pecl.php.net/package/xmldiff"
  },
  "xmlreader": {
+  "description": "Reader for XML as a stream",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -2232,6 +2407,7 @@
   }
  },
  "xmlrpc": {
+  "description": "XML-RPC servers and clients functions for PHP",
   "packages": {
    "5.6": "xmlrpc",
    "7.0": "xmlrpc",
@@ -2249,6 +2425,7 @@
   }
  },
  "xmlwriter": {
+  "description": "Writer for XML as a stream",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -2266,6 +2443,7 @@
   }
  },
  "xsl": {
+  "description": "XSL transformations",
   "packages": {
    "5.6": "xml",
    "7.0": "xml",
@@ -2283,6 +2461,7 @@
   }
  },
  "yac": {
+  "description": "YAC (Yet Another Cache) for PHP",
   "packages": {
    "5.6": "yac",
    "7.0": "yac",
@@ -2300,12 +2479,15 @@
   }
  },
  "yaconf": {
+  "description": "Persistent container for configurations",
   "source": "https://pecl.php.net/package/yaconf"
  },
  "yaf": {
+  "description": "PHP framework written in C",
   "source": "https://pecl.php.net/package/yaf"
  },
  "yaml": {
+  "description": "YAML-1.1 parser and emitter for PHP",
   "packages": {
    "5.6": "yaml",
    "7.0": "yaml",
@@ -2323,9 +2505,11 @@
   }
  },
  "yar": {
+  "description": "Light, concurrent RPC framework",
   "source": "https://pecl.php.net/package/yar"
  },
  "zip": {
+  "description": "Zip module for PHP",
   "packages": {
    "5.6": "zip",
    "7.0": "zip",
@@ -2357,9 +2541,11 @@
    "8.4",
    "8.5",
    "8.6"
-  ]
+  ],
+  "description": "Compression with zlib (gzip and deflate)"
  },
  "zmq": {
+  "description": "ZeroMQ messaging bindings for PHP",
   "packages": {
    "5.6": "zmq",
    "7.0": "zmq",
@@ -2377,9 +2563,11 @@
   }
  },
  "zookeeper": {
+  "description": "Client for Apache ZooKeeper",
   "source": "https://pecl.php.net/package/zookeeper"
  },
  "zstd": {
+  "description": "Zstandard extension for PHP",
   "packages": {
    "5.6": "zstd",
    "7.0": "zstd",
