@@ -81,7 +81,7 @@ nc_occ_json_(){
     uid="$(${X[stat]} -L -c %u "$cdir/config.php" 2>$NUL)"
     (( uid )) || return 1
     # the default php can be one this Nextcloud does not support or that lacks an extension
-    for php in php $(${X[phpquery]} -V | ${X[sort]} -rV | ${X[sed]} 's/^/php/'); do
+    for php in php $(${X[phpquery]} -V | ${X[sort]} -rV | sed_ 's/^/php/'); do
         [[ -n ${X[$php]:-} ]] || continue
         # messages of php can precede the json
         json="$(${X[timeout]} 30 ${X[sudo]} -u "#$uid" ${X[env]} NEXTCLOUD_CONFIG_DIR="$cdir" ${X[$php]} -d apc.enable_cli=1 \

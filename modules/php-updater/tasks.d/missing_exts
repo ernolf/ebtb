@@ -131,10 +131,10 @@ add_missing_exts_(){
             bundle echo "$(es3; O; format_string "The package manager cannot install $pkg at present, the reason is in the log." 3; N)"
             continue
         elif [[ $effects == *remove/* ]]; then
-            bundle echo "$(es3; O; format_string "It is not offered, because the installation would remove other packages: $(listify_ C O $(${X[sed]} -n 's/^remove\///p' <<< "$effects"))" 3; N)"
+            bundle echo "$(es3; O; format_string "It is not offered, because the installation would remove other packages: $(listify_ C O $(sed_ 's/^remove\///p' "$effects"))" 3; N)"
             continue
         fi
-        [[ $effects == *update/* ]] && bundle echo "$(es3; format_string "The installation also updates: $(listify_ C N $(${X[sed]} -n 's/^update\///p' <<< "$effects"))" 3; N)"
+        [[ $effects == *update/* ]] && bundle echo "$(es3; format_string "The installation also updates: $(listify_ C N $(sed_ 's/^update\///p' "$effects"))" 3; N)"
         ask "$(qpf)Do you want to install the package $(C)$pkg$(N)" "$YES" || continue
         apt_ install --yes "$pkg"
         changed+=("${exts[@]}")

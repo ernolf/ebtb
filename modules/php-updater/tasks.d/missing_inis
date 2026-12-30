@@ -41,10 +41,10 @@ restore_ini_files_(){
         (( ${#possible[@]} )) || return 0
     fi
     if [[ $effects == *remove/* ]]; then
-        bundle echo "$(es3; O; format_string "It is not offered to restore them, because this would remove other packages: $(listify_ C O $(${X[sed]} -n 's/^remove\///p' <<< "$effects"))" 3; N)"
+        bundle echo "$(es3; O; format_string "It is not offered to restore them, because this would remove other packages: $(listify_ C O $(sed_ 's/^remove\///p' "$effects"))" 3; N)"
         return 0
     fi
-    mapfile -t updates < <(apt_available $(${X[sed]} -n 's/^update\///p' <<< "$effects"))
+    mapfile -t updates < <(apt_available $(sed_ 's/^update\///p' "$effects"))
     (( ${#updates[@]} )) && bundle echo "$(es3; format_string "This also updates: $(listify_ C N "${updates[@]%%/*}")" 3; N)"
     (( ${#possible[@]} == 1 )) && plu='' || plu='s'
     ask "$(qpf; format_string "Do you want to reinstall the package$plu $(listify_ C N "${possible[@]}") to restore the missing ini files with the default values of the package$plu" 3)" "$YES" || return 0
