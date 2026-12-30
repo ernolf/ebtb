@@ -187,6 +187,11 @@ add_nc_need_(){
     ext="${1,,}"
     # the names come from files of the Nextcloud and are used as a key
     [[ $ext =~ ^[a-z0-9_]+$ ]] || return 0
+    # apps also declare names no package can provide as an extension: a sapi such as fpm, or sqlite, which php replaced by sqlite3
+    if [[ -n ${SAPI[$ext]:-} || $ext == sqlite ]]; then
+        mh "$(fn_ln) $ext is not an extension, ignored: $4"
+        return 0
+    fi
     NC_NEED[$ext]+="$2"$'\t'"$3"$'\t'"$4"$'\n'
 }
 
