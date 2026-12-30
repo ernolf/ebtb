@@ -1,0 +1,74 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${TASKS_MISSING_INIS_BASHLIB:-_} && return
+TASKS_MISSING_INIS_BASHLIB=:
+
+. <(lrequire php/extensions)
+
+# offer to restore the missing ini files of php version $1. Returns 1 if none is missing
+restore_ini_files_(){
+    required_args 1 "$@"
+    local pv line pkg effects plu
+    local -a missing pkgs possible impossible updates
+    local -A files_of
+    pv="$1"
+    mapfile -t missing < <(missing_ini_files_ "$pv")
+    (( ${#missing[@]} )) || return 1
+    for line in "${missing[@]}"; do
+        files_of[${line%% *}]+="${line#* /etc/php/$pv/} "
+    done
+    mapfile -t pkgs < <(p_sort "${!files_of[@]}")
+    kill_spinner
+    (( ${#missing[@]} == 1 )) && plu=' is' || plu='s are'
+    bundle echo "$(xpf; format_string "$(O)${#missing[@]} ini file$plu missing$(N) or empty in $(C)/etc/php/$pv$(N), although the packages are installed. Without its ini file php$pv does not load an extension, without a php.ini it runs with built-in defaults:" 3; N)"
+    for pkg in "${pkgs[@]}"; do
+        bundle echo "$(es3; dY; format_string "- $pkg: $(listify_ C dY ${files_of[$pkg]})" 5; N)"
+    done
+    apt_need_update
+    # apt simulates a package it cannot download without an error, but leaves it out
+    effects="$(apt_install_effects_ --reinstall "${pkgs[@]}")" || effects=''
+    mapfile -t possible < <(${X[grep]} -Fxf <(printf 'update/%s\n' "${pkgs[@]}") <<< "$effects" | ${X[cut]} -d/ -f2)
+    mapfile -t impossible < <(${X[comm]} -23 <(p_sort "${pkgs[@]}") <(p_sort "${possible[@]}"))
+    if (( ${#impossible[@]} )); then
+        bundle echo "$(es3; O; format_string "The files of $(listify_ C O "${impossible[@]}") cannot be restored, the package manager cannot reinstall them from your package sources." 3; N)"
+        (( ${#possible[@]} )) || return 0
+    fi
+    if [[ $effects == *remove/* ]]; then
+        bundle echo "$(es3; O; format_string "It is not offered to restore them, because this would remove other packages: $(listify_ C O $(${X[sed]} -n 's/^remove\///p' <<< "$effects"))" 3; N)"
+        return 0
+    fi
+    mapfile -t updates < <(apt_available $(${X[sed]} -n 's/^update\///p' <<< "$effects"))
+    (( ${#updates[@]} )) && bundle echo "$(es3; format_string "This also updates: $(listify_ C N "${updates[@]%%/*}")" 3; N)"
+    (( ${#possible[@]} == 1 )) && plu='' || plu='s'
+    ask "$(qpf; format_string "Do you want to reinstall the package$plu $(listify_ C N "${possible[@]}") to restore the missing ini files with the default values of the package$plu" 3)" "$YES" || return 0
+    # an empty file counts as changed by the admin and would be kept
+    for pkg in "${possible[@]}"; do
+        for line in ${files_of[$pkg]}; do
+            [[ -f /etc/php/$pv/$line && ! -s /etc/php/$pv/$line ]] && ${X[rm]} -f -- "/etc/php/$pv/$line"
+        done
+    done
+    # the variable is for the files registered with ucf, the option for the conffiles of dpkg
+    UCF_FORCE_CONFFMISS=1 apt_ install --yes --reinstall -o Dpkg::Options::=--force-confmiss "${possible[@]}"
+    mapfile -t missing < <(missing_ini_files_ "$pv" | ${X[grep]} -Ff <(printf '%s /\n' "${possible[@]}"))
+    if (( ${#missing[@]} )); then
+        bundle echo "$(xpf; O; format_string "Still missing: $(listify_ C O "${missing[@]#* }")" 3; N)"
+    else
+        bundle echo "$(pf; lG; format_string "The ini files of $(listify_ C lG "${possible[@]}") are restored." 3; N)"
+    fi
+}
+
+# offer to restore the missing ini files of each installed php version
+restore_ini_files(){
+    local pv
+    for pv in $(${X[phpquery]} -V | ${X[sort]} -V); do
+        restore_ini_files_ "$pv" && anykey
+    done
+    return 0
+}

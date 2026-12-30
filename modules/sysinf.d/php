@@ -252,6 +252,32 @@ sysinf_php_collect_config(){
     done
 }
 
+# what each sapi loads and what is installed, but not loaded
+sysinf_php_collect_exts(){
+    # not every script that prints system informations loads php/extensions
+    q0 declare -F loaded_exts_ || return 0
+    local pv sapi output
+    local -a loaded
+    for pv in $(${X[phpquery]} -V | ${X[sort]}); do
+        output="$(missing_ini_files_ "$pv")"
+        [[ -z $output ]] || {
+            SYSINF+=("title PHP$pv MISSING INI FILES (package file):")
+            SYSINF+=("true $output")
+        }
+        for sapi in $(${X[phpquery]} -v "$pv" -S); do
+            [[ $sapi == @(cli|fpm|apache2) ]] || continue
+            mapfile -t loaded < <(loaded_exts_ "$pv" "$sapi" | ${X[sort]})
+            SYSINF+=("title ${SAPI[$sapi]/@VER@/$pv} loaded extensions:")
+            SYSINF+=("true ${loaded[*]:-none, php$pv does not start}")
+            output="$(${X[comm]} -13 <(printf '%s\n' "${loaded[@]}") <(${X[find]} "$(extension_dir_of_ "$pv")" -name '*.so' -printf '%f\n' | ${X[sed]} 's/\.so$//' | ${X[sort]}) | ${X[paste]} -sd ' ')"
+            [[ -z $output ]] || {
+                SYSINF+=("title ${SAPI[$sapi]/@VER@/$pv} INSTALLED, BUT NOT LOADED:")
+                SYSINF+=("true $output")
+            }
+        done
+    done
+}
+
 sysinf_php_systemctl_cat_php_asterisk(){
     cd /root
     systemctl cat php*
@@ -298,7 +324,7 @@ sysinf_php(){
         SYSINF+=("title PHP packages:")
         SYSINF+=("true $packages")
         for pv in $(${X[phpquery]} -V | ${X[sort]}); do
-            packages="$(${X[dpkg]} -l | ${X[gawk]} '/^[hiu]i\s+[^\s]*php'$pv'/{print $2}' | ${X[sort]} | ${X[gawk]} '{printf (NR==1?"":" ") $0}')"
+            packages="$(${X[dpkg]} -l | ${X[gawk]} '/^[hiu]i\s+[^\s]*php'$pv'/{print $2 "=" $3 ($1 ~ /^h/ ? "(hold)" : "")}' | ${X[sort]} | ${X[gawk]} '{printf "%s%s", (NR==1?"":" "), $0}')"
             SYSINF+=("title PHP$pv packages:")
             SYSINF+=("true $packages")
         done
@@ -306,6 +332,8 @@ sysinf_php(){
 
         # pecl
         SYSINF+=("pecl list")
+
+        q0 sysinf_php_collect_exts
 
         local errorlog=$(tf)
         q0 sysinf_php_collect_config $errorlog
