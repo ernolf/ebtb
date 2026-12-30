@@ -33,7 +33,7 @@ pdiff_inst(){
 packages_diff(){
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     local pvo pvn pkgmod pkg sapi px
-    local -a eia x1 x2 needed
+    local -a eia x1 x2 needed wanted candidates absent blocked
     local -i i
     pvo="$1" pvn="$2"
     local -n C4EIBY4_pvo="C4EIBY4_${pvo//./}"
@@ -59,9 +59,46 @@ packages_diff(){
         echo "${SAPI[$sapi]/@VER@/$pvn}"
     done < <(${X[comm]} -23 <(p_sort $(${X[phpquery]} -v $pvo -S)) <(p_sort $(${X[phpquery]} -v $pvn -S)))
     # all other packages but sapi
-    while IFS= read -r px; do
-        px="${px/php/php$pvn}"
-        [[ $px == php$pvn ]] && continue
-        q0 apt_exist "$px" && echo "$px"
-    done < <(${X[comm]} -23 <(pdiff_inst "$pvo" "${x1[@]}" "${eia[@]}") <(pdiff_inst "$pvn" "${x2[@]}"))
+    mapfile -t wanted < <(${X[comm]} -23 <(pdiff_inst "$pvo" "${x1[@]}" "${eia[@]}") <(pdiff_inst "$pvn" "${x2[@]}") | ${X[sed]} "s/php/php$pvn/; /^php$pvn\$/d")
+    (( ${#wanted[@]} )) || return 0
+    mapfile -t candidates < <(apt_candidates_ "${wanted[@]}")
+    # one simulation for all of them is enough, only if it fails each one is tried
+    if (( ${#candidates[@]} )) && ! q0 apt_install_effects_ "${candidates[@]}"; then
+        for px in "${candidates[@]}"; do
+            q0 apt_install_effects_ "$px" || blocked+=("$px")
+        done
+    fi
+    for px in "${wanted[@]}"; do
+        if [[ " ${candidates[*]} " != *" $px "* ]]; then
+            absent+=("$px")
+        elif [[ " ${blocked[*]} " != *" $px "* ]]; then
+            echo "$px"
+        fi
+    done
+    (( ${#absent[@]} + ${#blocked[@]} )) || return 0
+    # the script has already reported it, if the new version is installed and more packages are added to it now
+    [[ ${FUNCNAME[1]} == install_new_php && $'\n'"$(${X[phpquery]} -V)"$'\n' == *$'\n'"$pvn"$'\n'* ]] && return 0
+    mh "$(fn_ln) no candidate: ${absent[*]:-none}; cannot be installed: ${blocked[*]:-none}"
+    # stdout is the list for the caller
+    pdiff_report_ "$pvo" "$pvn" "${absent[*]}" "${blocked[*]}" >&2
+}
+
+# tell which packages the new version $2 will lack: $3 = those without a candidate, $4 = those that cannot be installed.
+# Only what the old version $1 has installed or Nextcloud needs is worth a message
+pdiff_report_(){
+    required_args 4 "$@"
+    local pkg text
+    local -a relevant
+    local -i n
+    for n in 3 4; do
+        relevant=()
+        for pkg in ${!n}; do
+            if [[ " ${needed[*]} " == *" ${pkg#php$2-} "* || $(q2 ${X[dpkg-query]} -W -f '${db:Status-Status}' "${pkg/$2/$1}") == installed ]]; then
+                relevant+=("$pkg")
+            fi
+        done
+        (( ${#relevant[@]} )) || continue
+        (( n == 3 )) && text='Your package sources do not contain' || text='The package manager cannot install these packages at present, the reason is in the log:'
+        bundle echo "$(xpf; format_string "$text $(listify_ C N "${relevant[@]}")" 3; N)"
+    done
 }
