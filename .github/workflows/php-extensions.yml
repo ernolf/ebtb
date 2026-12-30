@@ -1,0 +1,67 @@
+name: php extensions
+
+on:
+  schedule:
+    - cron: '7 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# shared by every workflow that pushes to the data branch, a parallel push would be rejected as non-fast-forward
+concurrency:
+  group: data-branch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # only the binaries themselves tell what is compiled in, no package lists it
+      - name: List the built-in extensions
+        run: |
+          docker run --rm -i debian:stable-slim bash -e -o pipefail > "$RUNNER_TEMP/builtin" <<'EOF'
+          export DEBIAN_FRONTEND=noninteractive
+          exec 3>&1 >&2
+          . /etc/os-release
+          apt-get -qq update
+          apt-get -qq install -y --no-install-recommends ca-certificates curl < /dev/null
+          curl -fsSLo /usr/share/keyrings/sury.gpg https://packages.sury.org/php/apt.gpg
+          echo "deb [signed-by=/usr/share/keyrings/sury.gpg] https://packages.sury.org/php/ $VERSION_CODENAME main" \
+            > /etc/apt/sources.list.d/sury.list
+          apt-get -qq update
+          mapfile -t php < <(apt-cache pkgnames php | sed -nE 's/^(php[0-9]+\.[0-9]+)-cli$/\1/p' | sort -V)
+          apt-get -qq install -y --no-install-recommends "${php[@]/%/-cli}" < /dev/null
+          for p in "${php[@]}"; do
+            "$p" -n -m | sed -n "/^[^[]/s/^/${p#php} /p" >&3
+          done
+          EOF
+
+      - name: Build extensions.json
+        run: |
+          git fetch -q --depth 1 origin data
+          for d in debian ubuntu; do
+            git show "FETCH_HEAD:dist/$d.json" > "$RUNNER_TEMP/$d.json"
+          done
+          python3 -I .github/tools/gen_php_extensions.py --extra .github/tools/php_extensions_extra.json \
+            "$RUNNER_TEMP/builtin" "$RUNNER_TEMP/debian.json" "$RUNNER_TEMP/ubuntu.json" > "$RUNNER_TEMP/extensions.json"
+          jq -e '(.pdo_sqlite.packages."8.4" == "sqlite3") and (.json.builtin | index("8.4")) and .lua.source
+            and (has("sqlite") | not)' "$RUNNER_TEMP/extensions.json" > /dev/null
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch -q --depth 1 origin data
+          git switch -q -c data FETCH_HEAD
+          mkdir -p php
+          cp "$RUNNER_TEMP/extensions.json" php/extensions.json
+          git add php/extensions.json
+          if git diff --cached --quiet; then
+            echo 'no change'
+            exit 0
+          fi
+          git commit -q -m "chore(data): update php extensions" -m "packages.sury.org"
+          git push -q origin data
