@@ -112,12 +112,21 @@ nohome(){
     fi
     kill -TERM ${M[pid]}
 }
+# set the caller's m to the name of the guard variable module $1 checks at its head:
+# php/sury -> PHP_SURY_BASHLIB, php-updater/tasks.d/redis -> TASKS_REDIS_BASHLIB, php-updater/tasks -> TASKS_BASHLIB
+guard_name_(){
+    m="${1##*/}_BASHLIB"
+    case "$1" in
+        *.d/*)
+            set -- "${1%.d/*}"
+            m="${1##*/}_$m"
+            ;;
+        apt/*|deb/*|dist/*|nc/*|php/*) m="${1%%/*}_$m" ;;
+    esac
+}
 sourced(){
     local -u m
-    shopt -s extglob
-    eval 'm="${1/+(.d|apt|deb|dist|nc|php)\//_}_bashlib"'
-    shopt -u extglob
-    m="${m##*/}"
+    guard_name_ "$1"
     q0 declare -p "$m" || declare -g "$m"=_
     ${!m}
 }
@@ -129,8 +138,9 @@ module_etag(){
     q2 ${C[jq]:-${X[jq]:-jq}} -r '.modules[]|select(.name=="'$1'")|.etag' $2
 }
 c4u(){
-    local -u m="${1#*/}_BASHLIB"
+    local -u m
     local le re
+    guard_name_ "$1"
     if [ -f "${D[lo]}/$1" ]; then
         le=$(module_etag "$1" "${F[lmj]}")
     elif ! ${B[rt]} && [ -f "${D[li]}/$1" ]; then
