@@ -1520,7 +1520,9 @@ ext_config_fix(){
                 infstr="$(W)This block was added by an installation script. These are all exclusively default values and besides that, all these lines are already present in the shipped default php.ini for all SAPIs in exact the same order. Php does not get better by adding directives multiple times, it only lowers the overview ability and makes it difficult for this script. That is why this lines will (should) be removed."
                 echo -e "\n$(R)[PostgresSQL]\n$optionblock$(N)" >> $itmp
                 echo "$(ipfl; format_string "$infstr" 6; N)" >> $itmp
-                echo "delafter 'extension=pdo_pgsql.so' '$ext_ini'" >> $xtmp
+                # only the block itself, lines the admin has added after it have to stay
+                echo "delx2yi '^\[PostgresSQL\]\$' '^pgsql\.log_notice = 0\$' '$ext_ini'" >> $xtmp
+                echo "remove_trailing_empty_lines '$ext_ini'" >> $xtmp
             fi
             if (( $(${X[wc]} -c "$xtmp" | ${X[gawk]} '{print$1}') )); then
                 separator
