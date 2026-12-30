@@ -7,10 +7,10 @@ __copyright__
 __license__
 #
 
-${TASKS_MISSING_EXTS_BASHLIB:-_} && return
-TASKS_MISSING_EXTS_BASHLIB=:
+${NC_MISSING_EXTS_BASHLIB:-_} && return
+NC_MISSING_EXTS_BASHLIB=:
 
-. <(lrequire php-updater/tasks.d/include_nc)
+. <(lrequire php-updater/nc.d/include_nc)
 
 # print the php versions the Nextcloud installations run with: the default version (cron and occ) and those of the webservers
 nc_php_versions_(){

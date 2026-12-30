@@ -7,11 +7,13 @@ __copyright__
 __license__
 #
 
-${TASKS_REDIS_BASHLIB:-_} && return
-TASKS_REDIS_BASHLIB=:
+${NC_REDIS_BASHLIB:-_} && return
+NC_REDIS_BASHLIB=:
+
+# The connection of Nextcloud to Redis. The ini values of the extension belong to the case redis in ext_config_fix().
 
 . <(lrequire php/fpm)
-. <(lrequire php-updater/tasks.d/include_nc)
+. <(lrequire php-updater/nc.d/include_nc)
 
 # print the users php runs as for the Nextcloud in directory $1, one line for each: <php version> TAB <user> TAB <part of php>
 nc_php_users_(){
