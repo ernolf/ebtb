@@ -11,6 +11,10 @@ ${TASKS_INCLUDE_NC_BASHLIB:-_} && return
 TASKS_INCLUDE_NC_BASHLIB=:
 
 . <(lrequire nc/version)
+. <(lrequire nc/c2j)
+
+# configuration of each directory in NC_DIRS as json. It contains passwords: never on the screen, in the log or in a command line
+declare -gA NC_CONF
 
 # fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
 populate_nc_dirs_(){
@@ -28,6 +32,30 @@ populate_nc_dirs_(){
     done
 }
 
+# fill NC_CONF with the configuration of each Nextcloud in NC_DIRS, one that cannot be read has no entry
+populate_nc_conf_(){
+    local dir cdir json
+    NC_CONF=()
+    for dir in "${NC_DIRS[@]}"; do
+        cdir="$dir/config"
+        # only for the installation the nc scripts use it is known if the configuration is in another directory
+        [[ -d ${NC[cd]:-} && $dir -ef ${NC[d]:-} ]] && cdir="${NC[cd]}"
+        if [[ -d $cdir ]] && json="$(config2json "$cdir" 2> >(log_trace))"; then
+            NC_CONF[$dir]="$(${X[jq]} -c 'map_values(.value)' <<< "$json")"
+            mh "$(fn_ln) configuration in $cdir read"
+        else
+            mh "$(fn_ln) configuration in $cdir cannot be read"
+        fi
+    done
+}
+
+# apply the jq filter $2 to the configuration of the Nextcloud in directory $1. Returns 1 if its configuration is not known
+nc_conf_(){
+    required_args 2 "$@"
+    [[ -n ${NC_CONF[$1]:-} ]] || return 1
+    ${X[jq]} -r "$2" <<< "${NC_CONF[$1]}"
+}
+
 # keep the decision for or against the Nextcloud installations, an earlier one is replaced: include_nc or no_include_nc.
 # It is part of the line distrib_checked, which has to stay the third from the bottom and to end with the codename
 mark_nc_(){
@@ -36,7 +64,7 @@ mark_nc_(){
 }
 
 # ask once whether the following tasks should take the Nextcloud installations into account.
-# Returns 0 if they should, NC_DIRS then holds the directories
+# Returns 0 if they should, NC_DIRS then holds the directories and NC_CONF the configurations
 include_nc_task(){
     local plu
     if tnh1_strg no_include_nc; then
@@ -51,6 +79,7 @@ include_nc_task(){
     (( ${#NC_DIRS[@]} )) || return 1
     if tnh1_strg include_nc; then
         mh "$(fn_ln) include_nc is set"
+        populate_nc_conf_
         return 0
     fi
     (( ${#NC_DIRS[@]} == 1 )) && plu='' || plu='s'
@@ -59,6 +88,7 @@ include_nc_task(){
     echo "$(es3; Y; format_string "Your answer is kept until the next update of this script. You can change it with the options $(C)--include-nc$(Y) and $(C)--no-include-nc$(Y)." 3; N)"
     if ask "$(qpf)Do you want to take your Nextcloud installation$plu into account" "$YES"; then
         mark_nc_ include_nc
+        populate_nc_conf_
     else
         mark_nc_ no_include_nc
         return 1

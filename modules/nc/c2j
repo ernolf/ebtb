@@ -31,41 +31,73 @@ nc_load_(){
     . <(printf '%s\n' "${l/#declare -A /declare -gA }")
 }
 
-c2j_jq_filter(){
-# TODO 1 -->
-# as oneliner:
-# ${X[jq]} -c '[.[]|.[]]|map(. as $item|{($item.key):{key:$item.key,value:$item.value}})|reduce .[]as $item({};. * $item)'
-# TODO 1 <--
-    ${X[jq]} -c '[.[] | .[]]
-        | map(. as $item | {($item.key): {key: $item.key, value: $item.value}})
-        | reduce .[]as $item({};. * $item)' 2> >(log_trace)
-}
-
+# print the configuration in directory $1 (default: NC[cd]) as json: {"key":{"key":"key","value":value},…}.
+# Returns 1 without output if it cannot be read
 config2json(){
     [[ -n ${NC[cd]:-} ]] || nc_load_
-    local cdir C2J
+    local cdir uid C2J
+    local -a as
     [[ -d ${1:-} ]] && cdir="$1" || cdir=${NC[cd]}
-# TODO 2 -->
-# as oneliner:
-# C2J='<?php $c=[];foreach($argv as $f){if($f!==$argv[0]){include $f;foreach($CONFIG as $k=>$v){$c[$f][]=["key"=>$k,"value"=>$v];}}};echo json_encode($c);'
-# TODO 2 <--
+    # the files are php code: root reads them as the account that may change them
+    if ${B[rt]}; then
+        for uid in $(${X[stat]} -L -c %u "$cdir" "$cdir"/config.php "$cdir"/*.config.php 2>$NUL); do
+            (( uid )) && { as=(${X[sudo]} -u "#$uid"); break; }
+        done
+    fi
     C2J='<?php
-    $c = [];
-    foreach ($argv as $f) {
-        if ($f !== $argv[0]) {
-            include $f;
-            foreach ($CONFIG as $k => $v) {
-                $c[$f][] = ["key" => $k, "value" => $v];
+    error_reporting(0);
+    # a class constant of an extension that is not loaded would end the script, its name takes its place.
+    # Only then the code is evaluated from a string, where __DIR__ and __FILE__ would be wrong
+    function read_config_file($file) {
+        $code = "";
+        $missing = false;
+        $t = function_exists("token_get_all") ? token_get_all(file_get_contents($file)) : [];
+        $is = function ($i, $type) use ($t) { return isset($t[$i]) && $t[$i][0] === $type; };
+        for ($i = 0; $i < count($t); $i++) {
+            if ($is($i, T_DIR)) {
+                $code .= var_export(dirname($file), true);
+            } elseif ($is($i, T_FILE)) {
+                $code .= var_export($file, true);
+            } elseif ($is($i, T_OPEN_TAG) && $i === 0) {
+                continue;
+            } elseif ($is($i + 1, T_DOUBLE_COLON) && $is($i + 2, T_STRING) && ($t[$i + 3] ?? "") !== "("
+                && preg_match("/^[\\\\\w]+$/", $t[$i][1] ?? "")
+                && !defined($name = ltrim($t[$i][1], "\\") . "::" . $t[$i + 2][1])) {
+                $code .= var_export($name, true);
+                $missing = true;
+                $i += 2;
+            } else {
+                $code .= is_array($t[$i]) ? $t[$i][1] : $t[$i];
             }
         }
+        unset($t, $is, $i, $name);
+        $missing ? eval($code) : include $file;
+        return isset($CONFIG) && is_array($CONFIG) ? $CONFIG : [];
     }
-    echo json_encode($c);
-    ?>'
-    if nonullglob "$cdir/*\.config.php"; then
-        echo "$C2J" | ${X[php]} -- $cdir/config.php $cdir/*.config.php | c2j_jq_filter
-    else
-        echo "$C2J" | ${X[php]} -- $cdir/config.php | c2j_jq_filter
-    fi
+    $extra = glob("$argv[1]/*.config.php") ?: [];
+    natsort($extra);
+    $config = [];
+    ob_start();
+    foreach (array_merge(["$argv[1]/config.php"], $extra) as $file) {
+        try {
+            if (!is_readable($file)) {
+                throw new Exception();
+            }
+            # as Nextcloud does it since version 30
+            $config = array_replace_recursive($config, read_config_file($file));
+        } catch (Throwable $e) {
+            # the message of the error can contain parts of the file, such as a password
+            fwrite(STDERR, "cannot read $file: " . get_class($e) . ", line " . $e->getLine() . "\n");
+            exit(1);
+        }
+    }
+    ob_end_clean();
+    foreach ($config as $k => $v) {
+        $config[$k] = ["key" => $k, "value" => $v];
+    }
+    echo json_encode((object)$config, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    '
+    "${as[@]}" ${X[php]} -d display_errors=stderr -- "$cdir" <<< "$C2J"
 }
 
 c2j(){
