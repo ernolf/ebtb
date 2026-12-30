@@ -48,7 +48,7 @@ jobs:
           python3 -I .github/tools/gen_php_extensions.py --extra .github/tools/php_extensions_extra.json \
             "$RUNNER_TEMP/builtin" "$RUNNER_TEMP/debian.json" "$RUNNER_TEMP/ubuntu.json" > "$RUNNER_TEMP/extensions.json"
           jq -e '(.pdo_sqlite.packages."8.4" == "sqlite3") and (.json.builtin | index("8.4")) and .lua.source
-            and (has("sqlite") | not)' "$RUNNER_TEMP/extensions.json" > /dev/null
+            and .smbclient.description and .posix.description and (has("sqlite") | not)' "$RUNNER_TEMP/extensions.json" > /dev/null
 
       - name: Publish to the data branch
         run: |
