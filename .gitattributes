@@ -12,6 +12,7 @@ modules/nc-who/* linguist-language=Bash
 modules/php/* linguist-language=Bash
 modules/php-module-builder/* linguist-language=Bash
 modules/php-updater/* linguist-language=Bash
+modules/php-updater/nc.d/* linguist-language=Bash
 modules/php-updater/switch.d/* linguist-language=Bash
 modules/php-updater/tasks.d/* linguist-language=Bash
 modules/php.net/* linguist-language=Bash

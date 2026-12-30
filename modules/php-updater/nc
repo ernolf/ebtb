@@ -1,0 +1,17 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${NC_BASHLIB:-_} && return
+NC_BASHLIB=:
+
+${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/nc.d
+
+. <(lrequire php-updater/nc.d/include_nc)
+. <(lrequire php-updater/nc.d/missing_exts)
+. <(lrequire php-updater/nc.d/redis)

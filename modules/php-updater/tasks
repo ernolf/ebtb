@@ -18,7 +18,6 @@ TASKS_BASHLIB=:
 
 ${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/tasks.d
 
-. <(lrequire php-updater/tasks.d/include_nc)
 . <(lrequire php-updater/tasks.d/replace_aim)
 . <(lrequire php-updater/tasks.d/patch_upgrade)
 . <(lrequire php-updater/tasks.d/unused_sapis)
@@ -26,6 +25,4 @@ ${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/tasks.d
 . <(lrequire php-updater/tasks.d/meta_pkgs)
 . <(lrequire php-updater/tasks.d/change_sapi)
 . <(lrequire php-updater/tasks.d/missing_inis)
-. <(lrequire php-updater/tasks.d/missing_exts)
-. <(lrequire php-updater/tasks.d/redis)
 . <(lrequire php-updater/tasks.d/ext_config)

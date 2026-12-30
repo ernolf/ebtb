@@ -19,6 +19,7 @@ LINSTALLED_BASHLIB=:
 . <(lrequire php/extensions)
 . <(lrequire php/apache2)
 . <(lrequire php/fpm)
+. <(lrequire php-updater/nc)
 . <(lrequire php-updater/tasks)
 
 # FPM_LISTEN = the sockets the fpm pools listen on, unix or tcp, FPM_VERSION[socket] = the php version behind it,
