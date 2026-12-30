@@ -10,6 +10,7 @@ __license__
 ${PHP_EXTENSIONS_BASHLIB:-_} && return
 PHP_EXTENSIONS_BASHLIB=:
 
+. <(lrequire data)
 . <(lrequire dpkg)
 . <(lrequire php/versions)
 [ "$MS" = 'php-updater' ] && . <(require php/sury)
@@ -49,37 +50,6 @@ DESCR=(
     [cgi]="Common Gateway Interface SAPI"
     [embed]="Embedded SAPI library"
     [phpdbg]="PHPDBG binary command interpreter SAPI"
-    [apcu]="APC User Cache for PHP"
-    [bcmath]="Bcmath module for PHP"
-    [bz2]="bzip2 module for PHP"
-    [curl]="CURL module for PHP"
-    [gd]="GD module for PHP"
-    [gmp]="GMP module for PHP"
-    [igbinary]="igbinary PHP serializer"
-    [imagick]="PHP wrapper for the ImageMagick library"
-    [imap]="IMAP module for PHP"
-    [inotify]="Inotify bindings for PHP"
-    [intl]="Internationalisation module for PHP"
-    [ldap]="LDAP module for PHP"
-    [lz4]="LZ4 Extension for PHP"
-    [maxminddb]="Reader for the MaxMind DB file format for PHP"
-    [mbstring]="MBSTRING module for PHP"
-    [memchache]="memcache extension module for PHP"
-    [memchached]="memchached (libmemcached) extension module for PHP"
-    [mysql]="MySQL module for PHP"
-    [oauth]="OAuth 1.0 consumer and provider extension"
-    [odbc]="ODBC module for PHP"
-    [opcache]="Zend OpCache module for PHP"
-    [pgsql]="PostgreSQL module for PHP"
-    [pq]="PostgreSQL client library (libpq) binding for PHP"
-    [pspell]="pspell module for PHP"
-    [readline]="readline module for PHP"
-    [redis]="PHP extension for interfacing with Redis"
-    [smbclient]="PHP wrapper for libsmbclient"
-    [sqlite3]="SQLite3 module for PHP"
-    [xdebug]="Xdebug Module for PHP"
-    [xml]="DOM, SimpleXML, XML, and XSL module for PHP"
-    [zip]="Zip module for PHP"
 )
 declare -n SAPIDESCR=DESCR &>$NUL
 
@@ -154,16 +124,102 @@ missing_ini_files_(){
     done
 }
 
-# print "extension package" for each of the extensions $2… of php version $1 that a package in the package sources contains,
-# either under its own name or, such as pdo_mysql in php-mysql, under the name of another package that provides it
-ext_packages_(){
+# set EXTS_JSON to the list of all php extensions, built daily by .github/workflows/php-extensions.yml. Only those who need it
+# load it. It stays empty if that fails, so everything that uses it has to work without it
+load_exts_json_(){
+    [[ -n ${EXTS_JSON+x} ]] && return 0
+    declare -g EXTS_JSON=''
+    if data_get_ php/extensions.json php-data '.pdo_sqlite.packages."8.4" and .json.builtin and .lua.source and .smbclient.description'; then
+        EXTS_JSON="$DATA_JSON"
+    else
+        mh "$(fn_ln) the list of the php extensions is not available"
+    fi
+}
+
+# print what the list says about the extensions $2… for php version $1, one line each: extension, kind and value, separated by tabs.
+# An extension that is not in the list has no line
+#   package  the packages that contain it, without the prefix php$1-
+#   builtin  part of php itself
+#   source   no package for this version, but the address of the source
+#   other    the php versions it exists for, this one is not among them
+ext_info_(){
     required_args 2 "$@"
+    [[ -n ${EXTS_JSON:-} ]] || return 0
     local pv
-    local -a names
     pv="$1"
     shift
-    names=("${@//_/-}")
-    q2 ${X[apt-cache]} showpkg "${names[@]/#/php$pv-}" | ${X[gawk]} -v prefix="php$pv-" '
+    ${X[jq]} -r --arg pv "$pv" --arg exts "$*" '
+        . as $all | $exts | split(" ")[] | . as $ext | $all[$ext] // empty
+        | [$ext] + (
+            if .packages[$pv] then ["package", .packages[$pv]]
+            elif .builtin // [] | index($pv) then ["builtin", ""]
+            elif .source then ["source", .source]
+            else ["other", ((.builtin // []) + (.packages // {} | keys) | unique | sort_by(split(".") | map(tonumber)) | join(" "))] end)
+        | @tsv' <<<"$EXTS_JSON"
+}
+
+# print the description of extension $1, nothing if there is none
+ext_descr_(){
+    required_args 1 "$@"
+    [[ -n ${EXTS_JSON:-} ]] || return 0
+    ${X[jq]} -r --arg ext "$1" '.[$ext].description // empty' <<<"$EXTS_JSON"
+}
+
+# is there an extension with the name $1. One that is set up on this server exists, even if the list does not know it.
+# Without the list every name counts as an extension
+ext_exists_(){
+    required_args 1 "$@"
+    local file pv sapi
+    [[ -n ${EXTS_JSON:-} ]] || return 0
+    ${X[jq]} -e --arg ext "$1" 'has($ext)' <<<"$EXTS_JSON" &>$NUL && return 0
+    for file in /etc/php/*/mods-available/"$1".ini; do
+        [[ -f $file ]] && return 0
+    done
+    for pv in $(${X[phpquery]} -V); do
+        for sapi in $(${X[phpquery]} -v "$pv" -S); do
+            ${X[grep]} -qx "$1" < <(loaded_exts_ "$pv" "$sapi") && return 0
+        done
+    done
+    return 1
+}
+
+# print the extension $1 means if it is only written differently, else those with a name that contains $1 or is contained in it
+similar_exts_(){
+    required_args 1 "$@"
+    [[ -n ${EXTS_JSON:-} ]] || return 0
+    # names as short as ev are part of too many words
+    ${X[jq]} -r --arg name "${1//[ -]/_}" 'if has($name) then $name elif ($name | length) > 2 then
+        keys[] | . as $ext | select(length > 2 and (($ext | contains($name)) or ($name | contains($ext)))) else empty end' <<<"$EXTS_JSON"
+}
+
+# print "extension package" for each of the extensions $2… of php version $1 that a package in the package sources contains:
+# the package the list names, else the one with the name of the extension or one that provides this name. An extension that is
+# part of php itself has none, only the sapis provide its name
+ext_packages_(){
+    required_args 2 "$@"
+    local pv ext line
+    local -a names infos candidates
+    local -A found
+    pv="$1"
+    shift
+    mapfile -t infos < <(ext_info_ "$pv" "$@" | ${X[gawk]} -F'\t' -v prefix="php$pv-" '$2 == "builtin" {print $1} $2 == "package" {n = split($3, p, " "); for (i = 1; i <= n; i++) print $1, prefix p[i]}')
+    if (( ${#infos[@]} )); then
+        mapfile -t candidates < <(apt_candidates_ "${infos[@]#* }")
+        for line in "${infos[@]}"; do
+            ext="${line% *}"
+            [[ $line == *' '* ]] || { found[$ext]=:; continue; }
+            [[ -z ${found[$ext]:-} && " ${candidates[*]} " == *" ${line#* } "* ]] || continue
+            found[$ext]=:
+            echo "$line"
+        done
+    fi
+    for ext in "$@"; do
+        [[ -n ${found[$ext]:-} ]] || names+=("${ext//_/-}")
+    done
+    (( ${#names[@]} )) || return 0
+    q2 ${X[apt-cache]} showpkg "${names[@]/#/php$pv-}" | ${X[gawk]} -v prefix="php$pv-" -v names=" ${names[*]} " '
+        # without a package of that name apt-cache takes it as a pattern
+        /^Package: / && !index(names, " " substr($2, length(prefix) + 1) " ") {found = 1; next}
         /^Package: / {name = $2; ext = substr(name, length(prefix) + 1); gsub(/-/, "_", ext); found = 0; part = ""; next}
         /^(Versions|Reverse Depends|Dependencies|Provides|Reverse Provides): *$/ {part = $0; next}
         found || !NF {next}

@@ -12,6 +12,7 @@ NC_INCLUDE_NC_BASHLIB=:
 
 . <(lrequire nc/version)
 . <(lrequire nc/c2j)
+. <(lrequire php/extensions)
 
 # configuration of each directory in NC_DIRS as json. It contains passwords: never on the screen, in the log or in a command line
 declare -gA NC_CONF
@@ -19,6 +20,8 @@ declare -gA NC_CONF
 declare -gA NC_NEED
 # directories of the Nextcloud installations whose needs could not be determined completely
 declare -ga NC_NEED_UNKNOWN
+# names that apps declare as a php extension though there is none: name, app and directory of the Nextcloud, separated by tabs
+declare -ga NC_LIB_ERRORS
 
 # fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
 populate_nc_dirs_(){
@@ -50,7 +53,7 @@ nc_config_dir_(){
 # fill NC_CONF with the configuration of each Nextcloud in NC_DIRS, one that cannot be read has no entry
 populate_nc_conf_(){
     local dir cdir json
-    NC_CONF=() NC_NEED=() NC_NEED_UNKNOWN=()
+    NC_CONF=() NC_NEED=() NC_NEED_UNKNOWN=() NC_LIB_ERRORS=()
     for dir in "${NC_DIRS[@]}"; do
         cdir="$(nc_config_dir_ "$dir")"
         if [[ -d $cdir ]] && json="$(config2json "$cdir" 2> >(log_trace))"; then
@@ -174,8 +177,10 @@ nc_app_libs_(){
         while(match($0, /<lib([ \t\r\n][^>]*)?>[^<]*<\/lib>/)){
             lib = substr($0, RSTART, RLENGTH)
             $0 = substr($0, RSTART + RLENGTH)
-            gsub(/<[^>]*>|[ \t\r\n]/, "", lib)
-            print dirs[n-2], lib
+            gsub(/<[^>]*>/, "", lib)
+            gsub(/[ \t\r\n]+/, " ", lib)
+            gsub(/^ | $/, "", lib)
+            if(lib != "") print dirs[n-2], lib
         }
     }' "${files[@]}"
 }
@@ -183,13 +188,19 @@ nc_app_libs_(){
 # add a reason to NC_NEED: extension $1 has the level $2 (required, recommended or app) for the Nextcloud in directory $3 because of $4
 add_nc_need_(){
     required_args 4 "$@"
-    local ext
+    local ext error
     ext="${1,,}"
-    # the names come from files of the Nextcloud and are used as a key
-    [[ $ext =~ ^[a-z0-9_]+$ ]] || return 0
-    # apps also declare names no package can provide as an extension: a sapi such as fpm, or sqlite, which php replaced by sqlite3
-    if [[ -n ${SAPI[$ext]:-} || $ext == sqlite ]]; then
-        mh "$(fn_ln) $ext is not an extension, ignored: $4"
+    # Nextcloud also accepts ICU for intl, and the name opcache has in php is "Zend OPcache"
+    [[ $ext == icu ]] && ext=intl
+    ext="${ext#zend[ -]}"
+    # the names come from files of the Nextcloud and are used as a key. Apps also declare names no extension has: a sapi such as
+    # fpm, or sqlite, which php replaced by sqlite3
+    if [[ ! $ext =~ ^[a-z0-9_]+$ || -n ${SAPI[$ext]:-} ]] || { [[ $2 == app ]] && ! ext_exists_ "$ext"; }; then
+        # they are shown on the screen
+        error="${1//[^[:alnum:] _.-]/_}"
+        mh "$(fn_ln) $error is not an extension, ignored: $4"
+        # without the list no statement about an app
+        [[ $2 == app && -n ${EXTS_JSON:-} ]] && NC_LIB_ERRORS+=("$error"$'\t'"$4"$'\t'"$3")
         return 0
     fi
     NC_NEED[$ext]+="$2"$'\t'"$3"$'\t'"$4"$'\n'
@@ -203,6 +214,7 @@ populate_nc_need_(){
     tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
     cursor_ hide
     spinner C " . searching the php extensions your Nextcloud needs ." &
+    load_exts_json_
     for dir in "${NC_DIRS[@]}"; do
         # OC_Util::checkServer also demands pdo and simplexml, the setup check of opcache has no list
         for ext in $(nc_setup_check_modules_ "$dir" REQUIRED) pdo simplexml; do
