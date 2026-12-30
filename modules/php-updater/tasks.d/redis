@@ -1,0 +1,177 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${TASKS_REDIS_BASHLIB:-_} && return
+TASKS_REDIS_BASHLIB=:
+
+. <(lrequire php/fpm)
+. <(lrequire php-updater/tasks.d/include_nc)
+
+# print the users php runs as for the Nextcloud in directory $1, one line for each: <php version> TAB <user> TAB <part of php>
+nc_php_users_(){
+    required_args 1 "$@"
+    local server dir httpd version pool user pv
+    user="$(${X[stat]} -L -c %U "$(nc_config_dir_ "$1")/config.php" 2>$NUL)"
+    printf '%s\t%s\t%s\n' "${PHP[v]}" "${user:-UNKNOWN}" "cron and occ"
+    mapfile -t servers < <(fpm_nc_servers_)
+    for server in "${servers[@]}"; do
+        IFS=$'\t' read -r dir httpd version pool user <<< "$server"
+        [[ $dir -ef $1 ]] || continue
+        if [[ $version != '-' && $pool != '-' ]]; then
+            user="$(fpm_pool_values_ "$version" user | ${X[gawk]} -F'\t' -v pool="$pool" '$1 == pool {print $3}')"
+            printf '%s\t%s\t%s\n' "$version" "${user:-UNKNOWN}" "fpm pool $pool"
+        elif [[ $version == '-' && $httpd == apache2 ]]; then
+            user="$(q2 ${X[apache2ctl]} -t -D DUMP_RUN_CFG | ${X[gawk]} -F'"' '/^User:/ {print $2}')"
+            for pv in "${!SAPI_A2[@]}"; do
+                [[ ${SAPI_A2[$pv]} == a ]] && printf '%s\t%s\t%s\n' "$pv" "${user:-UNKNOWN}" apache2
+            done
+        fi
+    done
+}
+
+# connect to the Redis of the Nextcloud in directory $1 with php version $2 as user $3, in the same way as Nextcloud does it.
+# Prints one line: ok, none (no extension), old TAB <version> TAB <needed version>, or error TAB <message>
+nc_redis_connect_(){
+    required_args 3 "$@"
+    local code
+    [[ -n ${X[php$2]:-} ]] || { echo none; return; }
+    code='
+        ini_set("display_errors", "0");
+        $all = json_decode(stream_get_contents(STDIN), true);
+        $cluster = $all["is_cluster"];
+        $c = ($cluster ? $all["cluster"] : $all["single"]) ?? [];
+        $have = phpversion("redis");
+        if ($have === false) { echo "none\n"; exit; }
+        $need = isset($c["ssl_context"]) ? "5.3.0" : "4.0.0";
+        if (version_compare($have, $need, "<")) { echo "old\t$have\t$need\n"; exit; }
+        $password = (string)($c["password"] ?? "");
+        $user = (string)($c["user"] ?? "");
+        $auth = $password === "" ? null : ($user === "" ? $password : [$user, $password]);
+        $ssl = $c["ssl_context"] ?? null;
+        try {
+            if ($cluster) {
+                if (!isset($c["seeds"])) throw new Exception("redis.cluster has no seeds");
+                $args = [null, $c["seeds"], 3.0, 3.0, false, $auth];
+                if ($ssl !== null) $args[] = $ssl;
+                $redis = new RedisCluster(...$args);
+                $redis->exists("ebtb");
+            } else {
+                $host = $c["host"] ?? "127.0.0.1";
+                $args = [$host, (int)($c["port"] ?? ($host[0] !== "/" ? 6379 : 0)), 3.0, null, 0, 3.0];
+                if ($ssl !== null) $args[] = ["stream" => $ssl];
+                $redis = new Redis();
+                if (!@$redis->connect(...$args)) throw new Exception("no connection");
+                if ($auth !== null && !$redis->auth($auth)) throw new Exception("the password is not accepted");
+                if (isset($c["dbindex"]) && !$redis->select($c["dbindex"])) throw new Exception("dbindex " . (int)$c["dbindex"] . " cannot be selected");
+                $redis->exists("ebtb");
+            }
+            echo "ok\n";
+        } catch (Throwable $e) {
+            $text = $e->getMessage();
+            if ($password !== "") $text = str_replace($password, "***", $text);
+            echo "error\t", trim(preg_replace("/\s+/", " ", $text), " ."), "\n";
+        }'
+    # the configuration with the password only goes through stdin. sudo gives the process the groups of the user, as php-fpm does
+    nc_conf_ "$1" '{single: .redis, cluster: ."redis.cluster", is_cluster: has("redis.cluster")}' \
+        | ${X[timeout]} 20 ${X[sudo]} -u "$3" ${X[php$2]} -r "$code" 2>$NUL | ${X[grep]} -E '^(ok|none|old|error)' || printf 'error\t%s\n' "no answer"
+}
+
+# print the group user $2 needs for the unix socket $1. Returns 1 if a group would not help
+redis_socket_group_(){
+    required_args 2 "$@"
+    local mode group
+    [[ -S $1 ]] || return 1
+    IFS=' ' read -r mode group <<< "$(${X[stat]} -L -c '%a %G' "$1")"
+    # write permission is what counts for a socket
+    (( 0$mode & 020 )) && [[ $group != @(root|UNKNOWN) ]] || return 1
+    [[ " $(${X[id]} -nG "$2") " != *" $group "* ]] || return 1
+    echo "$group"
+}
+
+# check for each Nextcloud that uses Redis, whether php can reach it with the values of config.php
+check_nc_redis(){
+    local dir line version user part result socket group key text
+    local -a dirs lines services
+    local -A parts results
+    local -i shown
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
+    populate_nc_need_
+    # only what config.php uses it for, not the extension an app declares
+    mapfile -t dirs < <(nc_need_ redis | ${X[gawk]} -F'\t' '$3 ~ /^memcache\./ && !seen[$2]++ {print $2}')
+    for dir in "${dirs[@]}"; do
+        parts=() results=() shown=0
+        cursor_ hide
+        spinner C " . checking the connection to Redis for Nextcloud in $dir ." &
+        mapfile -t lines < <(nc_php_users_ "$dir")
+        for line in "${lines[@]}"; do
+            IFS=$'\t' read -r version user part <<< "$line"
+            [[ $user != UNKNOWN ]] || { mh "$(fn_ln) $dir: php$version, $part: user not known"; continue; }
+            key="$version"$'\t'"$user"
+            [[ ", ${parts[$key]:-}, " == *", $part, "* ]] || parts[$key]+="${parts[$key]:+, }$part"
+        done
+        for key in "${!parts[@]}"; do
+            IFS=$'\t' read -r version user <<< "$key"
+            result="$(nc_redis_connect_ "$dir" "$version" "$user")"
+            mh "$(fn_ln) $dir: php$version as $user (${parts[$key]}): ${result//$'\t'/ }"
+            # the same problem is reported once
+            [[ $result == @(ok|none) ]] || results[$result]+="$key"$'\n'
+        done
+        kill_spinner
+        socket="$(nc_conf_ "$dir" 'if has("redis.cluster") then empty else .redis.host // empty end | select(startswith("/"))')"
+        for result in "${!results[@]}"; do
+            mapfile -t lines <<< "${results[$result]%$'\n'}"
+            text=''
+            for key in "${lines[@]}"; do
+                text+="${text:+, }$(C)php${key%%$'\t'*}$(N) as user $(C)${key#*$'\t'}$(N) (${parts[$key]})"
+            done
+            shown=1
+            if [[ $result == old* ]]; then
+                IFS=$'\t' read -r line version line <<< "$result"
+                bundle echo "$(xpf; format_string "The extension $(O)redis$(N) is too old for Nextcloud in $(C)$dir$(N): version $(O)$version$(N), needed is at least $(C)$line$(N). Used by $text." 3; N)"
+                continue
+            fi
+            bundle echo "$(xpf; format_string "Nextcloud in $(C)$dir$(N) is configured to use Redis, but cannot reach it: $(O)${result#*$'\t'}$(N). Tried with the values of config.php and $text." 3; N)"
+            [[ -n $socket ]] || continue
+            if [[ ! -S $socket ]]; then
+                bundle echo "$(es3; format_string "There is no socket $(O)$socket$(N)." 3; N)"
+                continue
+            fi
+            services=()
+            for user in $(printf '%s\n' "${lines[@]#*$'\t'}" | ${X[sort]} -u); do
+                ${X[sudo]} -u "$user" ${X[test]} -w "$socket" && continue
+                if ! group="$(redis_socket_group_ "$socket" "$user")"; then
+                    bundle echo "$(es3; format_string "The user $(O)$user$(N) is not allowed to use the socket $(C)$socket$(N): $(${X[stat]} -L -c 'owner %U, group %G, mode %a' "$socket"). The mode is set with $(C)unixsocketperm$(N) in the configuration of Redis." 3; N)"
+                    continue
+                fi
+                bundle echo "$(es3; format_string "The socket $(C)$socket$(N) is only for the group $(C)$group$(N), and the user $(O)$user$(N) does not belong to it. As a member, everything that runs as $user can use this Redis." 3; N)"
+                ask "$(qpf)Do you want to add the user $(C)$user$(N) to the group $(C)$group$(N)" "$YES" || continue
+                ${X[usermod]} -aG "$group" "$user" &> >(log_trace)
+                for key in "${lines[@]}"; do
+                    [[ ${key#*$'\t'} == "$user" ]] || continue
+                    version="${key%%$'\t'*}"
+                    # running processes keep their groups
+                    [[ ${parts[$key]} == *'fpm pool'* ]] && services+=("php$version-fpm")
+                    [[ ${parts[$key]} == *apache2* ]] && services+=(apache2)
+                    results[$key]="$(nc_redis_connect_ "$dir" "$version" "$user")"
+                    if [[ ${results[$key]} == ok ]]; then
+                        bundle echo "$(rpf; lG; format_string "php$version as user $user now reaches Redis." 3; N)"
+                    else
+                        bundle echo "$(rpf; O; format_string "php$version as user $user still cannot reach Redis: ${results[$key]#*$'\t'}" 3; N)"
+                    fi
+                    unset -v 'results[$key]'
+                done
+            done
+            (( ${#services[@]} )) && for line in $(printf '%s\n' "${services[@]}" | ${X[sort]} -u); do
+                ${X[systemctl]} restart "$line" &> >(log_trace)
+            done
+        done
+        (( shown )) && anykey
+    done
+    return 0
+}

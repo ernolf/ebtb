@@ -223,6 +223,27 @@ fpm_pool_sockets_(){
         /^\s*listen\s*=/ { sub(/^[^=]*=\s*/, ""); sub(/\s*(;.*)?$/, ""); gsub(/"/, ""); gsub(/\$pool/, pool); print pool "\t" $0 }' $glob
 }
 
+# List a directive of the pools of a php version, one line for each pool that has it: <pool> TAB <file> TAB <value>.
+# $2 is a directive of php-fpm, such as user, or of php. The latter stands in php_value[…], php_flag[…] or their php_admin_ form.
+fpm_pool_values_(){
+    required_args 2 "$@"
+    local glob
+    glob="$(fpm_include "$1" glob)" || return 1
+    q2 ${X[gawk]} -v name="$2" '
+        /^\s*\[/ { sub(/^\s*\[/, ""); sub(/\].*/, ""); pool = $0; next }
+        /^\s*[^;=]+=/ {
+            key = value = $0
+            sub(/=.*/, "", key); gsub(/\s/, "", key); sub(/^php_(admin_)?(value|flag)\[/, "", key); sub(/\]$/, "", key)
+            if (key != name) next
+            sub(/^[^=]*=\s*/, "", value)
+            if (value ~ /^"/) { sub(/^"/, "", value); sub(/".*/, "", value) } else sub(/\s*(;.*)?$/, "", value)
+            gsub(/\$pool/, pool, value)
+            if (!((pool, FILENAME) in found)) order[++n] = pool "\t" FILENAME
+            found[pool, FILENAME] = value
+        }
+        END { for (i = 1; i <= n; i++) { split(order[i], o, "\t"); print order[i] "\t" found[o[1], o[2]] } }' $glob
+}
+
 fpm_socket(){
     require_arg $@
     local ver qpool pool
