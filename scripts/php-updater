@@ -371,6 +371,7 @@ if ${B[supported]}; then
         declare -a c_f_a # changed files array
         spinner O " . searching changed ini- and conf-files for php$OLD to be adapted into php$NEW ." &
         mapfile -t c_f_a< <(p_nosort $(changed_files_ ini "$OLD" "$NEW") $(changed_files_ conf "$OLD" "$NEW"))
+        load_exts_json_
         kill_spinner
         if (( ${#c_f_a[@]} )); then
             for FILE in ${c_f_a[@]}; do
@@ -392,7 +393,9 @@ if ${B[supported]}; then
                     PKGOLD="php$OLD-$PKG" SAPI="$PKG"
                 fi
                 PKGNEW="${PKGOLD/$OLD/$NEW}"
-                preq="$(qpf; P; format_string "Do you want to migrate the values for the $(B)${DESCR[$SAPI]}$(P) from the$(C) $(${X[basename]} $FILE)$(P) for $(Y)$PKGOLD$(P) into the corresponding$(C) $(${X[basename]} $FILE)$(P) for$(Y) $PKGNEW" 3; N)"
+                # a package such as php-mysql contains several extensions, so the file names the extension
+                descr="${DESCR[$SAPI]:-$(ext_descr_ "$(${X[basename]} "$FILE" .ini)")}"
+                preq="$(qpf; P; format_string "Do you want to migrate the values ${descr:+for the $(B)$descr$(P) }from the$(C) $(${X[basename]} $FILE)$(P) for $(Y)$PKGOLD$(P) into the corresponding$(C) $(${X[basename]} $FILE)$(P) for$(Y) $PKGNEW" 3; N)"
 
                 if ask "$preq" "$YES"; then
                     separator O
