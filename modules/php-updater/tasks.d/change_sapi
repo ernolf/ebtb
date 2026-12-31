@@ -34,12 +34,6 @@ change_sapi(){
         esac
     }
 
-    # is the package $1 installed, a removed one that has left its conf files behind does not count
-    sapi_installed_(){
-        required_args 1 "$@"
-        ${X[dpkg]} -l | ${X[gawk]} -v p="$1" '/^[hiu]i/ && $2 == p { f = 1 } END { exit ! f }'
-    }
-
     # Show the lines found by php_apache2_directives_ and ask what to do with them, $1 is the version of php-fpm.
     # Works on the array findings of sapi_switch_: a value which is not wanted becomes "guard", so only the line itself is adapted.
     sapi_directives_(){
@@ -166,7 +160,7 @@ change_sapi(){
                 sapi_directives_ "$ver" || { anykey; return 1; }
             fi
         fi
-        if ! sapi_installed_ "$pkg"; then
+        if ! pkg_installed_ "$pkg"; then
             apt_need_update
             if ! apt_exist "$pkg"; then
                 bundle echo "$(xpf; R; format_string "The package $(B)$pkg$(R) is needed for the switch, but it is not available. Nothing has been changed." 3; N)"
@@ -179,7 +173,7 @@ change_sapi(){
             anykey
             return 1
         fi
-        if ! sapi_installed_ "$pkg"; then
+        if ! pkg_installed_ "$pkg"; then
             apt_ install -y "$pkg"
             # the package of the apache2 module switches apache2 by itself, but that comes later
             [[ $sapi == apache2 ]] && apache2_state_ restore
