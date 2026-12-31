@@ -146,6 +146,8 @@ switch_default_version(){
                                     break
                                 fi
                             fi
+                            # the tools of NextcloudPi have to follow
+                            check_ncp
                             separator
                             f
                             bundle echo "$(es3; dY)This is how php is connected to the httpd now:"; N

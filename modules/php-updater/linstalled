@@ -451,6 +451,7 @@ list_installed(){
         include_nc_task && populate_nc_need_
         # before the migration, which needs the ini files of the new version
         restore_ini_files
+        check_ncp
         return 0
     fi
     ${bool[only]:-_} && exit 0 || anykey
@@ -473,6 +474,8 @@ list_installed(){
         add_missing_exts
         # with the extension, if it was missing
         check_nc_redis
+        # before check_config, which then finds the repaired files
+        check_ncp
         kill_spinner keep
         cursor_ hide
         spinner C " . check_config() searching known configuration errors ." &

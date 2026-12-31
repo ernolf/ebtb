@@ -368,6 +368,7 @@ if ${B[supported]}; then
             pf; exit1
         fi
 
+        migrate_ncp "$OLD" "$NEW"
         declare -a c_f_a # changed files array
         spinner O " . searching changed ini- and conf-files for php$OLD to be adapted into php$NEW ." &
         mapfile -t c_f_a< <(p_nosort $(changed_files_ ini "$OLD" "$NEW") $(changed_files_ conf "$OLD" "$NEW"))

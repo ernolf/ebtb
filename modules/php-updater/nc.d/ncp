@@ -1,0 +1,422 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${NC_D_NCP_BASHLIB:-_} && return
+NC_D_NCP_BASHLIB=:
+
+# NextcloudPi writes its files for php only for the version in its ncp.cfg. If php gets another version without its own upgrade, they are
+# missing there, and its tools go on with the old version. The templates of NextcloudPi are the reference, no value is kept here.
+
+. <(lrequire nc/ncp)
+. <(lrequire php/fpm)
+. <(lrequire php/extensions)
+. <(lrequire php-updater/merge)
+. <(lrequire php-updater/nc.d/include_nc)
+
+# run the code $2 with the functions of NextcloudPi, as if php version $1 stood in ncp.cfg: library.sh reads the file named in NCPCFG.
+# The template for opcache.ini creates a directory, this has to wait until the admin has agreed
+ncp_run_(){
+    required_args 2 "$@"
+    local cfg
+    local -i ret=1
+    cfg="$(tf)"
+    if ${X[jq]} --arg v "$1" '.php_version = $v' "${NCP[cfg]}" > "$cfg" 2> >(log_trace); then
+        (
+            mkdir(){ :; }
+            export -f mkdir
+            NCPCFG="$cfg" ${X[timeout]} 60 ${X[bash]} -c "$2" < $NUL 2> >(log_trace)
+        )
+        ret=$?
+    fi
+    ${X[rm]} -f -- "$cfg"
+    return $ret
+}
+
+# is file $2 of php version $1 still as the package has installed it
+ncp_package_default_(){
+    required_args 2 "$@"
+    case "$2" in
+        */opcache.ini) q0 ${X[cmp]} "/usr/share/php$1-opcache/opcache/opcache.ini" "$2" ;;
+           */www.conf) ! ${X[dpkg]} --verify "php$1-fpm" | ${X[grep]} -qF -e "$2" ;;
+                    *) return 1
+    esac
+}
+
+# make opcache.ini $2 fit php version $1, whether it comes from the template or from another version: only a php without a built-in
+# OPcache loads it as an extension, and without the priority phpenmod creates a second symlink to the file.
+# Prints what was changed, one line for each
+ncp_opcache_fit_(){
+    required_args 2 "$@"
+    local pattern prio lnk out
+    pattern='^\s*zend_extension\s*=\s*"?([^"[:space:]]*/)?opcache(\.so)?"?\s*$'
+    if opcache_built_in_ "$1"; then
+        if ${X[grep]} -Eq "$pattern" "$2"; then
+            out="$(tf)"
+            ${X[grep]} -Ev "$pattern" "$2" > "$out"
+            ${X[cat]} "$out" > "$2"
+            ${X[rm]} -f -- "$out"
+            echo "without the line zend_extension=opcache.so, OPcache is built into php$1"
+        fi
+    elif ! ${X[grep]} -Eq "$pattern" "$2"; then
+        out="$(tf)"
+        { echo 'zend_extension=opcache.so'; ${X[cat]} "$2"; } > "$out"
+        ${X[cat]} "$out" > "$2"
+        ${X[rm]} -f -- "$out"
+        echo "with the line zend_extension=opcache.so"
+    fi
+    [[ -n "$(ext_priority_ "$2")" ]] && return
+    prio=10
+    # the symlinks which are there already decide, otherwise the priority would be the reason for a second one
+    if ! nonullglob "/etc/php/$1/*/conf.d/10-opcache.ini"; then
+        for lnk in "/etc/php/$1/"*/conf.d/[0-9][0-9]-opcache.ini; do
+            [[ -h $lnk ]] && lnk="${lnk##*/}" && prio="${lnk%%-*}" && break
+        done
+    fi
+    out="$(tf)"
+    { echo "; priority=$prio"; ${X[cat]} "$2"; } > "$out"
+    ${X[cat]} "$out" > "$2"
+    ${X[rm]} -f -- "$out"
+    echo "with the line ; priority=$prio, so that phpenmod does not create a second symlink"
+}
+
+# print the directives in the file $1, one "name=value" per line, without comments and spaces
+ncp_directives_(){
+    require_arg "$@"
+    ${X[gawk]} '/^\s*[^][;#=]+=/ {
+        name = value = $0
+        sub(/=.*/, "", name); gsub(/\s/, "", name)
+        sub(/^[^=]*=\s*/, "", value); sub(/\s+$/, "", value); gsub(/^["\047]|["\047]$/, "", value)
+        print name "=" value
+    }' "$1" | ${X[sort]} -u
+}
+
+# print the versions of php which serve the Nextcloud of NextcloudPi, one line for each: <php version> TAB <pool>.
+# If php-fpm does not run, only the name of the socket says which one it should be, the pool is then "-"
+ncp_versions_(){
+    local line dir version pool socket
+    local -a lines
+    mapfile -t lines < <(fpm_nc_servers_)
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r dir _ version pool socket _ <<< "$line"
+        [[ $dir -ef ${NCP[d]} && $socket != '-' ]] || continue
+        if [[ $version == '-' ]]; then
+            [[ "$(${X[realpath]} -m "$socket")" =~ php([0-9]+\.[0-9]+)-fpm ]] && version="${BASH_REMATCH[1]}" || continue
+        fi
+        [[ -n ${X[php-fpm$version]:-} ]] && printf '%s\t%s\n' "$version" "$pool"
+    done | ${X[sort]} -Vu
+}
+
+# find out what has to be changed for php version $1. With $2, the version php is updated from, its files are taken over with the values
+# of the admin. $3 are the pools that serve Nextcloud. Fills the arrays of its caller: new[<file>] is a file with the new content,
+# from[<file>] the file it comes from, values[<php.ini> <directive>] a value to set, links the symlinks to remove, enable the php versions
+# whose php-fpm does not read opcache.ini, changes and kept the texts for the admin
+ncp_plan_(){
+    required_args 1 "$@"
+    local pv old pools line template file ofile out reference fitted text value dir name
+    local -a lines
+    pv="$1" old="${2:-}" pools="${3:-}"
+    for line in "php/90-ncp.ini.sh /etc/php/$pv/fpm/conf.d/90-ncp.ini" \
+                "php/opcache.ini.sh /etc/php/$pv/mods-available/opcache.ini" \
+                "php/pool.d.www.conf.sh /etc/php/$pv/fpm/pool.d/www.conf" \
+                "systemd/php-fpm.service.d.ncp.conf.sh /etc/systemd/system/php$pv-fpm.service.d/ncp.conf"; do
+        file="${line#* }" template="/usr/local/etc/ncp-templates/${line%% *}"
+        # an older NextcloudPi does not have all of them
+        [[ -f $template ]] || { mh "$(fn_ln) $template: not there"; continue; }
+        # Nextcloud runs in a pool of the admin
+        [[ $file == */www.conf && " $pools " != *" www "* && " $pools " != *' - '* ]] && continue
+        out="$(tf)" text=''
+        if ! ncp_run_ "$pv" "bash '$template'" > "$out" || [[ ! -s $out ]] || ${X[grep]} -qx 'opcache\.file_cache=/\.opcache' "$out"; then
+            # the last one: the data directory of Nextcloud is unknown
+            mh "$(fn_ln) php$pv: $template failed"
+            failed+=("$template")
+            continue
+        fi
+        [[ $file == */opcache.ini ]] && q0 ncp_opcache_fit_ "$pv" "$out"
+        reference="$out"
+        if [[ -n $old ]]; then
+            ofile="${file//$pv/$old}"
+            if [[ -s $ofile ]] && ! ncp_package_default_ "$old" "$ofile"; then
+                fitted="$(tf)"
+                # as in check_fpm_pool_files, a password is not changed
+                if [[ $file == */www.conf ]]; then
+                    sed_ "/auth[^=]*=/!s/${old/./\\.}/$pv/g" "$ofile" > "$fitted"
+                else
+                    ${X[cat]} "$ofile" > "$fitted"
+                    [[ $file == */opcache.ini ]] && q0 ncp_opcache_fit_ "$pv" "$fitted"
+                fi
+                from[$file]="$ofile"
+                out="$fitted"
+            fi
+        fi
+        if [[ -s $file ]]; then
+            q0 ${X[cmp]} "$file" "$out" && { [[ -n $old ]] && NCP_DONE[$ofile]=:; continue; }
+            if ncp_package_default_ "$pv" "$file"; then
+                text="contains the defaults of the package"
+            else
+                # changed by the admin or by another version of NextcloudPi. Only what does not work with this php is changed
+                unset -v 'from[$file]'
+                ncp_kept_ "$file" "$file" "$reference"
+                [[ $file == */opcache.ini ]] || continue
+                ${X[cat]} "$file" > "$out"
+                mapfile -t lines < <(ncp_opcache_fit_ "$pv" "$out")
+                (( ${#lines[@]} )) || continue
+                new[$file]="$out"
+                for text in "${lines[@]}"; do
+                    changes+=("$(C)$file$(N) will be written $text.")
+                done
+                continue
+            fi
+        else
+            [[ -e $file ]] && text='is empty' || text='is missing'
+        fi
+        new[$file]="$out"
+        if [[ -n ${from[$file]:-} ]]; then
+            value="with the values of $(C)$ofile$(N)"
+            ncp_kept_ "$file" "$out" "$reference"
+        else
+            value="from the template of NextcloudPi"
+        fi
+        mapfile -t lines < <(mask_auth_ "$(ncp_directives_ "$out")")
+        changes+=("$(C)$file$(N) $text, it will be written $value: $(listify_ Y N "${lines[@]}").")
+    done
+
+    file="/etc/php/$pv/mods-available/opcache.ini"
+    if [[ -s ${new[$file]:-$file} ]]; then
+        mapfile -t lines < <(ext_links_ "$pv" opcache "${new[$file]:-$file}")
+        for line in "${lines[@]}"; do
+            [[ $line == drop* ]] || continue
+            links+=("${line#* }")
+            changes+=("The symlink $(C)${line#* }$(N) will be removed, php$pv reads $(C)$file$(N) twice.")
+        done
+        if ! printf '%s\n' "/etc/php/$pv/fpm/conf.d/"*.ini | ${X[grep]} -q -e '-opcache\.ini$'; then
+            enable+=("$pv")
+            changes+=("$(C)$file$(N) will be enabled for php$pv-fpm, which does not read it at present.")
+        fi
+    fi
+
+    dir="$(ncp_run_ "$pv" '. /usr/local/etc/library.sh; . "$BINDIR/CONFIG/nc-datadir.sh"; tmpl_tmp_upload_dir')"
+    for line in "fpm/php.ini upload_tmp_dir" "fpm/php.ini sys_temp_dir" "cli/php.ini upload_tmp_dir"; do
+        name="${line#* }" file="/etc/php/$pv/${line%% *}" value=''
+        [[ -s $file && -z "$(ncp_ini_value_ "$file" "$name")" ]] || continue
+        [[ -n $old && -f /etc/php/$old/${line%% *} ]] && value="$(ncp_ini_value_ "/etc/php/$old/${line%% *}" "$name")"
+        value="${value:-$dir}"
+        # php would ignore a directory which does not exist
+        [[ $value == /* && -d $value ]] || { mh "$(fn_ln) $file: $name is not set, no directory for it: ${value:-unknown}"; continue; }
+        values[$file $name]="$value"
+        changes+=("$(Y)$name = $value$(N) will be set in $(C)$file$(N).")
+    done
+}
+
+# note the directives in file $2, which will be or stay the content of $1, that differ from the template $3
+ncp_kept_(){
+    required_args 3 "$@"
+    local -a own
+    mapfile -t own < <(${X[comm]} -23 <(ncp_directives_ "$2") <(ncp_directives_ "$3"))
+    (( ${#own[@]} )) || return 0
+    mapfile -t own < <(mask_auth_ "$(p_nosort "${own[@]}")")
+    kept+=("$(C)$1$(N): $(listify_ Y N "${own[@]}")")
+}
+
+# print the value of directive $2 in the php.ini $1, empty if it is not set
+ncp_ini_value_(){
+    required_args 2 "$@"
+    local value
+    value="$(varval "$(ini_lines_ "$1" "$2" | ${X[tail]} -n1)")"
+    value="${value//[\"\']/}" value="${value#"${value%%[![:space:]]*}"}"
+    echo "${value%"${value##*[![:space:]]}"}"
+}
+
+# does php-fpm of version $1 start with its present configuration. It must run afterwards only if it has been running before
+ncp_fpm_works_(){
+    require_arg "$@"
+    local -i active=0
+    q0 ${X[systemctl]} is-active "php$1-fpm" && active=1
+    q0 ${X[php-fpm$1]} -t || { mh "$(fn_ln) php$1-fpm does not accept its configuration"; return 1; }
+    ${X[systemctl]} daemon-reload &> >(log_trace)
+    ${X[systemctl]} restart "php$1-fpm" &> >(log_trace)
+    q0 ${X[systemctl]} is-active "php$1-fpm" || (( ! active )) || { mh "$(fn_ln) php$1-fpm does not run"; return 1; }
+}
+
+# make the changes ncp_plan_ has found for php version $1. Returns 1 if php-fpm does not start with them, everything is then as before
+ncp_apply_(){
+    required_args 1 "$@"
+    local pv file name value cache dir
+    local -a created created_dirs
+    local -A backup
+    local -i ret=0
+    pv="$1"
+    for file in "${!new[@]}" "${!values[@]}"; do
+        file="${file%% *}"
+        [[ -e $file && -z ${backup[$file]:-} ]] || continue
+        backup[$file]="$(tf)"
+        ${X[cat]} "$file" > "${backup[$file]}"
+    done
+    for file in "${!new[@]}"; do
+        if [[ ! -e $file ]]; then
+            created+=("$file")
+            dir="${file%/*}"
+            [[ -d $dir ]] || { ${X[mkdir]} -p "$dir" && ${X[chmod]} 755 "$dir" && created_dirs+=("$dir"); } &> >(log_trace)
+            > "$file"
+            ${X[chmod]} 644 "$file" &> >(log_trace)
+        fi
+        # a pool file can hold a password
+        if [[ $file == */www.conf && -n ${from[$file]:-} ]]; then
+            ${X[chown]} --reference="${from[$file]}" "$file" &> >(log_trace)
+            ${X[chmod]} --reference="${from[$file]}" "$file" &> >(log_trace)
+        fi
+        ${X[cat]} "${new[$file]}" > "$file"
+        [[ $file == */opcache.ini ]] || continue
+        # php does not start if this directory is missing
+        cache="$(ncp_ini_value_ "$file" opcache.file_cache)"
+        if [[ $cache == /* && ! -d $cache ]]; then
+            { ${X[mkdir]} -p "$cache" && ${X[chown]} www-data:www-data "$cache" && created_dirs+=("$cache"); } &> >(log_trace)
+        fi
+    done
+    for file in "${!values[@]}"; do
+        name="${file#* }" value="${values[$file]}" file="${file%% *}"
+        # the line of the package, as NextcloudPi does it. Its tools change every line with this directive, so there must be only one
+        if ${X[grep]} -Eq "^\s*;?\s*$name\s*=" "$file"; then
+            value="${value//\\/\\\\}" value="${value//&/\\&}"
+            sed_ "0,/^\s*;?\s*$name\s*=.*/s|^\s*;?\s*$name\s*=.*|$name = ${value//|/\\|}|" "$file" -i
+        else
+            append_line_ "$name = $value" "$file"
+        fi
+    done
+    if (( ${#enable[@]} )); then
+        ${X[phpenmod]} -v "$pv" -s fpm opcache &> >(log_trace)
+    fi
+    if ncp_fpm_works_ "$pv"; then
+        (( ${#links[@]} )) && ${X[rm]} -f -- "${links[@]}" &> >(log_trace)
+    else
+        ret=1
+        for file in "${!backup[@]}"; do
+            ${X[cat]} "${backup[$file]}" > "$file"
+        done
+        (( ${#enable[@]} )) && ${X[phpdismod]} -v "$pv" -s fpm opcache &> >(log_trace)
+        (( ${#created[@]} + ${#created_dirs[@]} )) && ${X[rm]} -df -- "${created[@]}" "${created_dirs[@]}" &> >(log_trace)
+        ncp_fpm_works_ "$pv"
+    fi
+    (( ${#backup[@]} )) && ${X[rm]} -f -- "${backup[@]}"
+    mh "$(fn_ln) php$pv: $( (( ret )) && echo 'failed, everything restored' || echo 'successful')"
+    return $ret
+}
+
+# write php version $1 into ncp.cfg, the file keeps its owner and mode. Returns 1 if that failed
+ncp_set_version_(){
+    require_arg "$@"
+    local cfg
+    cfg="$(tf)"
+    ${X[jq]} --tab --arg v "$1" '.php_version = $v' "${NCP[cfg]}" > "$cfg" 2> >(log_trace) && [[ -s $cfg ]] && ${X[cat]} "$cfg" > "${NCP[cfg]}"
+    ${X[rm]} -f -- "$cfg"
+    detect_ncp
+    [[ ${NCP[php]} == "$1" ]]
+}
+
+# prepare php version $1 for NextcloudPi and offer to change what is missing or wrong. $2 is the version it is updated from, if any,
+# $3 the pools that serve Nextcloud, $4 the version to write into ncp.cfg, if any
+ncp_offer_(){
+    required_args 1 "$@"
+    local pv old cfg text
+    local -a links enable changes kept failed
+    local -A new from values
+    pv="$1" old="${2:-}" cfg="${4:-}"
+    cursor_ hide
+    spinner C " . checking the files of NextcloudPi for php$pv ." &
+    ncp_plan_ "$pv" "$old" "${3:-}"
+    kill_spinner
+    if (( ${#failed[@]} )); then
+        bundle echo "$(xpf; format_string "NextcloudPi could not create its files for php$pv. Failed: $(listify_ O N "${failed[@]}"), the reason is in the log." 3; N)"
+    fi
+    [[ -n $cfg ]] && changes+=("$(Y)php_version$(N) in $(C)${NCP[cfg]}$(N) will be changed from $(Y)${NCP[php]:-none}$(N) to $(Y)$cfg$(N), otherwise the tools of NextcloudPi work on the wrong php version.")
+    mh "$(fn_ln) php$pv${old:+ (from php$old)}: ${#changes[@]} changes; own values: $( (( ${#kept[@]} )) && printf '%s; ' "${kept[@]}" | ${X[ansifilter]} || echo none)"
+    if (( ! ${#changes[@]} )); then
+        ${X[rm]} -f -- "${new[@]}"
+        return 0
+    fi
+    separator
+    if [[ -n $old ]]; then
+        text="NextcloudPi ${NCP[v]} has files of its own for php. They are needed for php$pv as well:"
+    else
+        text="NextcloudPi ${NCP[v]} was found, but not everything it needs is right for php$pv, which serves its Nextcloud:"
+    fi
+    bundle echo "$(xpf; format_string "$text" 3; N)"
+    for text in "${changes[@]}"; do
+        bundle echo "$(es3; format_string "- $text" 5; N)"
+    done
+    # not of interest if only php_version is changed
+    if (( ${#kept[@]} && ${#new[@]} + ${#values[@]} + ${#links[@]} + ${#enable[@]} )); then
+        bundle echo "$(es3; format_string "These values differ from the templates of NextcloudPi and are kept:" 3; N)"
+        for text in "${kept[@]}"; do
+            bundle echo "$(es3; format_string "- $text" 5; N)"
+        done
+    fi
+    (( ${#changes[@]} == 1 )) && text='this change' || text="these ${#changes[@]} changes"
+    if (( ${#new[@]} + ${#values[@]} + ${#links[@]} + ${#enable[@]} )); then
+        bundle echo "$(es3; format_string "php$pv-fpm will be restarted. If it does not start, everything will be restored." 3; N)"
+    fi
+    if ! ask "$(qpf)Do you want to make $text for NextcloudPi" "$YES"; then
+        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+    elif (( ${#new[@]} + ${#values[@]} + ${#links[@]} + ${#enable[@]} )) && ! ncp_apply_ "$pv"; then
+        something_went_wrong "php$pv-fpm does not start with the changes, the previous files are restored. The reason is in the log."
+    elif [[ -n $cfg ]] && ! ncp_set_version_ "$cfg"; then
+        something_went_wrong "php_version could not be written into ${NCP[cfg]}."
+    else
+        bundle echo "$(rpf; lG)The files of NextcloudPi are now right for php$pv."; N
+        if [[ -n $old ]]; then
+            for text in "${!new[@]}"; do NCP_DONE[${text//$pv/$old}]=:; done
+        fi
+    fi
+    (( ${#new[@]} )) && ${X[rm]} -f -- "${new[@]}"
+    anykey
+}
+
+# the files of the old php version which NextcloudPi has already brought into the new one, there is nothing left to migrate
+declare -gA NCP_DONE
+
+# is the Nextcloud of NextcloudPi here, and does the admin want it to be taken into account
+ncp_wanted_(){
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 1
+    detect_ncp
+    ${B[ncp]}
+}
+
+# offer to repair what is missing or wrong for the php versions that serve the Nextcloud of NextcloudPi
+check_ncp(){
+    local line cfg pv
+    local -a lines versions
+    local -A pools
+    ncp_wanted_ || return 0
+    mapfile -t lines < <(ncp_versions_)
+    for line in "${lines[@]}"; do
+        pv="${line%%$'\t'*}"
+        [[ -n ${pools[$pv]:-} ]] || versions+=("$pv")
+        pools[$pv]+="${line#*$'\t'} "
+    done
+    mh "$(fn_ln) php versions that serve ${NCP[d]}: ${versions[*]:-none}"
+    # with more than one, only the admin knows which one is meant
+    (( ${#versions[@]} == 1 )) && [[ ${versions[0]} != "${NCP[php]}" ]] && cfg="${versions[0]}"
+    for pv in "${versions[@]}"; do
+        ncp_offer_ "$pv" '' "${pools[$pv]}" "${cfg:-}"
+    done
+    return 0
+}
+
+# offer to prepare php version $2 for NextcloudPi, which is served by version $1 until now. Before the migration of the settings
+migrate_ncp(){
+    required_args 2 "$@"
+    local pools
+    ncp_wanted_ || return 0
+    pools="$(ncp_versions_ | ${X[gawk]} -F'\t' -v pv="$1" '$1 == pv {printf "%s ", $2}')"
+    if [[ -z $pools ]]; then
+        mh "$(fn_ln) php$1 does not serve ${NCP[d]}"
+        return 0
+    fi
+    [[ -n ${X[php-fpm$2]:-} ]] || { mh "$(fn_ln) php$2-fpm is not installed"; return 0; }
+    ncp_offer_ "$2" "$1" "$pools"
+}

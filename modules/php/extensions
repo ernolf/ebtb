@@ -53,6 +53,34 @@ DESCR=(
 )
 declare -n SAPIDESCR=DESCR &>$NUL
 
+# print the priority in the ini file $1, empty without one. As in get_priority() of php-helper, which phpenmod uses
+ext_priority_(){
+    require_arg "$@"
+    ${X[gawk]} 'match($0, /^;[[:space:]]*priority[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/, m) {print m[1]; exit}' "$1"
+}
+
+# print the symlinks to the ini file of extension $2 in every conf.d of php version $1 that has more than one of them: "keep <symlink>" for
+# the one phpenmod would create, "drop <symlink>" for the others. $3 is another file to read the priority from
+ext_links_(){
+    required_args 2 "$@"
+    local ext_ini prio dir lnk keep
+    local -a links
+    ext_ini="/etc/php/$1/mods-available/$2.ini"
+    prio="$(ext_priority_ "${3:-$ext_ini}")"
+    for dir in "/etc/php/$1/"*/conf.d; do
+        links=()
+        for lnk in "$dir/"*.ini; do
+            [[ -h $lnk && $lnk -ef $ext_ini ]] && links+=("$lnk")
+        done
+        (( ${#links[@]} > 1 )) || continue
+        keep="$dir/${prio:-20}-$2.ini"
+        [[ " ${links[*]} " == *" $keep "* ]] || keep="${links[0]}"
+        for lnk in "${links[@]}"; do
+            [[ $lnk == "$keep" ]] && echo "keep $lnk" || echo "drop $lnk"
+        done
+    done
+}
+
 detect_installed_by_dpkg(){
     local e
     local -a p pe
