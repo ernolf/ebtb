@@ -1061,6 +1061,51 @@ ext_double_definitions(){
     fi
 }
 
+# php loads an extension once for every file in conf.d that leads to it. phpenmod leaves the old symlink behind if the priority
+# in the ini file is no longer the same, for example because the file was empty for a while
+ext_double_links_(){
+    required_args 2 "$@"
+    local pv ext ext_ini prio dir lnk keep plu
+    local -a links all kept obsolete
+    pv="$1" ext="$2"
+    ext_ini="/etc/php/$pv/mods-available/$ext.ini"
+    for dir in "/etc/php/$pv/"*/conf.d; do
+        links=()
+        for lnk in "$dir/"*.ini; do
+            [[ -h $lnk && $lnk -ef $ext_ini ]] && links+=("$lnk")
+        done
+        (( ${#links[@]} > 1 )) || continue
+        # as in get_priority() of php-helper, which phpenmod uses
+        prio="$(${X[gawk]} 'match($0, /^;[[:space:]]*priority[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/, m) {print m[1]; exit}' "$ext_ini")"
+        keep="$dir/${prio:-20}-$ext.ini"
+        [[ " ${links[*]} " == *" $keep "* ]] || keep="${links[0]}"
+        all+=("${links[@]}") kept+=("$keep")
+        for lnk in "${links[@]}"; do
+            [[ $lnk == "$keep" ]] || obsolete+=("$lnk")
+        done
+    done
+    (( ${#obsolete[@]} )) || return
+    (( ${#obsolete[@]} == 1 )) && plu='' || plu='s'
+    kill_spinner
+    separator
+    bundle echo "$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)"
+    f
+    bundle echo "$(es3; O; format_string "- The extension $(C)$ext$(O) is loaded more than once, by $(listify_ C O "${all[@]}")." 5; N)"
+    bundle echo "$(ipfl; format_string "All of them are symlinks to $(C)$ext_ini$(W). PHP loads the extension once for each and then warns that it is already loaded. $(listify_ C W "${kept[@]}") will be kept." 6; N)"
+    f
+    if ask "$(qpf; format_string "Do you want to remove the symlink$plu $(listify_ C N "${obsolete[@]}")" 3)" "$YES"; then
+        ${X[rm]} -f -- "${obsolete[@]}" &> >(log_trace)
+        for lnk in "${obsolete[@]}"; do
+            [[ -h $lnk ]] && something_went_wrong "$lnk could not be removed." && break
+        done
+        [[ -h $lnk ]] || bundle echo "$(rpf; lG)$(listify_ C lG "${obsolete[@]}") successfully removed."; N
+    else
+        bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+    fi
+    anykey
+    spinner C " . ext_config_fix() searching known configuration errors in php$pv: checking $ext ." &
+}
+
 ext_double_loaders(){
     required_args 2 "$@"
     # get rid of double extension loaders
@@ -1070,6 +1115,7 @@ ext_double_loaders(){
     pv="$1" ext="$2"
     ext_ini="/etc/php/$pv/mods-available/$ext.ini"
     [ -f "$ext_ini" ] || return
+    ext_double_links_ "$pv" "$ext"
     xtmp="$(tf)" itmp="$(tf)"
     pattern="^\s*(zend_)?extension\s*=\s*$ext([^_[:alnum:]][^_]*)?$"
     for sapi in $(${X[phpquery]} -v $pv -S); do
