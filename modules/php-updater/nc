@@ -15,3 +15,4 @@ ${X[mkdir]} -p ${D[lo]:-${D[li]}}/php-updater/nc.d
 . <(lrequire php-updater/nc.d/include_nc)
 . <(lrequire php-updater/nc.d/missing_exts)
 . <(lrequire php-updater/nc.d/redis)
+. <(lrequire php-updater/nc.d/ncp)

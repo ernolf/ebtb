@@ -1065,25 +1065,15 @@ ext_double_definitions(){
 # in the ini file is no longer the same, for example because the file was empty for a while
 ext_double_links_(){
     required_args 2 "$@"
-    local pv ext ext_ini prio dir lnk keep plu
-    local -a links all kept obsolete
+    local pv ext ext_ini lnk plu
+    local -a all kept obsolete
     pv="$1" ext="$2"
     ext_ini="/etc/php/$pv/mods-available/$ext.ini"
-    for dir in "/etc/php/$pv/"*/conf.d; do
-        links=()
-        for lnk in "$dir/"*.ini; do
-            [[ -h $lnk && $lnk -ef $ext_ini ]] && links+=("$lnk")
-        done
-        (( ${#links[@]} > 1 )) || continue
-        # as in get_priority() of php-helper, which phpenmod uses
-        prio="$(${X[gawk]} 'match($0, /^;[[:space:]]*priority[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/, m) {print m[1]; exit}' "$ext_ini")"
-        keep="$dir/${prio:-20}-$ext.ini"
-        [[ " ${links[*]} " == *" $keep "* ]] || keep="${links[0]}"
-        all+=("${links[@]}") kept+=("$keep")
-        for lnk in "${links[@]}"; do
-            [[ $lnk == "$keep" ]] || obsolete+=("$lnk")
-        done
+    mapfile -t all < <(ext_links_ "$pv" "$ext")
+    for lnk in "${all[@]}"; do
+        [[ $lnk == keep* ]] && kept+=("${lnk#* }") || obsolete+=("${lnk#* }")
     done
+    all=("${all[@]#* }")
     (( ${#obsolete[@]} )) || return
     (( ${#obsolete[@]} == 1 )) && plu='' || plu='s'
     kill_spinner

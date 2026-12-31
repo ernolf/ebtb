@@ -11,6 +11,7 @@ ${CHFILES_BASHLIB:-_} && return
 CHFILES_BASHLIB=:
 
 . <(lrequire php/extensions)
+. <(lrequire php-updater/nc.d/ncp)
 
 changed_files_(){
     changed_mod_ini_files(){
@@ -80,6 +81,10 @@ changed_files_(){
             esac
         done
     fi
+    # migrate_ncp has already brought these into the new version
+    for i in ${!files[@]}; do
+        [[ -n ${NCP_DONE[${files[i]#*:}]:-} ]] && unset -v 'files[i]'
+    done
     p_sort "${files[@]}"
     return $r
 }
