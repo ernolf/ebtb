@@ -11,10 +11,11 @@ ${SYSINF_NEXTCLOUD_BASHLIB:-_} && return
 SYSINF_NEXTCLOUD_BASHLIB=:
 
 . <(lrequire php/fpm)
+. <(lrequire nc/ncp)
 
 sysinf_nextcloud(){
     local -A bool
-    local -a servers
+    local -a servers fpm_servers pvs
     while (( $# )); do
         [[ $1 ]] && bool[$1]=:
         shift
@@ -36,13 +37,27 @@ sysinf_nextcloud(){
         (( "${#HTTPD_NC_DIR[@]}" )) && SYSINF+=("title httpd detected nextcloud directories (none configured):")
     fi
     (( "${#HTTPD_NC_DIR[@]}" )) && SYSINF+=("true $(p_sort_numerate "${HTTPD_NC_DIR[@]}")")
+    mapfile -t fpm_servers< <(fpm_nc_servers_)
     # without the server names
-    mapfile -t servers< <(fpm_nc_servers_ | ${X[gawk]} -F '\t' '{
+    mapfile -t servers< <(p_nosort "${fpm_servers[@]}" | ${X[gawk]} -F '\t' 'NF {
         print $1 ": " $2 ", " ($5 == "-" ? "not connected to php-fpm" : $3 == "-" ? "nothing listens on " $5 : "php" $3 "-fpm, pool " $4 ", " $5)
     }' | ${X[sort]} -u)
     if (( ${#servers[@]} )); then
         SYSINF+=("title nextcloud directories with webserver and php-fpm pool:")
         SYSINF+=("true $(p_nosort "${servers[@]}")")
+    fi
+    detect_ncp
+    if ${B[ncp]}; then
+        mapfile -t pvs< <(p_nosort "${fpm_servers[@]}" | ${X[gawk]} -F '\t' -v dir="${NCP[d]}" '$1 == dir && $3 != "-" { print $3 }' | ${X[sort]} -Vu)
+        SYSINF+=("title NextcloudPi:")
+        SYSINF+=("true $(
+            echo "version: ${NCP[v]:-unknown}"
+            echo "php_version in ${NCP[cfg]}: ${NCP[php]:-none}"
+            echo "php version that serves ${NCP[d]}: ${pvs[*]:-unknown}"
+            # its tools change the version from ncp.cfg, whether it is in use or not
+            (( ${#pvs[@]} )) && [[ ${pvs[*]} != "${NCP[php]}" ]] && echo "WRONG php_version: the tools of NextcloudPi do not work on the php version in use"
+            [[ -d ${NCP[d]}/apps/nextcloudpi ]] && echo "app nextcloudpi: present" || echo "app nextcloudpi: MISSING"
+        )")
     fi
 # TODO 0 -->
 #    [[ -f ${F[nc]:=${D[vt]}/nc} ]] && . ${F[nc]}
