@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_LOCALES_BASHLIB:-_} && return
-SYSINF_LOCALES_BASHLIB=:
+${SYSINF_D_LOCALES_BASHLIB:-_} && return
+SYSINF_D_LOCALES_BASHLIB=:
 
 # X[localectl]
 

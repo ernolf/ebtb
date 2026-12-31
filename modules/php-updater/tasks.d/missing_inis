@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_MISSING_INIS_BASHLIB:-_} && return
-TASKS_MISSING_INIS_BASHLIB=:
+${TASKS_D_MISSING_INIS_BASHLIB:-_} && return
+TASKS_D_MISSING_INIS_BASHLIB=:
 
 . <(lrequire php/extensions)
 

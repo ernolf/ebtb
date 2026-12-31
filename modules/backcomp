@@ -130,6 +130,27 @@ binaries_is_func_ c || c(){
     ) 200>>"${D[l]}/curl"
 }
 
+# scripts built earlier bring a guard_name_ without the _D_. This module is read before any other that lies in a directory, so from here
+# on they use the current names as well
+if [[ "$(q2 declare -f guard_name_)" != *_D_* ]]; then
+    guard_name_(){
+        m="${1##*/}_BASHLIB"
+        case "$1" in
+            *.d/*)
+                set -- "${1%.d/*}"
+                m="${1##*/}_D_$m"
+                ;;
+            apt/*|deb/*|dist/*|nc/*|php/*) m="${1%%/*}_$m" ;;
+        esac
+    }
+    sourced(){
+        local -u m
+        guard_name_ "$1"
+        q0 declare -p "$m" || declare -g "$m"=_
+        ${!m}
+    }
+fi
+
 if (( M[e] < 1742900000 )); then
     PHP_VERSION="${PHP[v]}"
 fi

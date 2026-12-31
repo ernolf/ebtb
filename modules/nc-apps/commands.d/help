@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${COMMANDS_HELP_BASHLIB:-_} && return
-COMMANDS_HELP_BASHLIB=:
+${COMMANDS_D_HELP_BASHLIB:-_} && return
+COMMANDS_D_HELP_BASHLIB=:
 
 print_help(){
     local s htf cat_or_pager

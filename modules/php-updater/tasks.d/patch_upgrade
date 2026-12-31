@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_PATCH_UPGRADE_BASHLIB:-_} && return
-TASKS_PATCH_UPGRADE_BASHLIB=:
+${TASKS_D_PATCH_UPGRADE_BASHLIB:-_} && return
+TASKS_D_PATCH_UPGRADE_BASHLIB=:
 
 # print "from <old> to <new>" for the patch update that most of the given packages ("<package>/<installed>/<new>") get
 patch_upgrade_example_(){

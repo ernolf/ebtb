@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_ENV_BASHLIB:-_} && return
-SYSINF_ENV_BASHLIB=:
+${SYSINF_D_ENV_BASHLIB:-_} && return
+SYSINF_D_ENV_BASHLIB=:
 
 sysinf_env(){
     local -A bool

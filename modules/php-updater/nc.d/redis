@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${NC_REDIS_BASHLIB:-_} && return
-NC_REDIS_BASHLIB=:
+${NC_D_REDIS_BASHLIB:-_} && return
+NC_D_REDIS_BASHLIB=:
 
 # The connection of Nextcloud to Redis and who else has access to that Redis. The ini values of the extension belong to the case redis in ext_config_fix().
 

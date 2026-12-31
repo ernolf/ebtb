@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_DMI_BASHLIB:-_} && return
-SYSINF_DMI_BASHLIB=:
+${SYSINF_D_DMI_BASHLIB:-_} && return
+SYSINF_D_DMI_BASHLIB=:
 
 # X[dmidecode]
 

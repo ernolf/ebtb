@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_HTTPD_BASHLIB:-_} && return
-SYSINF_HTTPD_BASHLIB=:
+${SYSINF_D_HTTPD_BASHLIB:-_} && return
+SYSINF_D_HTTPD_BASHLIB=:
 
 #    . <(lrequire httpd)
 sysinf_httpd(){

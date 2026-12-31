@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_TERM_BASHLIB:-_} && return
-SYSINF_TERM_BASHLIB=:
+${SYSINF_D_TERM_BASHLIB:-_} && return
+SYSINF_D_TERM_BASHLIB=:
 
 sysinf_term(){
     local -A bool

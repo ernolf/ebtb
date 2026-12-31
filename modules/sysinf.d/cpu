@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_CPU_BASHLIB:-_} && return
-SYSINF_CPU_BASHLIB=:
+${SYSINF_D_CPU_BASHLIB:-_} && return
+SYSINF_D_CPU_BASHLIB=:
 
 # X[lscpu]
 

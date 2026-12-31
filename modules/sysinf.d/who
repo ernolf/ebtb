@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_WHO_BASHLIB:-_} && return
-SYSINF_WHO_BASHLIB=:
+${SYSINF_D_WHO_BASHLIB:-_} && return
+SYSINF_D_WHO_BASHLIB=:
 
 # X[who]
 

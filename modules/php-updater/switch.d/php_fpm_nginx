@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SWITCH_PHP_FPM_NGINX_BASHLIB:-_} && return
-SWITCH_PHP_FPM_NGINX_BASHLIB=:
+${SWITCH_D_PHP_FPM_NGINX_BASHLIB:-_} && return
+SWITCH_D_PHP_FPM_NGINX_BASHLIB=:
 
 php_fpm_sites_available_conf_nginx(){
     local ver_n pool plu

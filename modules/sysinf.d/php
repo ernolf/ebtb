@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_PHP_BASHLIB:-_} && return
-SYSINF_PHP_BASHLIB=:
+${SYSINF_D_PHP_BASHLIB:-_} && return
+SYSINF_D_PHP_BASHLIB=:
 
 ## php
 # installed php packages

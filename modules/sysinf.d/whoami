@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_WHOAMI_BASHLIB:-_} && return
-SYSINF_WHOAMI_BASHLIB=:
+${SYSINF_D_WHOAMI_BASHLIB:-_} && return
+SYSINF_D_WHOAMI_BASHLIB=:
 
 sysinf_whoami(){
     local -A bool

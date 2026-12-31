@@ -113,13 +113,13 @@ nohome(){
     kill -TERM ${M[pid]}
 }
 # set the caller's m to the name of the guard variable module $1 checks at its head:
-# php/sury -> PHP_SURY_BASHLIB, php-updater/tasks.d/redis -> TASKS_REDIS_BASHLIB, php-updater/tasks -> TASKS_BASHLIB
+# php/sury -> PHP_SURY_BASHLIB, php-updater/tasks.d/ext_config -> TASKS_D_EXT_CONFIG_BASHLIB, php-updater/tasks -> TASKS_BASHLIB
 guard_name_(){
     m="${1##*/}_BASHLIB"
     case "$1" in
         *.d/*)
             set -- "${1%.d/*}"
-            m="${1##*/}_$m"
+            m="${1##*/}_D_$m"
             ;;
         apt/*|deb/*|dist/*|nc/*|php/*) m="${1%%/*}_$m" ;;
     esac

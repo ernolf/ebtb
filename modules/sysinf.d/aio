@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_AIO_BASHLIB:-_} && return
-SYSINF_AIO_BASHLIB=:
+${SYSINF_D_AIO_BASHLIB:-_} && return
+SYSINF_D_AIO_BASHLIB=:
 
 # Tese arrayss MUST be declared global, because they are sourced from within a function
 # 1) define a global indexed array for order

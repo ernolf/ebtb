@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_HOSTNAME_BASHLIB:-_} && return
-SYSINF_HOSTNAME_BASHLIB=:
+${SYSINF_D_HOSTNAME_BASHLIB:-_} && return
+SYSINF_D_HOSTNAME_BASHLIB=:
 
 # X[hostname]
 

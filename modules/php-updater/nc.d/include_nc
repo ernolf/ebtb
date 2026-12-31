@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${NC_INCLUDE_NC_BASHLIB:-_} && return
-NC_INCLUDE_NC_BASHLIB=:
+${NC_D_INCLUDE_NC_BASHLIB:-_} && return
+NC_D_INCLUDE_NC_BASHLIB=:
 
 . <(lrequire nc/version)
 . <(lrequire nc/c2j)

@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_PROMPT_BASHLIB:-_} && return
-SYSINF_PROMPT_BASHLIB=:
+${SYSINF_D_PROMPT_BASHLIB:-_} && return
+SYSINF_D_PROMPT_BASHLIB=:
 
 sysinf_prompt(){
     local -A bool

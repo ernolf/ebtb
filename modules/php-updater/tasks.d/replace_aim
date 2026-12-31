@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_REPLACE_AIM_BASHLIB:-_} && return
-TASKS_REPLACE_AIM_BASHLIB=:
+${TASKS_D_REPLACE_AIM_BASHLIB:-_} && return
+TASKS_D_REPLACE_AIM_BASHLIB=:
 
 replace_aim(){ # replace admin installed modules
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"

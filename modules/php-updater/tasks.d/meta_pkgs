@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_META_PKGS_BASHLIB:-_} && return
-TASKS_META_PKGS_BASHLIB=:
+${TASKS_D_META_PKGS_BASHLIB:-_} && return
+TASKS_D_META_PKGS_BASHLIB=:
 
 remove_meta_packages(){
     cursor_ hide

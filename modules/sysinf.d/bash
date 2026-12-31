@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_BASH_BASHLIB:-_} && return
-SYSINF_BASH_BASHLIB=:
+${SYSINF_D_BASH_BASHLIB:-_} && return
+SYSINF_D_BASH_BASHLIB=:
 
 sysinf_bash(){
     local -A bool

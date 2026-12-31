@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_DISK_BASHLIB:-_} && return
-SYSINF_DISK_BASHLIB=:
+${SYSINF_D_DISK_BASHLIB:-_} && return
+SYSINF_D_DISK_BASHLIB=:
 
 # X[df]
 

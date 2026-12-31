@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_IP_BASHLIB:-_} && return
-SYSINF_IP_BASHLIB=:
+${SYSINF_D_IP_BASHLIB:-_} && return
+SYSINF_D_IP_BASHLIB=:
 
 # X[ip]
 

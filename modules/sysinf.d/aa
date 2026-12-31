@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_AA_BASHLIB:-_} && return
-SYSINF_AA_BASHLIB=:
+${SYSINF_D_AA_BASHLIB:-_} && return
+SYSINF_D_AA_BASHLIB=:
 
 # X[aa-status]
 

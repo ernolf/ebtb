@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_OS_BASHLIB:-_} && return
-SYSINF_OS_BASHLIB=:
+${SYSINF_D_OS_BASHLIB:-_} && return
+SYSINF_D_OS_BASHLIB=:
 
 sysinf_os(){
     local -A bool

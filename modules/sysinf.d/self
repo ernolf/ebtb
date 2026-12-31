@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_SELF_BASHLIB:-_} && return
-SYSINF_SELF_BASHLIB=:
+${SYSINF_D_SELF_BASHLIB:-_} && return
+SYSINF_D_SELF_BASHLIB=:
 
 sysinf_self(){
     local -A bool

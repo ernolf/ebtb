@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_UPTIME_BASHLIB:-_} && return
-SYSINF_UPTIME_BASHLIB=:
+${SYSINF_D_UPTIME_BASHLIB:-_} && return
+SYSINF_D_UPTIME_BASHLIB=:
 
 # X[uptime]
 
