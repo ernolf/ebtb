@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_PARENT_BASHLIB:-_} && return
-SYSINF_PARENT_BASHLIB=:
+${SYSINF_D_PARENT_BASHLIB:-_} && return
+SYSINF_D_PARENT_BASHLIB=:
 
 sysinf_parent(){
     local -A bool

@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_EXT_CONFIG_BASHLIB:-_} && return
-TASKS_EXT_CONFIG_BASHLIB=:
+${TASKS_D_EXT_CONFIG_BASHLIB:-_} && return
+TASKS_D_EXT_CONFIG_BASHLIB=:
 
 . <(lrequire php/ini_types)
 

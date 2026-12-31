@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_CGROUPS_BASHLIB:-_} && return
-SYSINF_CGROUPS_BASHLIB=:
+${SYSINF_D_CGROUPS_BASHLIB:-_} && return
+SYSINF_D_CGROUPS_BASHLIB=:
 
 # Cgroups (Control Groups)
 sysinf_cgroups(){

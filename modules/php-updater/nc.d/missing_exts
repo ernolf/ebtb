@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${NC_MISSING_EXTS_BASHLIB:-_} && return
-NC_MISSING_EXTS_BASHLIB=:
+${NC_D_MISSING_EXTS_BASHLIB:-_} && return
+NC_D_MISSING_EXTS_BASHLIB=:
 
 . <(lrequire php-updater/nc.d/include_nc)
 . <(lrequire php/extensions)

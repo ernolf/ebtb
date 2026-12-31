@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_DPKG_BASHLIB:-_} && return
-SYSINF_DPKG_BASHLIB=:
+${SYSINF_D_DPKG_BASHLIB:-_} && return
+SYSINF_D_DPKG_BASHLIB=:
 
 sysinf_dpkg(){
     local -A bool

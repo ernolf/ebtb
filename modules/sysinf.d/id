@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_ID_BASHLIB:-_} && return
-SYSINF_ID_BASHLIB=:
+${SYSINF_D_ID_BASHLIB:-_} && return
+SYSINF_D_ID_BASHLIB=:
 
 sysinf_id(){
     local -A bool

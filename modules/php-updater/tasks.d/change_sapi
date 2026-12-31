@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_CHANGE_SAPI_BASHLIB:-_} && return
-TASKS_CHANGE_SAPI_BASHLIB=:
+${TASKS_D_CHANGE_SAPI_BASHLIB:-_} && return
+TASKS_D_CHANGE_SAPI_BASHLIB=:
 
 change_sapi(){
     sapi_message_(){

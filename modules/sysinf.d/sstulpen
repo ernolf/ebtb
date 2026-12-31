@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_SSTULPEN_BASHLIB:-_} && return
-SYSINF_SSTULPEN_BASHLIB=:
+${SYSINF_D_SSTULPEN_BASHLIB:-_} && return
+SYSINF_D_SSTULPEN_BASHLIB=:
 
 sysinf_sstulpen(){
     local -A bool

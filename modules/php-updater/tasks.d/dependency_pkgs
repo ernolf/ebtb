@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_DEPENDENCY_PKGS_BASHLIB:-_} && return
-TASKS_DEPENDENCY_PKGS_BASHLIB=:
+${TASKS_D_DEPENDENCY_PKGS_BASHLIB:-_} && return
+TASKS_D_DEPENDENCY_PKGS_BASHLIB=:
 
 remove_dependency_packages(){
     cursor_ hide

@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SWITCH_PHP_FPM_APACHE2_BASHLIB:-_} && return
-SWITCH_PHP_FPM_APACHE2_BASHLIB=:
+${SWITCH_D_PHP_FPM_APACHE2_BASHLIB:-_} && return
+SWITCH_D_PHP_FPM_APACHE2_BASHLIB=:
 
 php_fpm_sites_available_conf_apache2(){
     local ver_n pool plu

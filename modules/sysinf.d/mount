@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_MOUNT_BASHLIB:-_} && return
-SYSINF_MOUNT_BASHLIB=:
+${SYSINF_D_MOUNT_BASHLIB:-_} && return
+SYSINF_D_MOUNT_BASHLIB=:
 
 # X[mount]
 

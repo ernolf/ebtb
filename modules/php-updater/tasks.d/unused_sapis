@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${TASKS_UNUSED_SAPIS_BASHLIB:-_} && return
-TASKS_UNUSED_SAPIS_BASHLIB=:
+${TASKS_D_UNUSED_SAPIS_BASHLIB:-_} && return
+TASKS_D_UNUSED_SAPIS_BASHLIB=:
 
 remove_unused_sapis(){
     cursor_ hide

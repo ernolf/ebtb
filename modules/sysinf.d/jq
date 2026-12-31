@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_JQ_BASHLIB:-_} && return
-SYSINF_JQ_BASHLIB=:
+${SYSINF_D_JQ_BASHLIB:-_} && return
+SYSINF_D_JQ_BASHLIB=:
 
 sysinf_jq(){
     local -A bool

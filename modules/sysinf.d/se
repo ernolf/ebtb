@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_SE_BASHLIB:-_} && return
-SYSINF_SE_BASHLIB=:
+${SYSINF_D_SE_BASHLIB:-_} && return
+SYSINF_D_SE_BASHLIB=:
 
 # X[sestatus]
 

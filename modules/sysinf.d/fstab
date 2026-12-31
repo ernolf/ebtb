@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_FSTAB_BASHLIB:-_} && return
-SYSINF_FSTAB_BASHLIB=:
+${SYSINF_D_FSTAB_BASHLIB:-_} && return
+SYSINF_D_FSTAB_BASHLIB=:
 
 sysinf_fstab_column(){
     ${X[sed]} 's/#.*//' /etc/fstab | ${X[column]} --table --table-columns SOURCE,TARGET,TYPE,OPTIONS,PASS,FREQ --table-right PASS,FREQ

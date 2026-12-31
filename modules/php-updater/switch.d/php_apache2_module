@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SWITCH_PHP_APACHE2_MODULE_BASHLIB:-_} && return
-SWITCH_PHP_APACHE2_MODULE_BASHLIB=:
+${SWITCH_D_PHP_APACHE2_MODULE_BASHLIB:-_} && return
+SWITCH_D_PHP_APACHE2_MODULE_BASHLIB=:
 
 switch_a2module_version(){
     local ver_n ver_o pkg cf v

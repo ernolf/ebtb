@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_NEXTCLOUD_BASHLIB:-_} && return
-SYSINF_NEXTCLOUD_BASHLIB=:
+${SYSINF_D_NEXTCLOUD_BASHLIB:-_} && return
+SYSINF_D_NEXTCLOUD_BASHLIB=:
 
 . <(lrequire php/fpm)
 . <(lrequire nc/ncp)

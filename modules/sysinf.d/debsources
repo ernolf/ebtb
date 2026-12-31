@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_DEBSOURCES_BASHLIB:-_} && return
-SYSINF_DEBSOURCES_BASHLIB=:
+${SYSINF_D_DEBSOURCES_BASHLIB:-_} && return
+SYSINF_D_DEBSOURCES_BASHLIB=:
 
 sysinf_debsources(){
     local -A bool

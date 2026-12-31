@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_MEM_BASHLIB:-_} && return
-SYSINF_MEM_BASHLIB=:
+${SYSINF_D_MEM_BASHLIB:-_} && return
+SYSINF_D_MEM_BASHLIB=:
 
 # X[free]
 

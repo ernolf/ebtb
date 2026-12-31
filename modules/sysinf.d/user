@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_USER_BASHLIB:-_} && return
-SYSINF_USER_BASHLIB=:
+${SYSINF_D_USER_BASHLIB:-_} && return
+SYSINF_D_USER_BASHLIB=:
 
 sysinf_user(){
     local -A bool

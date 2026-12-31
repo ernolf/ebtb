@@ -7,8 +7,8 @@ __copyright__
 __license__
 #
 
-${SYSINF_HYPERVISOR_BASHLIB:-_} && return
-SYSINF_HYPERVISOR_BASHLIB=:
+${SYSINF_D_HYPERVISOR_BASHLIB:-_} && return
+SYSINF_D_HYPERVISOR_BASHLIB=:
 
 sysinf_hypervisor(){
     local -A bool
