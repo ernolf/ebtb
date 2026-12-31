@@ -343,6 +343,13 @@ apt_(){
     cursor_ $cursor_status
 }
 
+# is the package $1 installed. Only the column with the name counts, because the description of php8.4-bz2 for example is
+# "bzip2 module for PHP". A removed package that has left its conf files behind is not installed.
+pkg_installed_(){
+    required_args 1 "$@"
+    ${X[dpkg]} -l | ${X[gawk]} -v p="$1" '/^[hiu]i/ && ($2 == p || index($2, p ":") == 1) { f = 1 } END { exit ! f }'
+}
+
 # prechecking wrapper for php-module-builder
 apt_install(){
     apt_need_update
@@ -350,7 +357,7 @@ apt_install(){
     local p ps yes='-y'
     ${B[step]:-_} && yes=''
     for p in $@; do
-        if ! ${X[dpkg]} -l | ${X[grep]} -wqs "$p"; then
+        if ! pkg_installed_ "$p"; then
             q0 apt_exist "$p" && ps="$ps $p"
         fi
     done
