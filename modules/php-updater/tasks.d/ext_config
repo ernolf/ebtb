@@ -926,6 +926,138 @@ check_jit_buffer(){
     spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
 }
 
+# Lists the functions in disable_functions of php version $1 that do not exist, in the ini files and the pools: state (missing or unknown, see
+# functions_state_), file, line number, the functions separated by commas, and the sapis that read the file, tab separated.
+# A file can apply to several sapis, a function is only listed if none of them has it
+detect_disabled_functions_(){
+    require_arg "$@"
+    local pv sapi file value states
+    local -i n
+    local -a files
+    pv="$1"
+    for sapi in $(${X[phpquery]} -v "$pv" -S); do
+        # most files do not contain the directive at all
+        mapfile -t files < <(${X[grep]} -ls disable_functions "/etc/php/$pv/$sapi/php.ini" "/etc/php/$pv/$sapi/conf.d/"*.ini "/etc/php/$pv/$sapi/pool.d/"*.conf)
+        (( ${#files[@]} )) || continue
+        # the file behind a symlink, so that it is the same one for all sapis
+        mapfile -t files < <(${X[realpath]} "${files[@]}")
+        ${X[gawk]} -v OFS='\t' '
+            match($0, /^[[:space:]]*(disable_functions|php(_admin)?_value\[disable_functions\])[[:space:]]*=[[:space:]]*("[^"]*"|\047[^\047]*\047|[^;]*)/, m) {
+                gsub(/[\t\r]/, " ", m[3])
+                if (m[3] ~ /[^[:space:],"\047]/) print FILENAME, FNR, m[3]
+            }' "${files[@]}" | while IFS=$'\t' read -r file n value; do
+                # what cannot be found out stays as it is
+                states="$(functions_state_ "$pv" "$sapi" "$value")" || states=$'*\texists'
+                ${X[gawk]} -v OFS='\t' -v sapi="$sapi" -v file="$file" -v n="$n" '{ print file, n, sapi, $0 }' <<< "$states"
+            done
+    done | ${X[gawk]} -F'\t' -v OFS='\t' '
+        {
+            line = $1 OFS $2
+            if (!(line in sapis)) lines[++count] = line
+            if (index(" " sapis[line] " ", " " $3 " ") == 0) sapis[line] = sapis[line] (sapis[line] ? " " : "") $3
+            if ($4 == "*") { keep[line] = 1; next }
+            if (!((line, $4) in state)) { names[line] = names[line] $4 "\t"; state[line, $4] = $5 }
+            else if ($5 == "exists" || state[line, $4] == "missing") state[line, $4] = $5
+        }
+        END {
+            for (i = 1; i <= count; i++) {
+                line = lines[i]
+                if (line in keep) continue
+                split("missing unknown", kinds, " ")
+                for (k = 1; k <= 2; k++) {
+                    list = ""
+                    total = split(names[line], name, "\t") - 1
+                    for (j = 1; j <= total; j++) if (state[line, name[j]] == kinds[k]) list = list (list ? "," : "") name[j]
+                    if (list) print kinds[k], line, list, sapis[line]
+                }
+            }
+        }'
+}
+
+# print the line $1 with disable_functions without the functions in the list $2. If none is left, the value in an ini file is empty as in the
+# packages from PHP 8.1 on, and a line of a pool is commented out
+without_functions_(){
+    required_args 2 "$@"
+    ${X[gawk]} -v list="$2" '
+        BEGIN { total = split(list, name, ","); for (i = 1; i <= total; i++) remove[name[i]] }
+        match($0, /^([^=]*=[[:space:]]*)("[^"]*"|\047[^\047]*\047|[^;]*[^;[:space:]])(.*)$/, m) {
+            quote = m[2] ~ /^["\047]/ ? substr(m[2], 1, 1) : ""
+            gsub(/["\047]/, "", m[2])
+            total = split(m[2], name, /[[:space:],]+/)
+            for (i = 1; i <= total; i++) if (name[i] != "" && !(name[i] in remove)) new = new (new ? "," : "") name[i]
+            if (new) print m[1] quote new quote m[3]
+            else if (m[1] ~ /^[[:space:]]*php/) print ";" $0
+            else { sub(/[[:space:]]*$/, "", m[1]); print m[1] m[3] }
+        }' <<< "$1"
+}
+
+check_disabled_functions(){
+    require_arg "$@"
+    local pv finding state file names sapi_names where old new text question default backup
+    local -i n count broken
+    local -a findings sapis list
+    pv="$1"
+    kill_spinner keep
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
+    mapfile -t findings < <(detect_disabled_functions_ "$pv")
+    (( ${#findings[@]} )) || return 0
+    separator
+    bundle echo "
+$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)"
+    for finding in "${findings[@]}"; do
+        IFS=$'\t' read -r state file n names sapi_names <<< "$finding"
+        IFS=' ' read -ra sapis <<< "${sapi_names/fpm/php-fpm}"
+        IFS=',' read -ra list <<< "$names"
+        count=${#list[@]}
+        old="$(${X[gawk]} -v n="$n" 'FNR == n' "$file")"
+        new="$(without_functions_ "$old" "$names")"
+        [[ -n $new ]] || continue
+        where="$(listify_ C W "${sapis[@]}")"
+        if [[ $state == missing ]]; then
+            default="$YES"
+            text="$(Y)disable_functions$(W) contains $(C)$count$(W) $( (( count == 1 )) && echo "function that does" || echo "functions that do") not exist in $where of php$pv, so this has no effect there."
+        else
+            default="$NO"
+            text="$(Y)disable_functions$(W) contains $( (( count == 1 )) && echo "a name" || echo "names") that php$pv does not know in $where: $(listify_ O W "${list[@]}"). This has no effect now. It can be a typing error, a function PHP no longer has, or belong to an extension that is not loaded. In the last case the function is no longer disabled if you remove it here and load the extension later."
+        fi
+        if [[ $new =~ ^[[:space:]]*\; ]]; then
+            text+=" No other function is left, the line will be commented out."
+        elif [[ $new =~ =[[:space:]]*(\;|$) ]]; then
+            text+=" No other function is left, the value will be empty."
+        else
+            text+=" All other functions in it stay disabled."
+        fi
+        bundle echo "
+   - $(O)Line $(C)$n$(O) in $(C)$file$(O):$(N)
+$(Rbg)IS :$(N) $(R)$old$(N)
+$(bGbg)FIX:$(N) $(dG)$new$(N)
+$(ipfl; format_string "$text" 6; N)"
+        f
+        question="$(qpf)Do you want to remove $( (( count == 1 )) && echo "$(Y)${list[0]}$(N)" || echo "these $(Y)$count$(N) functions") from $(O)disable_functions$(N) in $(C)$file$(N)"
+        if ! ask "$question" "$default"; then
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+            continue
+        fi
+        # php-fpm can have rejected its files before
+        broken=0
+        [[ " ${sapis[*]} " != *" php-fpm "* ]] || q0 ${X[php-fpm$pv]} -t || broken=1
+        backup="$(tf)"
+        ${X[cat]} "$file" > "$backup"
+        if NEW_LINE="$new" ${X[gawk]} -v n="$n" 'FNR == n { $0 = ENVIRON["NEW_LINE"] } { print }' "$backup" > "$file" \
+            && ! detect_disabled_functions_ "$pv" | ${X[grep]} -qsF "$state"$'\t'"$file"$'\t'"$n"$'\t' \
+            && { (( broken )) || [[ " ${sapis[*]} " != *" php-fpm "* ]] || q0 ${X[php-fpm$pv]} -t; }; then
+            bundle echo "$(rpf; lG)successfully removed from disable_functions in $file."; N
+        else
+            ${X[cat]} "$backup" > "$file"
+            something_went_wrong "$file is as it was before."
+        fi
+    done
+    anykey
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
+}
+
 ext_missing_equalsigns(){
     require_arg "$@"
     kill_spinner keep
@@ -2439,6 +2571,9 @@ check_config(){
 
     # get rid of a JIT buffer PHP does not accept, it would start without the JIT
     check_jit_buffer "$pv"
+
+    # get rid of functions in disable_functions that do not exist, otherwise the next version takes them over
+    check_disabled_functions "$pv"
 
     kill_spinner keep
     cursor_ hide
