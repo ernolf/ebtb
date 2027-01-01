@@ -1545,6 +1545,9 @@ ini_value_(){
         # a file in mods-available is linked into conf.d
         [[ -f $file && -n "$(ini_lines_ "$file" "$3")" ]] && from="$(${X[realpath]} "$file")"
     done
+    # php on the command line has fixed values for these, the webserver gets what the file says
+    [[ $2 != cli && $3 == @(max_input_time|max_execution_time|output_buffering) && -n "$(ini_lines_ "$from" "$3" 2>$NUL)" ]] \
+        && { printf '%s\t%s\n' "$from" "$(ncp_ini_value_ "$from" "$3")"; return; }
     # without opcache.enable_cli nothing is preloaded, and php starts even if the values of OPcache prevent it for the webserver
     value="$(PHP_INI_SCAN_DIR="$dir/conf.d" ${X[timeout]} 30 ${X[php$1]} -c "$dir/php.ini" -d display_errors=0 -d display_startup_errors=0 -d opcache.enable_cli=0 \
         -r '$v = ini_get($argv[1]); echo "\n", $v; exit($v === false ? 1 : 0);' -- "$3" 2>$NUL < $NUL)" || return 1
@@ -1681,6 +1684,11 @@ opcache_size_(){
 #                   for the webserver, apps/settings/lib/SetupChecks/PhpOpcacheSetup.php
 #   opcache.memory_consumption, opcache.max_accelerated_files, opcache.interned_strings_buffer
 #                   twice as much for php-fpm, if populate_opcache_small_ found them too small. The module of apache2 cannot be asked
+#   upload_max_filesize, post_max_size
+#                   at least 16G for the webserver, apps/settings/lib/SetupChecks/PhpMaxFileSize.php
+#   max_input_time  at least 3600 for the webserver, same file
+#   max_execution_time
+#                   the same, but Nextcloud sets it itself, lib/base.php. Only a php_admin_value prevents that
 check_nc_value_(){
     required_args 2 "$@"
     local pv directive need why dir line version part file pool value raw key old new text default
@@ -1695,6 +1703,12 @@ check_nc_value_(){
         opcache.enable|opcache.save_comments) need=1 nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.file_cache_only) need=0 nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.restrict_api) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
+        upload_max_filesize|post_max_size)
+            # 16G does not fit into an integer of a 32-bit php
+            [[ "$(${X[php$pv]} -n -r 'echo PHP_INT_SIZE;' 2>$NUL)" == 8 ]] || { mh "$(fn_ln) php$pv is not a 64-bit version, $directive is not checked"; return 0; }
+            need=16G nc_dirs=("${NC_DIRS[@]}")
+            ;;
+        max_input_time|max_execution_time) need=3600 nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.*) need="$(opcache_size_ "$pv" "$directive")" && nc_dirs=("${NC_DIRS[@]}") || return 0
     esac
     if [[ $directive == apc.* ]]; then
@@ -1708,7 +1722,7 @@ check_nc_value_(){
             case "$directive" in
                 apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
                 opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
-                  apc.shm_size|opcache.*) [[ $part != "cron and occ" ]] || continue
+                  apc.shm_size|opcache.*|upload_*|post_*|max_*) [[ $part != "cron and occ" ]] || continue
             esac
             [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
         done
@@ -1730,6 +1744,15 @@ check_nc_value_(){
         [[ $directive == opcache.@(memory|max|interned)_* ]] && bytes="$(ini_bytes_ "${value%%[!0-9]*}")" || bytes="$(ini_bytes_ "$value")"
         # APCu reads a size below 1M as a number of megabytes
         [[ $directive == apc.shm_size ]] && (( bytes > 0 && bytes < 1024 ** 2 )) && bytes=$(( bytes * 1024 ** 2 ))
+        # 0 is no limit either
+        [[ $directive == @(upload_max_filesize|post_max_size|max_input_time|max_execution_time) ]] && (( bytes == 0 )) && continue
+        if [[ $directive == max_execution_time ]]; then
+            if [[ $pool != '-' ]]; then
+                ini_lines_ "$file" "$directive" "$pool" | ${X[grep]} -qs '^\s*php_admin_' || continue
+            else
+                [[ $file == /etc/apache2/* ]] && ${X[grep]} -Eiqs "^\s*php_admin_value\s+[\"']?$directive\b" "$file" || continue
+            fi
+        fi
         # a negative value is no limit
         [[ $directive != opcache.@(file_cache_only|restrict_api) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
         key="$file"$'\t'"$pool"
@@ -1765,7 +1788,11 @@ check_nc_value_(){
             opcache.restrict_api) text="Only scripts whose path starts with this value may use the functions of OPcache, Nextcloud in $why may not. This can cause errors when Nextcloud or its apps are upgraded. " ;;
             opcache.memory_consumption) text="The memory of OPcache is full or nearly full, php compiles the scripts that do not fit in again on each request. Nextcloud in $why uses it. " ;;
             opcache.max_accelerated_files) text="OPcache has reached the largest number of scripts or nearly so, php compiles all others again on each request. Nextcloud in $why uses it. " ;;
-            opcache.interned_strings_buffer) text="The buffer of OPcache for strings that occur more than once is nearly full. Nextcloud in $why uses it. "
+            opcache.interned_strings_buffer) text="The buffer of OPcache for strings that occur more than once is nearly full. Nextcloud in $why uses it. " ;;
+            upload_max_filesize) text="Larger files cannot be uploaded in a form. Nextcloud recommends at least $(C)$need$(W), installed in $why. " ;;
+            post_max_size) text="php discards larger requests from a form, including all files in them. Nextcloud recommends at least $(C)$need$(W), installed in $why. " ;;
+            max_input_time) text="php aborts a request if it takes longer to read the uploaded data. Nextcloud recommends at least $(C)$need$(W) seconds, installed in $why. " ;;
+            max_execution_time) text="Nextcloud raises this limit to $(C)$need$(W) seconds itself, but $(C)php_admin_value$(W) prevents that in $why. "
         esac
         if [[ $file != /etc/php/* ]]; then
             text+="In $(C)$file$(W) it is set to $(O)$value$(W), which overrides the value of the .ini files"
@@ -1779,17 +1806,17 @@ check_nc_value_(){
             new="$directive = $need"
         else
             # php keeps its default if it cannot use the value, then the file says something else
-            if [[ -z $pool ]] && line="$(ncp_ini_value_ "$file" "$directive")" && [[ -n $line && $line != "$value" && $directive == @(memory_limit|apc.shm_size|opcache.@(memory|max|interned)_*) ]]; then
+            if [[ -z $pool ]] && line="$(ncp_ini_value_ "$file" "$directive")" && [[ -n $line && $line != "$value" && $directive == @(memory_limit|apc.shm_size|upload_max_filesize|post_max_size|max_*|opcache.@(memory|max|interned)_*) ]]; then
                 text+="It is set to $(O)$line$(W) in $(C)$file$(W), but php uses $(O)$value$(W)."
                 value="$line"
             else
-                [[ -z $pool && $directive != @(memory_limit|apc.shm_size) ]] && value="$line"
+                [[ -z $pool && $directive != @(memory_limit|apc.shm_size|upload_max_filesize|post_max_size) ]] && value="$line"
                 text+="It is set to $(O)$value$(W) in $(C)$file$(W)${pool:+, pool $(C)[$pool]$(W)}."
             fi
             # the name as it is, php_value or php_admin_value in a pool, and a comment behind the value stay
             [[ $old =~ ^([^=]*=[[:space:]]*)(\"[^\"]*\"|\'[^\']*\'|[^\;]*[^\;[:space:]])(.*)$ ]] && new="${BASH_REMATCH[1]}$need${BASH_REMATCH[3]}" || new="${old%%=*}= $need"
         fi
-        [[ $directive != @(memory_limit|apc.shm_size) || $value =~ ^-?[0-9]+[KkMmGg]?$ ]] || text+=" The unit can only be $(C)K$(W), $(C)M$(W) or $(C)G$(W)."
+        [[ $directive != @(memory_limit|apc.shm_size|upload_max_filesize|post_max_size) || $value =~ ^-?[0-9]+[KkMmGg]?$ ]] || text+=" The unit can only be $(C)K$(W), $(C)M$(W) or $(C)G$(W)."
         if [[ $directive == apc.enable_cli ]]; then
             text+=" The file also applies to all other programs that run with php$pv on the command line. Each process has its own cache, which is gone when it ends."
         elif [[ -n $pool ]]; then
@@ -1800,6 +1827,7 @@ check_nc_value_(){
             text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
         fi
         [[ $directive == apc.shm_size ]] && text+=" All applications in php-fpm or apache2 share this memory, the server needs to have that much available."
+        [[ $directive == upload_max_filesize ]] && text+=" php stores the files in its temporary directory until the upload is complete, they have to fit in there. The webserver can have a limit of its own."
         default="$YES"
         case "$directive" in
             opcache.memory_consumption)
@@ -1862,7 +1890,9 @@ ext_config_fix(){
     case $ext in
         core)
             # the version has to run a Nextcloud
-            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && check_nc_value_ "$pv" memory_limit
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time; do
+                check_nc_value_ "$pv" $val
+            done
             ;;
         redis)
             local -a sessionsavehandler found pools unset_pools no_locking
