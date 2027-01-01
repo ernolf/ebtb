@@ -405,6 +405,7 @@ if ${B[supported]}; then
             done
         fi
         check_fpm_pool_files "$OLD" "$NEW"
+        migrate_own_files "$OLD" "$NEW"
         declare -a o_c_f_a # other changed files array
         spinner C " . searching other changed files for php$OLD to be adapted into php$NEW ." &
         mapfile -t o_c_f_a< <(p_nosort $(changed_files_ other "$OLD" "$NEW"))
