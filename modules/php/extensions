@@ -125,6 +125,61 @@ loaded_exts_(){
     PHP_INI_SCAN_DIR="/etc/php/$1/$2/conf.d" ${X[php$1]} -c "/etc/php/$1/$2/php.ini" -m 2>$NUL | ${X[gawk]} '{$0 = tolower($0); sub(/^zend /, "")} /^[a-z0-9_]+$/ && !seen[$0]++'
 }
 
+# print the functions in the list $3 and what sapi $2 of php version $1 knows about each of them, tab separated, one per line:
+#   exists   the sapi has it, or the entry is not a name
+#   missing  php has it, but not in this sapi. pcntl for example is only built into the cli and cgi binaries
+#   unknown  neither php nor one of the extensions the sapi loads has it
+# Returns 1 if it is not possible to find out
+functions_state_(){
+    required_args 3 "$@"
+    local file code builtin
+    case $2 in
+        cli)     file="${X[php$1]##* }" ;;
+        fpm)     file="${X[php-fpm$1]##* }" ;;
+        cgi)     file="/usr/bin/php-cgi$1" ;;
+        apache2) file="/usr/lib/apache2/modules/libphp$1.so" ;;
+        *)       return 1
+    esac
+    [[ -f $file && -n ${X[php$1]} ]] || return 1
+    # without ini files php only has the extensions that are built in
+    builtin="$(${X[php$1]} -n -r 'echo implode(",", get_loaded_extensions());' 2>$NUL)"
+    [[ -n $builtin ]] || return 1
+    # The cli binary reads the ini files of the sapi. A single name in the binary of the sapi proves nothing: php-fpm contains
+    # "pcntl_signal_get_handler" without having pcntl. So an extension is missing if the binary does not contain most of its functions
+    code='
+        $binary = file_get_contents($argv[2]);
+        if (!$binary) exit(1);
+        $builtin = explode(",", $argv[3]);
+        $missing = array();
+        foreach (array_unique(preg_split("/[\\s,\"\\x27]+/", $argv[1], -1, PREG_SPLIT_NO_EMPTY)) as $name) {
+            $func = strtolower($name);
+            if (!preg_match("/^[a-z_][a-z0-9_]*$/", $func)) $state = "exists";
+            elseif (!function_exists($func)) {
+                if (strpos($binary, $func) !== false) $state = "exists";
+                // only a sapi has these, they cannot come with an extension
+                else $state = preg_match("/^(apache|cli|fastcgi|fpm|litespeed)_/", $func) ? "missing" : "unknown";
+            }
+            else {
+                $reflection = new ReflectionFunction($func);
+                $ext = $reflection->getExtensionName();
+                if (!in_array($ext, $builtin)) $state = "exists";
+                else {
+                    if (!isset($missing[$ext])) {
+                        $funcs = get_extension_funcs($ext);
+                        $found = 0;
+                        foreach ($funcs as $f) if (strpos($binary, $f) !== false) $found++;
+                        $missing[$ext] = $found * 2 <= count($funcs);
+                    }
+                    $state = $missing[$ext] || strpos($binary, $func) === false ? "missing" : "exists";
+                }
+            }
+            echo "$name\t$state\n";
+        }'
+    PHP_INI_SCAN_DIR="/etc/php/$1/$2/conf.d" ${X[timeout]} 20 ${X[php$1]} -c "/etc/php/$1/$2/php.ini" -d disable_functions= -d open_basedir= \
+        -d memory_limit=-1 -d auto_prepend_file= -d display_errors=0 -d display_startup_errors=0 -r "$code" -- "$3" "$file" "$builtin" 2>$NUL \
+        | ${X[gawk]} -F'\t' 'NF == 2 && $2 ~ /^(exists|missing|unknown)$/ { print; n++ } END { exit !n }'
+}
+
 # print the extensions that php version $1 loads and version $2 does not, for the sapis both have
 lost_exts_(){
     required_args 2 "$@"
