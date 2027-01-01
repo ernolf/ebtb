@@ -81,30 +81,39 @@ sysinf_php_ext_file_create(){
 }
 
 sysinf_php_apache2_vals() {
-    local pv mode apache_dir ext_file phpmodule a_user a_group
-    local -i port
+    local pv mode apache_dir ext_file phpmodule a_user a_group pid_file output=''
+    local -i port i
     local -A bool
-    pv="$1" mode="$2" apache_dir=$(${X[mktemp]} -d) port=8080 # bool[debug]=:
-    while q2 ${X[netstat]} -tulpn | ${X[grep]} -q ":$port "; do ((port++)); done
+    pv="$1" mode="$2" port=8080 # bool[debug]=:
+    # for root not below TMPDIR, this can be a directory only root can enter, but the user of apache2 has to read it
+    apache_dir=$(${X[mktemp]} -d $(${B[rt]:-_} && echo '-p /run')) || return
+    while [[ -n "$(${X[ss]} -ltnH "sport = :$port")" ]]; do ((port++)); done
     (( ${pv%.*} > 7 )) || phpmodule="php${pv%.*}_module"
     if [[ "${mode:-}" =~ default ]]; then
         ext_file="$(sysinf_php_ext_file_create $pv apache2)"
         minimalini="PHPIniDir $apache_dir"
         mv $ext_file $apache_dir/php.ini
     fi
+    # empty if the configuration of apache2 is broken
+    a_user="$(q2 ${X[apache2ctl]} -S | ${X[gawk]} -F '[" ]' '/User:/ { print $3 }')"
+    a_group="$(q2 ${X[apache2ctl]} -S | ${X[gawk]} -F '[" ]' '/Group:/ { print $3 }')"
+    : "${a_user:=www-data}" "${a_group:=www-data}"
     ${X[cat]} > $apache_dir/httpd.conf <<EOF
 ServerRoot $apache_dir
 PidFile $apache_dir/httpd.pid
-User www-data
-Group www-data
-$(${bool[debug]:-_} && echo -e "ErrorLog $apache_dir/error.log\nLogLevel debug" || echo "ErrorLog /dev/null")
+User $a_user
+Group $a_group
+# without it apache2 asks the DNS for the name of the host, which can take long
+ServerName localhost
+ErrorLog $apache_dir/error.log
+$(${bool[debug]:-_} && echo "LogLevel debug")
 LoadModule mpm_prefork_module /usr/lib/apache2/modules/mod_mpm_prefork.so
 LoadModule ${phpmodule:-php_module} /usr/lib/apache2/modules/libphp$pv.so
 LoadModule authz_core_module /usr/lib/apache2/modules/mod_authz_core.so
 LoadModule env_module /usr/lib/apache2/modules/mod_env.so
 SetHandler application/x-httpd-php
 $minimalini
-Listen $port
+Listen 127.0.0.1:$port
 <Directory $apache_dir>
     Require all granted
 </Directory>
@@ -122,8 +131,6 @@ foreach(ini_get_all() as $k => $v) {
 }
 ?>
 EOF
-    a_user="$(q2 ${X[apache2ctl]} -S | ${X[gawk]} -F '[" ]' '/User:/ { print $3 }')"
-    a_group="$(q2 ${X[apache2ctl]} -S | ${X[gawk]} -F '[" ]' '/Group:/ { print $3 }')"
     ${X[chown]} -R $a_user:$a_group $apache_dir
     if ${bool[debug]:-_}; then
         exec 3>&1 4>&2  # Save the original stdout and stderr
@@ -135,11 +142,28 @@ EOF
         exec 1>&3 2>&4  # Restore the original stdout and stderr
         exec 3>&- 4>&-  # Close the temporary file descriptors
     else
-        ${X[start-stop-daemon]} --start --background --quiet --user www-data --pidfile "$apache_dir/httpd.pid" --exec ${X[apache2]} -- -f "$apache_dir/httpd.conf"
+        # the pid is known before apache2 answers, so it can always be stopped; it needs the session of its own it gets from --background,
+        # as it stops its whole process group
+        ${X[start-stop-daemon]} --start --background --no-close --quiet --make-pidfile --pidfile "$apache_dir/pid" --exec ${X[apache2]} -- \
+            -f "$apache_dir/httpd.conf" -DFOREGROUND &>> "$apache_dir/error.log"
     fi
-    for i in {1..3}; do q0 ${X[curl]} -s "http://localhost:$port/index.php" && break; sleep 0.3; done
-    ${X[curl]} -s "http://localhost:$port/index.php" | ${X[sort]}
-    kill "$(< $apache_dir/httpd.pid)"
+    # a slow server needs some seconds
+    for (( i = 0; i < 100; i++ )); do
+        output="$(${X[curl]} -sf --noproxy '*' --max-time 20 "http://127.0.0.1:$port/index.php")" && break
+        # 7: it does not listen yet
+        (( $? == 7 )) || break
+        ${X[sleep]} 0.2
+        # it gave up
+        [[ ! -s $apache_dir/pid ]] || q0 kill -0 "$(< "$apache_dir/pid")" || break
+    done
+    if [[ -n $output ]]; then
+        ${X[sort]} <<< "$output"
+    else
+        mh "$(fn_ln) php$pv $mode: no values from the temporary apache2: $(q2 ${X[tail]} -n 3 "$apache_dir/error.log")"
+    fi
+    for pid_file in "$apache_dir"/{,httpd.}pid; do
+        [[ -s $pid_file ]] && q0 kill "$(< "$pid_file")" && break
+    done
     ${bool[debug]:-_} || cleanup "$apache_dir"
 }
 
@@ -218,6 +242,12 @@ sysinf_php_ini_local(){
 #    mapfile -t locals < <(sysinf_php_local_vals $pv $sapi err=$err)
     mapfile -t locals < <(sysinf_php_directive_vals_ local "$pv" "$sapi" "err=$err")
     for line in "${locals[@]}"; do local_map["${line%%=*}"]="${line#*=}"; done
+
+    # no values at all must not look like no deviations
+    (( ${#defaults[@]} && ${#locals[@]} )) || {
+        echo "the values of php$pv for $sapi could not be read" >> "${err:-$NUL}"
+        return 0
+    }
 
     # output directives that differ from default value
     for key in "${!local_map[@]}"; do
