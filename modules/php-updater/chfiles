@@ -97,10 +97,9 @@ own_values_(){
         /^\s*([;#[]|$)/ {next}
         {
             sub(/^\s+/, ""); sub(/\s+$/, "")
-            if (/^Environment\s*=/ || tolower($0) ~ /^[^=]*(passw|_pw|secret|token|license|key)[^=]*=/) sub(/=.*/, /^[^=]*=\s/ ? "= ***" : "=***")
             print
-        }')"
-    [[ -z $values ]] || mask_auth_ "$values" | ${X[gawk]} 'NF {printf "%s%s", sep, $0; sep = ", "}'
+        }' | mask_secrets_)"
+    [[ -z $values ]] || ${X[gawk]} 'NF {printf "%s%s", sep, $0; sep = ", "}' <<< "$values"
 }
 
 # print file $3 of php version $1 as version $2 needs it: with the paths of that version, and with $4 without the lines that load an
