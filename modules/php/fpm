@@ -272,6 +272,57 @@ canonicalize_if_(){
     fi
 }
 
+# run the php code $3 in pool $2 of php version $1 and print its output. The command line has its own OPcache and APCu, what the running
+# php-fpm holds in its memory can only be read there. The webserver is not involved. Returns 1 if the pool does not run the code
+fpm_run_(){
+    required_args 3 "$@"
+    local listen dir client out
+    local -i rc
+    [[ -n ${X[php$1]:-} ]] || return 1
+    listen="$(fpm_pool_sockets_ "$1" | ${X[gawk]} -F'\t' -v pool="$2" '$1 == pool {print $2; exit}')"
+    case "$listen" in
+                  '') return 1 ;;
+                  /*) listen="unix://$listen" ;;
+        *[!0-9]*) # the address for all addresses is none to connect to
+                  listen="${listen/#0.0.0.0:/127.0.0.1:}" listen="${listen/#\*:/127.0.0.1:}" listen="tcp://${listen/#\[::\]:/[::1]:}" ;;
+                   *) listen="tcp://127.0.0.1:$listen"
+    esac
+    client='
+        function record($type, $data) { return pack("CCnnCC", 1, $type, 1, strlen($data), 0, 0) . $data; }
+        function size($n) { return $n < 128 ? chr($n) : pack("N", $n | 0x80000000); }
+        $s = @stream_socket_client($argv[1], $errno, $error, 5);
+        if (!$s) exit(1);
+        stream_set_timeout($s, 10);
+        $params = "";
+        foreach (["GATEWAY_INTERFACE" => "CGI/1.1", "SERVER_PROTOCOL" => "HTTP/1.1", "REQUEST_METHOD" => "GET", "QUERY_STRING" => "", "SCRIPT_FILENAME" => $argv[2],
+            "DOCUMENT_ROOT" => dirname($argv[2]), "SCRIPT_NAME" => "/" . basename($argv[2]), "REQUEST_URI" => "/" . basename($argv[2])] as $k => $v)
+            $params .= size(strlen($k)) . size(strlen($v)) . $k . $v;
+        fwrite($s, record(1, pack("nCx5", 1, 0)) . record(4, $params) . record(4, "") . record(5, ""));
+        $out = "";
+        while (strlen($head = (string)stream_get_contents($s, 8)) === 8) {
+            $h = unpack("Cversion/Ctype/nid/nlength/Cpadding", $head);
+            $data = $h["length"] + $h["padding"] ? (string)stream_get_contents($s, $h["length"] + $h["padding"]) : "";
+            if ($h["type"] === 6) $out .= substr($data, 0, $h["length"]);
+            if ($h["type"] === 3) {
+                [$headers, $body] = explode("\r\n\r\n", $out, 2) + ["", ""];
+                if (preg_match("/^Status: (?!200)/mi", $headers)) exit(1);
+                echo $body;
+                exit(0);
+            }
+        }
+        exit(1);'
+    # a directory of its own: php-fpm also reads a .user.ini beside the script, in /tmp itself everybody could place one
+    dir="$(${X[mktemp]} -d -p "${D[t]}" "${M[p]}_XXXXXXXXXXXX")" || return 1
+    printf '<?php\n%s\n' "$3" > "$dir/run.php"
+    ${X[chmod]} 644 "$dir/run.php"
+    ${X[chmod]} 755 "$dir"
+    out="$(${X[timeout]} 20 ${X[php$1]} -n -r "$client" -- "$listen" "$dir/run.php" 2>$NUL < $NUL)"
+    rc=$?
+    ${X[rm]} -rf -- "$dir"
+    (( rc )) && return 1
+    printf '%s\n' "$out"
+}
+
 fpm_connections_tag(){
     require_arg $@
     local conf_file
