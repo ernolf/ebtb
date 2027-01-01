@@ -1565,7 +1565,7 @@ detect_nc_value_(){
     shift 2
     [[ $directive == apc.* ]] && ext=apcu
     # an application cannot set these (PHP_INI_SYSTEM)
-    [[ $directive == @(apc.*|opcache.@(save_comments|file_cache_only|restrict_api|memory_consumption|max_accelerated_files|interned_strings_buffer)|disable_functions) ]] && system=1
+    [[ $directive == @(apc.*|opcache.@(save_comments|file_cache_only|restrict_api|memory_consumption|max_accelerated_files|interned_strings_buffer)|disable_functions|upload_tmp_dir|sys_temp_dir) ]] && system=1
     # php reads these when it starts, before there are pools: a value in a pool is shown by ini_get, but has no effect
     [[ $directive == @(apc.*|opcache.@(file_cache_only|memory_consumption|max_accelerated_files|interned_strings_buffer)) ]] && start=1
     [[ -n $start ]] || mapfile -t pools < <(fpm_pool_values_ "$pv" "$directive")
@@ -1581,7 +1581,7 @@ detect_nc_value_(){
             [[ ${line%%$'\t'*} == "$pool" ]] && IFS=$'\t' read -r line file value <<< "$line"
         done
         # php makes an empty value of these words, in quotes they are a path
-        [[ $directive == opcache.restrict_api && -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[tail]} -n1 \
+        [[ $directive == @(opcache.restrict_api|open_basedir|upload_tmp_dir|sys_temp_dir) && -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[tail]} -n1 \
             | ${X[grep]} -Eiqs '=\s*(off|no|false|none|null)\s*(;|$)' && value=''
         # the name of the file below can be changed, without one php does not read it
         if [[ -z $system && $sapi == fpm && -z ${user_ini+x} ]]; then
@@ -1591,13 +1591,20 @@ detect_nc_value_(){
         if [[ -z $system && $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
             && [[ -n ${user_ini:-} && -f $dir/$user_ini ]] && line="$(ncp_ini_value_ "$dir/$user_ini" "$directive")" && [[ -n $line ]]; then
             # it cannot switch OPcache on again if the pool switches it off
-            [[ $directive == opcache.enable && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "$pool" "$part" "$dir" "$value"
-            file="$dir/$user_ini" value="$line" pool=''
+            [[ $directive == @(opcache.enable|open_basedir) && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "$pool" "$part" "$dir" "$value"
+            if [[ $directive == open_basedir && -z $file ]]; then
+                # it can only take directories away, the .ini files have to allow them as well
+                printf '%s\t-\t%s\t%s\t%s\n' "$dir/$user_ini" "$part" "$dir" "$line"
+            else
+                file="$dir/$user_ini" value="$line" pool=''
+            fi
         fi
         # every line of a pool disables its functions, not only the last one
         [[ $directive == disable_functions && -n $file ]] && value="$(ini_lines_ "$file" "$directive" "$pool" | ${X[gawk]} '
             { sub(/^[^=]*=\s*/, ""); if (/^["\047]/) { quote = substr($0, 1, 1); $0 = substr($0, 2); sub(quote ".*", "") } else sub(/\s*(;.*)?$/, "") }
             NF { printf "%s%s", found++ ? "," : "", $0 }')"
+        # an empty value in a pool does not override the one of the .ini files
+        [[ $directive == @(upload_tmp_dir|sys_temp_dir) && -n $file && -z $value ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "$pool" "$part" "$dir" "$value" && file=''
         # OPcache can only be switched off later, not on, and functions can only be disabled: the .ini files count in any case
         [[ $directive == @(opcache.enable|disable_functions) && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "${pool:--}" "$part" "$dir" "$value" && file=''
         if [[ -z $file ]]; then
@@ -1697,6 +1704,50 @@ opcache_size_(){
     echo "$(( size * 2 < max ? size * 2 : max ))"
 }
 
+# print the directories php version $1 may not access with the open_basedir $2, of the directories and files on stdin. Those that do not
+# exist are left out, for a file it is its directory. php itself has to decide that, $3 is the directory of the script: "." stands for it
+open_basedir_missing_(){
+    required_args 3 "$@"
+    local code
+    code='
+        chdir($argv[2]);
+        $paths = array_unique(array_filter(array_map("realpath", file("php://stdin", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES))));
+        sort($paths);
+        $dirs = [];
+        foreach ($paths as $path) $dirs[$path] = is_dir($path) ? $path : dirname($path);
+        if (ini_set("open_basedir", $argv[1]) === false) exit(1);
+        $missing = [];
+        foreach ($dirs as $path => $dir) {
+            if (@file_exists($path)) continue;
+            foreach ($missing as $parent) if (strpos("$dir/", rtrim($parent, "/") . "/") === 0) continue 2;
+            $missing[] = $dir;
+        }
+        foreach ($missing as $dir) echo $dir, "\n";'
+    ${X[timeout]} 20 ${X[php$1]} -n -d display_errors=0 -r "$code" -- "$2" "$3" 2>$NUL
+}
+
+# print the directories and files the Nextcloud in directory $3 uses in part $2 of php version $1, as in nc_php_users_, those php
+# itself needs for temporary files included
+php_nc_paths_(){
+    required_args 3 "$@"
+    local directive temp=''
+    nc_paths_ "$3"
+    for directive in upload_tmp_dir sys_temp_dir; do
+        temp="$(detect_nc_value_ "$1" $directive "$2"$'\t'"$3" | ${X[gawk]} -F'\t' '$5 {print $5}')"
+        [[ -n $temp ]] && echo "$temp"
+    done
+    [[ -z $temp && $2 == 'fpm pool '* ]] && temp="$(fpm_pool_values_ "$1" 'env[TMPDIR' | ${X[gawk]} -F'\t' -v pool="${2#fpm pool }" '$1 == pool {print $3}')"
+    echo "${temp:-/tmp}"
+}
+
+# can user $2 write into directory $3 with php version $1, for an unknown user only: does it exist
+php_writes_(){
+    required_args 3 "$@"
+    local -a as
+    [[ $2 == UNKNOWN ]] || as=(${X[sudo]} -u "$2")
+    [[ "$(${X[timeout]} 20 "${as[@]}" ${X[php$1]} -n -r 'echo is_dir($argv[1]) && is_writable($argv[1]) ? "yes" : "no";' -- "$3" 2>$NUL < $NUL)" != no ]]
+}
+
 # offer the value of directive $2 a Nextcloud needs, for everything that runs one with php version $1:
 #   memory_limit    at least 512M, lib/private/MemoryInfo.php
 #   apc.enable_cli  on, if Nextcloud uses APCu: lib/private/Memcache/APCu.php is not available for cron and occ otherwise
@@ -1716,12 +1767,14 @@ opcache_size_(){
 #                   .htaccess, it is only offered where that has no effect
 #   disable_functions
 #                   without set_time_limit, apps/settings/lib/SetupChecks/PhpDisabledFunctions.php. All other functions stay in it
+#   upload_tmp_dir  if set, php can write into it, otherwise empty: php then uses its directory for temporary files
+#   open_basedir    if set, with all directories Nextcloud and php use for it. Those already in it stay
 check_nc_value_(){
     required_args 2 "$@"
-    local pv directive need why dir line version part file pool value raw key old new text default
+    local pv directive need why dir line version user part file pool value raw key old new text default added
     local -i shown=0 bytes available
     local -a parts lines keys reload ignored nc_dirs functions
-    local -A low dirs used
+    local -A low dirs used missing users vhost
     pv="$1" directive="$2"
     case "$directive" in
           memory_limit) need=512M nc_dirs=("${NC_DIRS[@]}") ;;
@@ -1729,8 +1782,8 @@ check_nc_value_(){
           apc.shm_size) need=128M ;;
         opcache.enable|opcache.save_comments) need=1 nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.file_cache_only|output_buffering) need=0 nc_dirs=("${NC_DIRS[@]}") ;;
-        # what remains of disable_functions depends on the file
-        opcache.restrict_api|disable_functions) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
+        # what remains of disable_functions and is added to open_basedir depends on the file
+        opcache.restrict_api|disable_functions|open_basedir|upload_tmp_dir) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
         upload_max_filesize|post_max_size)
             # 16G does not fit into an integer of a 32-bit php
             [[ "$(${X[php$pv]} -n -r 'echo PHP_INT_SIZE;' 2>$NUL)" == 8 ]] || { mh "$(fn_ln) php$pv is not a 64-bit version, $directive is not checked"; return 0; }
@@ -1746,17 +1799,23 @@ check_nc_value_(){
     for dir in "${nc_dirs[@]}"; do
         mapfile -t lines < <(nc_php_users_ "$dir")
         for line in "${lines[@]}"; do
-            IFS=$'\t' read -r version line part <<< "$line"
+            IFS=$'\t' read -r version user part <<< "$line"
             case "$directive" in
                 apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
                 opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
                   apc.shm_size|opcache.*|upload_*|post_*|max_*|output_*) [[ $part != "cron and occ" ]] || continue
             esac
+            [[ $version == "$pv" ]] && users["$part"$'\t'"$dir"]="$user"
             [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
         done
     done
     (( ${#parts[@]} )) || return 0
     mapfile -t lines < <(detect_nc_value_ "$pv" "$directive" "${parts[@]}")
+    # the virtual hosts of apache2 can have a value of their own. One that allows the directory of a Nextcloud is taken for the one that serves it
+    [[ $directive == open_basedir ]] && for line in "${lines[@]}"; do
+        IFS=$'\t' read -r file pool part dir value <<< "$line"
+        [[ $file == /etc/apache2/* && ( -z $value || -z "$(open_basedir_missing_ "$pv" "$value" "$dir" <<< "$dir")" ) ]] && vhost["$dir"]+="$file"$'\n'
+    done
     for line in "${lines[@]}"; do
         IFS=$'\t' read -r file pool part dir value <<< "$line"
         mh "$(fn_ln) $dir: php$pv, $part: $directive ${value:-off}, $file"
@@ -1770,6 +1829,33 @@ check_nc_value_(){
                 if [[ $part == apache2 && $file != "$dir/.htaccess" ]] && ${X[grep]} -Eiqs "^\s*php_(value|flag)\s+[\"']?$directive\b" "$dir/.htaccess" \
                     && ! { [[ $file == /etc/apache2/* ]] && ${X[grep]} -Eiqs "^\s*php_admin_(value|flag)\s+[\"']?$directive\b" "$file"; }; then
                     mh "$(fn_ln) $dir/.htaccess overrides it"
+                    continue
+                fi
+                ;;
+            open_basedir)
+                [[ -z $value ]] && continue
+                # php does not accept these from a file of the application
+                [[ $file == "$dir/"* && ${value,,} == @(off|no|false|none|null) ]] && continue
+                if [[ $part == apache2 && -n ${vhost[$dir]:-} && $file == /etc/php/* ]]; then
+                    mh "$(fn_ln) the configuration of apache2 overrides it"
+                    continue
+                fi
+                if [[ $file == /etc/apache2/* && $'\n'"${vhost[$dir]:-}" != *$'\n'"$file"$'\n'* ]]; then
+                    mh "$(fn_ln) it does not allow $dir and belongs to another virtual host"
+                    continue
+                fi
+                line="$(php_nc_paths_ "$pv" "$part" "$dir" | open_basedir_missing_ "$pv" "$value" "$dir")"
+                [[ -z $line ]] && continue
+                mh "$(fn_ln) missing: ${line//$'\n'/ }"
+                missing["$file"$'\t'"$pool"]+="$line"$'\n'
+                ;;
+            upload_tmp_dir)
+                [[ -z $value ]] && continue
+                php_writes_ "$pv" "${users["$part"$'\t'"$dir"]:-UNKNOWN}" "$value" && continue
+                # the service can have directories of its own there, they cannot be seen from here
+                [[ $part == apache2 ]] && line=apache2 || line="php$pv-fpm"
+                if [[ $value == @(/tmp|/var/tmp)/* && "$(${X[systemctl]} show -p PrivateTmp --value "$line" 2>$NUL)" == yes ]]; then
+                    mh "$(fn_ln) $line has a /tmp of its own, $value cannot be checked"
                     continue
                 fi
                 ;;
@@ -1792,7 +1878,7 @@ check_nc_value_(){
             fi
         fi
         # a negative value is no limit
-        [[ $directive != @(opcache.@(file_cache_only|restrict_api)|output_buffering|disable_functions) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
+        [[ $directive != @(opcache.@(file_cache_only|restrict_api)|output_buffering|disable_functions|open_basedir|upload_tmp_dir) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
         key="$file"$'\t'"$pool"
         low[$key]="${raw:-$value}"
         [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
@@ -1840,9 +1926,18 @@ check_nc_value_(){
                     [[ -z $line || $line == set_time_limit ]] || need+="${need:+,}$line"
                 done
                 need="${need:-\"\"}"
+                ;;
+            upload_tmp_dir) text="This directory does not exist or php cannot write into it. php then stores uploaded files in its default directory for temporary files, and Nextcloud in $why writes warnings into its log. " ;;
+            open_basedir)
+                mapfile -t functions < <(printf '%s' "${missing[$key]}" | ${X[gawk]} '!seen[$0]++')
+                text="php can only access the directories in this list. Nextcloud in $why also needs $(listify_ C W "${functions[@]}"). "
+                added="$(IFS=:; echo "${functions[*]}")"
+                need="\"${value%:}:$added\""
         esac
         if [[ $file != /etc/php/* ]]; then
-            text+="In $(C)$file$(W) it is set to $(O)$value$(W), which overrides the value of the .ini files"
+            line="overrides the value of the .ini files"
+            [[ $directive == open_basedir && $file != /etc/apache2/* ]] && line="can only take away directories the .ini files allow"
+            text+="In $(C)$file$(W) it is set to $(O)$value$(W), which $line"
             [[ $file == /etc/apache2/* ]] && text+=" if it applies to this directory"
             bundle echo "$(ipfl; format_string "$text. Please change or remove this line $(editor_of_choice_)." 6; N)"
             continue
@@ -1868,7 +1963,7 @@ check_nc_value_(){
             text+=" The file also applies to all other programs that run with php$pv on the command line. Each process has its own cache, which is gone when it ends."
         elif [[ -n $pool ]]; then
             text+=" It applies to everything that runs in this pool."
-        elif [[ $directive == @(opcache.*|output_buffering|disable_functions) ]]; then
+        elif [[ $directive == @(opcache.*|output_buffering|disable_functions|open_basedir|upload_tmp_dir) ]]; then
             text+=" The file also applies to all other applications that use it."
         else
             text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
@@ -1887,6 +1982,8 @@ check_nc_value_(){
                 text+=" The value is in megabytes and is part of $(C)opcache.memory_consumption$(W)."
         esac
         [[ $directive == disable_functions && $need != '""' ]] && text+=" All other functions in it stay disabled."
+        [[ $directive == open_basedir ]] && text+=" All directories already in it stay."
+        [[ $directive == upload_tmp_dir ]] && text+=" With an empty value php uses its default directory. If you want to keep this one, answer $(box no) and create it so that php can write into it."
         [[ $directive == opcache.restrict_api ]] && text+=" With an empty value all of them may use these functions."
         if [[ -z $pool && ${used[$key]} == *'fpm pool'* ]] && (( ${#ignored[@]} )); then
             text+=" The value in the pool $(listify_ C W "${ignored[@]}") has no effect, php "
@@ -1904,6 +2001,7 @@ check_nc_value_(){
         line="$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) instead of $(O)$value$(N) into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
         # the list can be long
         [[ $directive == disable_functions ]] && line="$(qpf)Do you want to remove $(Y)set_time_limit$(N) from $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
+        [[ $directive == open_basedir ]] && line="$(qpf)Do you want to add $(Y)$added$(N) to $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
         if ! ask "$line" "$default"; then
             bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
             continue
@@ -1947,7 +2045,7 @@ ext_config_fix(){
     case $ext in
         core)
             # the version has to run a Nextcloud
-            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions; do
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions upload_tmp_dir open_basedir; do
                 check_nc_value_ "$pv" $val
             done
             ;;
