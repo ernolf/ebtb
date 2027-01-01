@@ -88,3 +88,218 @@ changed_files_(){
     p_sort "${files[@]}"
     return $r
 }
+
+# print the directives in the ini file or systemd drop-in on stdin, separated by ", ". They are shown and logged, so values that can be
+# secret are masked
+own_values_(){
+    local values
+    values="$(${X[gawk]} '
+        /^\s*([;#[]|$)/ {next}
+        {
+            sub(/^\s+/, ""); sub(/\s+$/, "")
+            if (/^Environment\s*=/ || tolower($0) ~ /^[^=]*(passw|_pw|secret|token|license|key)[^=]*=/) sub(/=.*/, /^[^=]*=\s/ ? "= ***" : "=***")
+            print
+        }')"
+    [[ -z $values ]] || mask_auth_ "$values" | ${X[gawk]} 'NF {printf "%s%s", sep, $0; sep = ", "}'
+}
+
+# print file $3 of php version $1 as version $2 needs it: with the paths of that version, and with $4 without the lines that load an
+# extension sapi $4 already loads. A line with a password stays as it is
+own_content_(){
+    required_args 3 "$@"
+    local loaded=''
+    [[ -n ${4:-} ]] && loaded="$(loaded_exts_ "$2" "$4" | ${X[paste]} -sd ' ')"
+    ${X[gawk]} -v old="$1" -v new="$2" -v loaded="$loaded" '
+        BEGIN { n = split(loaded, list, " "); for (i = 1; i <= n; i++) has[list[i]]; gsub(/\./, "[.]", old) }
+        /^\s*(zend_)?extension\s*=/ {
+            ext = tolower($0); sub(/^[^=]*=\s*/, "", ext); sub(/\s*(;.*)?$/, "", ext); gsub(/"|^.*\/|\.so"?$/, "", ext)
+            if (ext in has) next
+        }
+        !/auth[^=]*=/ { $0 = gensub("(php|/)" old "([^0-9]|$)", "\\1" new "\\2", "g") }
+        { print }' "$3"
+}
+
+# print what php version $1 reports when it starts with the ini files of sapi $2
+own_start_errors_(){
+    required_args 2 "$@"
+    PHP_INI_SCAN_DIR="/etc/php/$1/$2/conf.d" ${X[timeout]} 30 ${X[php$1]} -c "/etc/php/$1/$2/php.ini" -d display_errors=1 \
+        -d display_startup_errors=1 -d html_errors=0 -d log_errors=0 -r '' 2>&1 < $NUL | ${X[gawk]} 'NF' | ${X[sort]} -u
+}
+
+# print the own files of php version $1 which version $2 lacks or has with other values, one line each, separated by tabs:
+#   conf    <sapi> <file>  a real file in conf.d
+#   link    <sapi> <file>  a symlink in conf.d that does not lead to mods-available
+#   mods    <sapis> <file> a file in mods-available no package knows and which loads no extension, or opcache.ini with own values, if
+#                          OPcache is built into version $2, which therefore has no such file
+#   dropin  fpm <file>     an addition to the systemd unit of php-fpm
+own_files_(){
+    required_args 2 "$@"
+    local old new file dir sapi sapis name
+    old="$1" new="$2"
+    for dir in "/etc/php/$old/"*/conf.d; do
+        sapi="${dir%/conf.d}" sapi="${sapi##*/}"
+        [[ -d /etc/php/$new/$sapi/conf.d ]] || continue
+        for file in "$dir/"*.ini; do
+            if [[ -h $file ]]; then
+                [[ "$(${X[realpath]} -m "$file")" == "$(${X[realpath]} -m "/etc/php/$old/mods-available")"/* ]] || printf 'link\t%s\t%s\n' "$sapi" "$file"
+            elif [[ -s $file ]]; then
+                printf 'conf\t%s\t%s\n' "$sapi" "$file"
+            fi
+        done
+    done | ${X[sort]}
+    for file in "/etc/php/$old/mods-available/"*.ini; do
+        [[ -f $file ]] && name="${file##*/}" && [[ ! -e /etc/php/$new/mods-available/$name ]] || continue
+        if [[ $name == opcache.ini ]]; then
+            opcache_built_in_ "$new" && ! ncp_package_default_ "$old" "$file" || continue
+        else
+            q0 ${X[dpkg]} -S "$file" && continue
+            ${X[gawk]} -v file="$file" '$2 == file {found = 1} END {exit !found}' /var/lib/ucf/registry 2>$NUL && continue
+            ${X[grep]} -Eq '^\s*(zend_)?extension\s*=' "$file" && continue
+        fi
+        sapis=''
+        for dir in "/etc/php/$old/"*/conf.d; do
+            sapi="${dir%/conf.d}" sapi="${sapi##*/}"
+            [[ -d /etc/php/$new/$sapi/conf.d ]] || continue
+            nonullglob "$dir/[0-9][0-9]-$name" && sapis+="${sapis:+ }$sapi"
+        done
+        [[ -n $sapis ]] && printf 'mods\t%s\t%s\n' "$sapis" "$file"
+    done
+    [[ -n ${X[php-fpm$new]:-} ]] || return 0
+    for file in "/etc/systemd/system/php$old-fpm.service.d/"*.conf; do
+        [[ -s $file ]] && printf 'dropin\tfpm\t%s\n' "$file"
+    done
+    return 0
+}
+
+# create file $4 of php version $1 with the content of file $5, owner and mode as $3. $2 are the sapis it is for, $6 is its kind as
+# printed by own_files_. Returns 1 if php or php-fpm does not start with it as before, it is then removed again
+own_create_(){
+    required_args 6 "$@"
+    local pv ofile nfile kind sapi errors name dir=''
+    local -a sapis
+    local -A before
+    local -i ret=0
+    pv="$1" ofile="$3" nfile="$4" kind="$6" name="${4##*/}" name="${name%.ini}"
+    read -ra sapis <<< "$2"
+    if [[ $kind != dropin ]]; then
+        for sapi in "${sapis[@]}"; do before[$sapi]="$(own_start_errors_ "$pv" "$sapi")"; done
+    elif [[ ! -d ${nfile%/*} ]]; then
+        dir="${nfile%/*}"
+        ${X[mkdir]} -p "$dir" &> >(log_trace)
+    fi
+    if [[ $kind == link ]]; then
+        ${X[ln]} -s "$(${X[cat]} "$5")" "$nfile" &> >(log_trace)
+    else
+        # the file can hold a password, so owner and mode come first
+        > "$nfile"
+        ${X[chown]} --reference="$ofile" "$nfile" &> >(log_trace)
+        ${X[chmod]} --reference="$ofile" "$nfile" &> >(log_trace)
+        ${X[cat]} "$5" > "$nfile"
+    fi
+    if [[ $kind == mods ]]; then
+        for sapi in "${sapis[@]}"; do ${X[phpenmod]} -v "$pv" -s "$sapi" "$name" &> >(log_trace); done
+    fi
+    for sapi in "${!before[@]}"; do
+        errors="$(${X[comm]} -13 <(printf '%s\n' "${before[$sapi]}") <(own_start_errors_ "$pv" "$sapi"))"
+        [[ -z $errors ]] && continue
+        bundle echo "$(xpf; O; format_string "php$pv reports with this file for $sapi: $(mask_auth_ "$errors")" 3; N)"
+        # php starts and works with a deprecated directive or an invalid value, that is no reason to lose the other values
+        ${X[grep]} -Evq '^(PHP )?(Deprecated: |Warning: Invalid ")' <<< "$errors" || continue
+        ret=1
+        break
+    done
+    if (( ! ret )) && [[ " ${sapis[*]} " == *' fpm '* ]] && ! ncp_fpm_works_ "$pv"; then
+        ret=1
+        bundle echo "$(xpf; O; format_string "php$pv-fpm does not start with this file." 3; N)"
+    fi
+    (( ret )) || return 0
+    if [[ $kind == mods ]]; then
+        for sapi in "${sapis[@]}"; do ${X[phpdismod]} -v "$pv" -s "$sapi" "$name" &> >(log_trace); done
+    fi
+    ${X[rm]} -df -- "$nfile" ${dir:+"$dir"} &> >(log_trace)
+    [[ " ${sapis[*]} " == *' fpm '* ]] && ncp_fpm_works_ "$pv"
+    return 1
+}
+
+# offer to take over the files the admin has created for php version $1 into version $2. No package knows them, so changed_files_ does
+# not find them, and without them their values would be lost with the new version. Every file gets its own question
+migrate_own_files(){
+    required_args 2 "$@"
+    local old new line kind sapis ofile nfile target out text values
+    local -a lines
+    old="$1" new="$2"
+    cursor_ hide
+    spinner C " . searching own configuration files for php$old ." &
+    mapfile -t lines < <(own_files_ "$old" "$new")
+    kill_spinner
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r kind sapis ofile <<< "$line"
+        # migrate_ncp has already brought these into the new version
+        [[ -z ${NCP_DONE[$ofile]:-} ]] || continue
+        nfile="${ofile/$old/$new}"
+        out="$(tf)"
+        if [[ $kind == link ]]; then
+            target="$(${X[find]} "$ofile" -printf %l)" target="${target//\/$old\//\/$new\/}"
+            printf '%s\n' "$target" > "$out"
+            if [[ -e $nfile || -h $nfile ]] || ! ( cd "${nfile%/*}" && [[ -f $target ]] ); then
+                mh "$(fn_ln) $ofile -> $target: exists already or leads nowhere"
+                ${X[rm]} -f -- "$out"
+                continue
+            fi
+            text="$(C)$ofile$(N) is a symlink to $(C)$(${X[find]} "$ofile" -printf %l)$(N). php$new has no such symlink."
+        else
+            if [[ $kind == conf ]]; then own_content_ "$old" "$new" "$ofile" "$sapis"; else own_content_ "$old" "$new" "$ofile"; fi > "$out"
+            [[ $ofile == */mods-available/opcache.ini ]] && q0 ncp_opcache_fit_ "$new" "$out"
+            values="$(own_values_ < "$out")"
+            if [[ -z $values ]]; then
+                mh "$(fn_ln) $ofile: nothing to take over"
+                ${X[rm]} -f -- "$out"
+                continue
+            fi
+            if [[ -e $nfile ]]; then
+                own_existing_ "$old" "$new" "$kind" "$sapis" "$ofile" "$nfile" "$out"
+                ${X[rm]} -f -- "$out"
+                continue
+            fi
+            case $kind in
+                conf) text="$(C)$ofile$(N) does not belong to a package" ;;
+                mods) [[ $ofile == */opcache.ini ]] && text="$(C)$ofile$(N) has own values. OPcache is built into php$new, so its packages contain no such file" ||
+                      text="$(C)$ofile$(N) does not belong to a package" ;;
+              dropin) text="$(C)$ofile$(N) changes the systemd unit of php$old-fpm" ;;
+            esac
+            text+=". php$new does not have these values from it: $(Y)$values$(N)"
+        fi
+        separator
+        bundle echo "$(pf; format_string "$text" 3; N)"
+        [[ $kind == link ]] && text="as a symlink to $(C)$target$(N)" || text="with these values"
+        [[ $kind == mods ]] && text+=" and enable it for $(listify_ Y N $sapis)"
+        if ! ask "$(qpf; format_string "Do you want to create $(C)$nfile$(N) $text" 3)" "$YES"; then
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+        elif own_create_ "$new" "$sapis" "$ofile" "$nfile" "$out" "$kind"; then
+            bundle echo "$(rpf; lG)$nfile successfully created."; N
+        else
+            something_went_wrong "$nfile was removed again."
+        fi
+        ${X[rm]} -f -- "$out"
+    done
+}
+
+# the own file $5 of kind $3 for the sapis $4 is already there in the new version as $6. Only what differs from $7, the content it
+# would get, is asked for. The other arguments are the old version $1 and the new one $2
+own_existing_(){
+    required_args 7 "$@"
+    local target
+    [[ -n "$(${X[comm]} -23 <(ncp_directives_ "$7") <(ncp_directives_ "$6"))" ]] || return 0
+    if [[ $3 == dropin ]]; then
+        bundle echo "$(xpf; format_string "$(C)$6$(N) already exists with other values than $(C)$5$(N), so it is not changed." 3; N)"
+        return 0
+    fi
+    # a symlink leads to mods-available, sed -i would replace it by a copy
+    target="$(${X[realpath]} "$6")"
+    # merge_settings names the file it compares with, so the content gets the name of the own file
+    ${X[mkdir]} "$7.d" && ${X[mv]} "$7" "$7.d/${5##*/}"
+    separator
+    bundle echo "$(pf; format_string "$(C)$5$(N) does not belong to a package. For php$2 there is already $(C)$6$(N) with other values. Those you agree to are written into $(C)$target$(N)." 3; N)"
+    merge_settings "$1" "$2" "php$1-$4" "$7.d/${5##*/}" "$4" "php$2-$4" "$target"
+    ${X[rm]} -rf -- "$7.d"
+}
