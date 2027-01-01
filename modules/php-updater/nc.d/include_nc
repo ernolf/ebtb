@@ -288,6 +288,13 @@ nc_need_(){
     return 2
 }
 
+# print the directories of the Nextcloud installations that use extension $1 as a cache according to their config.php, not because an app
+# declares it. populate_nc_need_ has to be called before
+nc_cache_dirs_(){
+    required_args 1 "$@"
+    nc_need_ "$1" | ${X[gawk]} -F'\t' '$3 ~ /^memcache\./ && !seen[$2]++ {print $2}'
+}
+
 # keep the decision for or against the Nextcloud installations, an earlier one is replaced: include_nc or no_include_nc.
 # It is part of the line distrib_checked, which has to stay the third from the bottom and to end with the codename
 mark_nc_(){

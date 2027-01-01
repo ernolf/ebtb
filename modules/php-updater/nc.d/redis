@@ -84,12 +84,6 @@ nc_redis_connect_(){
         | ${X[timeout]} 20 ${X[sudo]} -u "$3" ${X[php$2]} -r "$code" 2>$NUL | ${X[grep]} -E '^(ok|none|old|error)' || printf 'error\t%s\n' "no answer"
 }
 
-# print the directories of the Nextcloud installations that use Redis according to their config.php, not because an app declares the
-# extension. Needs populate_nc_need_
-nc_redis_dirs_(){
-    nc_need_ redis | ${X[gawk]} -F'\t' '$3 ~ /^memcache\./ && !seen[$2]++ {print $2}'
-}
-
 # print session.save_handler and session.save_path for the Redis of the Nextcloud in directory $1, one "name = value" per line.
 # The second one can contain the password. The point is encoded as well, so that the password never looks like a php version
 nc_session_values_(){
@@ -381,7 +375,7 @@ check_nc_redis(){
     local -i shown
     tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
     populate_nc_need_
-    mapfile -t dirs < <(nc_redis_dirs_)
+    mapfile -t dirs < <(nc_cache_dirs_ redis)
     for dir in "${dirs[@]}"; do
         parts=() results=() shown=0
         cursor_ hide
