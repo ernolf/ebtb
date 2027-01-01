@@ -228,6 +228,9 @@ ncp_ini_value_(){
     required_args 2 "$@"
     local value
     value="$(varval "$(ini_lines_ "$1" "$2" | ${X[tail]} -n1)")"
+    value="${value#"${value%%[![:space:]]*}"}"
+    # a semicolon starts a comment, but not within quotes
+    if [[ $value =~ ^(\"[^\"]*\"|\'[^\']*\') ]]; then value="${BASH_REMATCH[1]}"; else value="${value%%;*}"; fi
     value="${value//[\"\']/}" value="${value#"${value%%[![:space:]]*}"}"
     echo "${value%"${value##*[![:space:]]}"}"
 }

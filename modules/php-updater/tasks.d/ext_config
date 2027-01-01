@@ -1511,6 +1511,181 @@ redis_session_fix_(){
     (( written ))
 }
 
+# print how many bytes php makes of the size $1: the digits at the beginning, multiplied if the last character is K, M or G
+ini_bytes_(){
+    local size
+    local -i bytes
+    size="${1,,}"
+    size="${size%"${size##*[![:space:]]}"}"
+    [[ $size =~ ^[[:space:]]*([+-]?)([0-9]+) ]] || { echo 0; return; }
+    bytes="${BASH_REMATCH[1]}$(( 10#${BASH_REMATCH[2]} ))"
+    case "${size: -1}" in
+        g) bytes=$(( bytes * 1024 ** 3 )) ;;
+        m) bytes=$(( bytes * 1024 ** 2 )) ;;
+        k) bytes=$(( bytes * 1024 ))
+    esac
+    echo "$bytes"
+}
+
+# print where directive $3 is set for sapi $2 of php version $1 and the value php gets from the ini files: <file> TAB <value>. If several files
+# set it, the last one counts. If none does, it is the php.ini, and php uses its default. Returns 1 if php does not start
+ini_value_(){
+    required_args 3 "$@"
+    local dir file from value
+    [[ -n ${X[php$1]:-} ]] || return 1
+    dir="/etc/php/$1/$2" from="/etc/php/$1/$2/php.ini"
+    for file in "$dir/conf.d/"*.ini; do
+        # a file in mods-available is linked into conf.d
+        [[ -f $file && -n "$(ini_lines_ "$file" "$3")" ]] && from="$(${X[realpath]} "$file")"
+    done
+    value="$(PHP_INI_SCAN_DIR="$dir/conf.d" ${X[timeout]} 30 ${X[php$1]} -c "$dir/php.ini" -d display_errors=0 -d display_startup_errors=0 \
+        -r 'echo "\n", ini_get($argv[1]);' -- "$3" 2>$NUL < $NUL)" || return 1
+    printf '%s\t%s\n' "$from" "${value##*$'\n'}"
+}
+
+# print the memory_limit a Nextcloud gets from php version $1. $2… are lines <part of php> TAB <directory>, as in nc_php_users_:
+# <file> TAB <pool, or "-"> TAB <part of php> TAB <directory> TAB <value>
+detect_memory_limit_(){
+    required_args 2 "$@"
+    local pv line part dir sapi pool file value
+    local -a pools
+    local -A ini
+    pv="$1"
+    shift
+    mapfile -t pools < <(fpm_pool_values_ "$pv" memory_limit)
+    for line in "$@"; do
+        IFS=$'\t' read -r part dir <<< "$line"
+        pool='' file=''
+        case "$part" in
+            "fpm pool "*) sapi=fpm pool="${part#fpm pool }" ;;
+                 apache2) sapi=apache2 ;;
+                       *) sapi=cli
+        esac
+        [[ -n $pool ]] && for line in "${pools[@]}"; do
+            [[ ${line%%$'\t'*} == "$pool" ]] && IFS=$'\t' read -r line file value <<< "$line"
+        done
+        # a file of the application overrides everything but a php_admin_value
+        if [[ $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" memory_limit "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
+            && [[ -f $dir/.user.ini ]] && line="$(ncp_ini_value_ "$dir/.user.ini" memory_limit)" && [[ -n $line ]]; then
+            file="$dir/.user.ini" value="$line" pool=''
+        fi
+        if [[ -z $file ]]; then
+            pool=''
+            [[ -n ${ini[$sapi]:-} ]] || ini[$sapi]="$(ini_value_ "$pv" "$sapi" memory_limit)" || { mh "$(fn_ln) php$pv does not start with the files of $sapi"; continue; }
+            IFS=$'\t' read -r file value <<< "${ini[$sapi]}"
+        fi
+        printf '%s\t%s\t%s\t%s\t%s\n' "$file" "${pool:--}" "$part" "$dir" "$value"
+        # the module can also get values from the configuration of apache2. Which of them apply to this directory is not known here
+        [[ $sapi == apache2 ]] && for file in "$dir/.htaccess" /etc/apache2/{conf,sites}-enabled/*.conf; do
+            [[ -f $file ]] && ${X[gawk]} -v OFS='\t' -v dir="$dir" '
+                tolower($1) ~ /^php_(admin_)?value$/ && tolower($2) == "memory_limit" { gsub(/["\047]/, "", $3); print FILENAME, "-", "apache2", dir, $3 }
+                ' "$file"
+        done
+    done
+}
+
+# Nextcloud wants a memory_limit of at least 512M, lib/private/MemoryInfo.php: offer it for everything that runs a Nextcloud with php version $1
+check_memory_limit_(){
+    require_arg "$@"
+    local pv need dir line version part file pool value key old new text
+    local -i shown=0 bytes
+    local -a parts lines keys reload
+    local -A low dirs used
+    pv="$1" need=512M
+    for dir in "${NC_DIRS[@]}"; do
+        mapfile -t lines < <(nc_php_users_ "$dir")
+        for line in "${lines[@]}"; do
+            IFS=$'\t' read -r version line part <<< "$line"
+            [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
+        done
+    done
+    (( ${#parts[@]} )) || return 0
+    mapfile -t lines < <(detect_memory_limit_ "$pv" "${parts[@]}")
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r file pool part dir value <<< "$line"
+        mh "$(fn_ln) $dir: php$pv, $part: memory_limit $value, $file"
+        bytes="$(ini_bytes_ "$value")"
+        # a negative value is no limit
+        (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
+        key="$file"$'\t'"$pool"
+        low[$key]="$value"
+        [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
+        [[ ", ${used[$key]:-}, " == *", $part, "* ]] || used[$key]+="${used[$key]:+, }$part"
+    done
+    (( ${#low[@]} )) || return 0
+    kill_spinner
+    mapfile -t keys < <(printf '%s\n' "${!low[@]}" | ${X[sort]})
+    for key in "${keys[@]}"; do
+        IFS=$'\t' read -r file pool <<< "$key"
+        [[ $pool == '-' ]] && pool=''
+        value="${low[$key]}"
+        mapfile -t lines <<< "${dirs[$key]%$'\n'}"
+        if (( ! shown )); then
+            separator
+            bundle echo "$(pf; P; format_string "$(message_ $pv should_be_fixed)" 3; N)"
+            shown=1
+        fi
+        f
+        bundle echo "   - $(O)memory_limit$(N) ($(C)php$pv$(N), ${used[$key]})"
+        text="Nextcloud needs at least $(C)$need$(W), installed in $(listify_ C W "${lines[@]}"). "
+        if [[ $file != /etc/php/* ]]; then
+            text+="In $(C)$file$(W) it is set to $(O)$value$(W), which overrides the value of the .ini files"
+            [[ $file == /etc/apache2/* ]] && text+=" if it applies to this directory"
+            bundle echo "$(ipfl; format_string "$text. Please change or remove this line $(editor_of_choice_)." 6; N)"
+            continue
+        fi
+        old="$(ini_lines_ "$file" memory_limit "$pool" | ${X[tail]} -n1)"
+        if [[ -z $old ]]; then
+            text+="It is not set, php then uses $(O)$value$(W)."
+            new="memory_limit = $need"
+        else
+            # php keeps its default if it cannot use the value, then the file says something else
+            if [[ -z $pool ]] && line="$(ncp_ini_value_ "$file" memory_limit)" && [[ -n $line && $line != "$value" ]]; then
+                text+="It is set to $(O)$line$(W) in $(C)$file$(W), but php uses $(O)$value$(W)."
+                value="$line"
+            else
+                text+="It is set to $(O)$value$(W) in $(C)$file$(W)${pool:+, pool $(C)[$pool]$(W)}."
+            fi
+            # the name as it is, php_value or php_admin_value in a pool, and a comment behind the value stay
+            [[ $old =~ ^([^=]*=[[:space:]]*)(\"[^\"]*\"|\'[^\']*\'|[^\;]*[^\;[:space:]])(.*)$ ]] && new="${BASH_REMATCH[1]}$need${BASH_REMATCH[3]}" || new="${old%%=*}= $need"
+        fi
+        [[ $value =~ ^[0-9]+[KkMmGg]?$ ]] || text+=" The unit can only be $(C)K$(W), $(C)M$(W) or $(C)G$(W)."
+        if [[ -n $pool ]]; then
+            text+=" It applies to everything that runs in this pool."
+        else
+            text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
+        fi
+        (( shown == 1 )) && text+=" The limit is the most a single request or command may use, no memory is reserved."
+        shown=2
+        bundle echo "$(ipfl; format_string "$text" 6; N)"
+        f
+        line="${new%%;*}"
+        if ! ask "$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) instead of $(O)$value$(N) into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)" "$YES"; then
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+            continue
+        fi
+        old="$(tf)"
+        ${X[cat]} "$file" > "$old"
+        # the value has to arrive, and php-fpm has to accept its files
+        if printf '%s\n' "$new" | ini_replace_ "$file" memory_limit "$pool" && { [[ ${used[$key]} != *'fpm pool'* ]] || q0 ${X[php-fpm$pv]} -t; } \
+            && detect_memory_limit_ "$pv" "${parts[@]}" | ${X[gawk]} -F'\t' -v key="$key" -v need="$need" '
+                $1 "\t" $2 == key { found = 1; if ($5 != need) exit failed = 1 } END { exit failed || !found }'; then
+            bundle echo "$(rpf; lG)memory_limit = $need successfully written in $file."; N
+            [[ ${used[$key]} == *"fpm pool"* ]] && reload+=("php$pv-fpm")
+            [[ ${used[$key]} == *apache2* ]] && reload+=(apache2)
+        else
+            ${X[cat]} "$old" > "$file"
+            something_went_wrong "$file is as it was before."
+        fi
+    done
+    (( ${#reload[@]} )) && for line in $(printf '%s\n' "${reload[@]}" | ${X[sort]} -u); do
+        ${X[systemctl]} try-reload-or-restart "$line" &> >(log_trace)
+    done
+    anykey
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
+}
+
 ext_config_fix(){
     required_args 2 "$@"
     local pv ext ext_ini xtmp itmp pattern sapi php_ini line plu be ini_string ini_string_ key val basic_infstr infstr infstr1 infstr2 infstr3 infstr4 oldstring optionblock optionblock_r optionblock_sorted optionblock_rsorted
@@ -1520,6 +1695,10 @@ ext_config_fix(){
     [[ "$ext" == "core" || -f "$ext_ini" ]] || { [ "$ext" = "opcache" ] && opcache_built_in_ "$pv"; } || return
     xtmp="$(tf)" itmp="$(tf)"
     case $ext in
+        core)
+            # the version has to run a Nextcloud
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && check_memory_limit_ "$pv"
+            ;;
         redis)
             local -a sessionsavehandler found pools unset_pools no_locking
             local -i asked=0 global=0 reload=0
