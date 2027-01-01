@@ -1917,6 +1917,8 @@ check_nc_value_(){
         # what remains of disable_functions and is added to open_basedir depends on the file
         opcache.restrict_api|disable_functions|open_basedir|upload_tmp_dir) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
         upload_max_filesize|post_max_size)
+            # of a removed version often only php-common is left
+            [[ -n ${X[php$pv]:-} ]] || return 0
             # 16G does not fit into an integer of a 32-bit php
             [[ "$(${X[php$pv]} -n -r 'echo PHP_INT_SIZE;' 2>$NUL)" == 8 ]] || { mh "$(fn_ln) php$pv is not a 64-bit version, $directive is not checked"; return 0; }
             need=16G nc_dirs=("${NC_DIRS[@]}")
