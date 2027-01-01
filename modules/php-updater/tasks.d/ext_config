@@ -1558,14 +1558,14 @@ ini_value_(){
 # <file> TAB <pool, or "-"> TAB <part of php> TAB <directory> TAB <value>
 detect_nc_value_(){
     required_args 3 "$@"
-    local pv directive ext system start line part dir sapi pool file value
+    local pv directive ext system start line part dir sapi pool file value user_ini
     local -a pools
     local -A ini
     pv="$1" directive="$2" ext='' system='' start=''
     shift 2
     [[ $directive == apc.* ]] && ext=apcu
     # an application cannot set these (PHP_INI_SYSTEM)
-    [[ $directive == @(apc.*|opcache.@(save_comments|file_cache_only|restrict_api|memory_consumption|max_accelerated_files|interned_strings_buffer)) ]] && system=1
+    [[ $directive == @(apc.*|opcache.@(save_comments|file_cache_only|restrict_api|memory_consumption|max_accelerated_files|interned_strings_buffer)|disable_functions) ]] && system=1
     # php reads these when it starts, before there are pools: a value in a pool is shown by ini_get, but has no effect
     [[ $directive == @(apc.*|opcache.@(file_cache_only|memory_consumption|max_accelerated_files|interned_strings_buffer)) ]] && start=1
     [[ -n $start ]] || mapfile -t pools < <(fpm_pool_values_ "$pv" "$directive")
@@ -1580,13 +1580,21 @@ detect_nc_value_(){
         [[ -n $pool ]] && for line in "${pools[@]}"; do
             [[ ${line%%$'\t'*} == "$pool" ]] && IFS=$'\t' read -r line file value <<< "$line"
         done
+        # the name of the file below can be changed, without one php does not read it
+        if [[ -z $system && $sapi == fpm && -z ${user_ini+x} ]]; then
+            user_ini="$(ini_value_ "$pv" fpm user_ini.filename)" && user_ini="${user_ini#*$'\t'}" || user_ini=".user.ini"
+        fi
         # a file of the application overrides everything but a php_admin_value
         if [[ -z $system && $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
-            && [[ -f $dir/.user.ini ]] && line="$(ncp_ini_value_ "$dir/.user.ini" "$directive")" && [[ -n $line ]]; then
-            file="$dir/.user.ini" value="$line" pool=''
+            && [[ -n ${user_ini:-} && -f $dir/$user_ini ]] && line="$(ncp_ini_value_ "$dir/$user_ini" "$directive")" && [[ -n $line ]]; then
+            file="$dir/$user_ini" value="$line" pool=''
         fi
-        # OPcache can only be switched off later, not on: the .ini files count in any case
-        [[ $directive == opcache.enable && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "${pool:--}" "$part" "$dir" "$value" && file=''
+        # every line of a pool disables its functions, not only the last one
+        [[ $directive == disable_functions && -n $file ]] && value="$(ini_lines_ "$file" "$directive" "$pool" | ${X[gawk]} '
+            { sub(/^[^=]*=\s*/, ""); if (/^["\047]/) { quote = substr($0, 1, 1); $0 = substr($0, 2); sub(quote ".*", "") } else sub(/\s*(;.*)?$/, "") }
+            NF { printf "%s%s", found++ ? "," : "", $0 }')"
+        # OPcache can only be switched off later, not on, and functions can only be disabled: the .ini files count in any case
+        [[ $directive == @(opcache.enable|disable_functions) && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "${pool:--}" "$part" "$dir" "$value" && file=''
         if [[ -z $file ]]; then
             pool=''
             [[ -n ${ini[$sapi]:-} ]] || ini[$sapi]="$(ini_value_ "$pv" "$sapi" "$directive" "$ext")" || { mh "$(fn_ln) php$pv does not start with the files of $sapi or does not know $directive"; continue; }
@@ -1689,11 +1697,16 @@ opcache_size_(){
 #   max_input_time  at least 3600 for the webserver, same file
 #   max_execution_time
 #                   the same, but Nextcloud sets it itself, lib/base.php. Only a php_admin_value prevents that
+#   output_buffering
+#                   off for the webserver, apps/settings/lib/SetupChecks/PhpOutputBuffering.php. Nextcloud sets it itself in .user.ini and
+#                   .htaccess, it is only offered where that has no effect
+#   disable_functions
+#                   without set_time_limit, apps/settings/lib/SetupChecks/PhpDisabledFunctions.php. All other functions stay in it
 check_nc_value_(){
     required_args 2 "$@"
     local pv directive need why dir line version part file pool value raw key old new text default
     local -i shown=0 bytes available
-    local -a parts lines keys reload ignored nc_dirs
+    local -a parts lines keys reload ignored nc_dirs functions
     local -A low dirs used
     pv="$1" directive="$2"
     case "$directive" in
@@ -1701,8 +1714,9 @@ check_nc_value_(){
         apc.enable_cli) need=1 ;;
           apc.shm_size) need=128M ;;
         opcache.enable|opcache.save_comments) need=1 nc_dirs=("${NC_DIRS[@]}") ;;
-        opcache.file_cache_only) need=0 nc_dirs=("${NC_DIRS[@]}") ;;
-        opcache.restrict_api) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
+        opcache.file_cache_only|output_buffering) need=0 nc_dirs=("${NC_DIRS[@]}") ;;
+        # what remains of disable_functions depends on the file
+        opcache.restrict_api|disable_functions) need='""' nc_dirs=("${NC_DIRS[@]}") ;;
         upload_max_filesize|post_max_size)
             # 16G does not fit into an integer of a 32-bit php
             [[ "$(${X[php$pv]} -n -r 'echo PHP_INT_SIZE;' 2>$NUL)" == 8 ]] || { mh "$(fn_ln) php$pv is not a 64-bit version, $directive is not checked"; return 0; }
@@ -1722,7 +1736,7 @@ check_nc_value_(){
             case "$directive" in
                 apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
                 opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
-                  apc.shm_size|opcache.*|upload_*|post_*|max_*) [[ $part != "cron and occ" ]] || continue
+                  apc.shm_size|opcache.*|upload_*|post_*|max_*|output_*) [[ $part != "cron and occ" ]] || continue
             esac
             [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
         done
@@ -1734,9 +1748,19 @@ check_nc_value_(){
         mh "$(fn_ln) $dir: php$pv, $part: $directive ${value:-off}, $file"
         # php makes an empty value of off, a word in quotes stays
         raw="$value"
-        [[ $directive == @(apc.enable_cli|opcache.@(enable|save_comments|file_cache_only)) ]] && case "${value,,}" in on|yes|true) value=1 ;; ''|off|no|false|none) value=0; esac
+        [[ $directive == @(apc.enable_cli|opcache.@(enable|save_comments|file_cache_only)|output_buffering) ]] && case "${value,,}" in on|yes|true) value=1 ;; ''|off|no|false|none) value=0; esac
         case "$directive" in
             opcache.file_cache_only) [[ $value == 0 ]] && continue ;;
+            output_buffering)
+                [[ $value == 0 ]] && continue
+                if [[ $part == apache2 && $file != "$dir/.htaccess" ]] && ${X[grep]} -Eiqs "^\s*php_(value|flag)\s+[\"']?$directive\b" "$dir/.htaccess" \
+                    && ! { [[ $file == /etc/apache2/* ]] && ${X[grep]} -Eiqs "^\s*php_admin_(value|flag)\s+[\"']?$directive\b" "$file"; }; then
+                    mh "$(fn_ln) $dir/.htaccess overrides it"
+                    continue
+                fi
+                ;;
+            # php only knows the names in lower case here
+            disable_functions) [[ " ${value//,/ } " == *" set_time_limit "* ]] || continue ;;
                # php compares it with the beginning of the path of the script
                opcache.restrict_api) [[ ${value,,} == @(|off|no|false|none|null) || "$dir/" == "$value"* ]] && continue
         esac
@@ -1754,7 +1778,7 @@ check_nc_value_(){
             fi
         fi
         # a negative value is no limit
-        [[ $directive != opcache.@(file_cache_only|restrict_api) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
+        [[ $directive != @(opcache.@(file_cache_only|restrict_api)|output_buffering|disable_functions) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
         key="$file"$'\t'"$pool"
         low[$key]="${raw:-$value}"
         [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
@@ -1792,7 +1816,16 @@ check_nc_value_(){
             upload_max_filesize) text="Larger files cannot be uploaded in a form. Nextcloud recommends at least $(C)$need$(W), installed in $why. " ;;
             post_max_size) text="php discards larger requests from a form, including all files in them. Nextcloud recommends at least $(C)$need$(W), installed in $why. " ;;
             max_input_time) text="php aborts a request if it takes longer to read the uploaded data. Nextcloud recommends at least $(C)$need$(W) seconds, installed in $why. " ;;
-            max_execution_time) text="Nextcloud raises this limit to $(C)$need$(W) seconds itself, but $(C)php_admin_value$(W) prevents that in $why. "
+            max_execution_time) text="Nextcloud raises this limit to $(C)$need$(W) seconds itself, but $(C)php_admin_value$(W) prevents that in $why. " ;;
+            output_buffering) text="The manual of Nextcloud requires it to be off, php can otherwise run out of memory with large files. Nextcloud normally switches it off itself in $(C).user.ini$(W) and $(C).htaccess$(W), but this does not work in $why. " ;;
+            disable_functions)
+                text="It contains $(C)set_time_limit$(W). Nextcloud in $why then cannot extend the time limit for long operations, php can abort them halfway. Apps that use this function without a check fail. "
+                IFS=' ,' read -r -a functions <<< "$value"
+                need=''
+                for line in "${functions[@]}"; do
+                    [[ -z $line || $line == set_time_limit ]] || need+="${need:+,}$line"
+                done
+                need="${need:-\"\"}"
         esac
         if [[ $file != /etc/php/* ]]; then
             text+="In $(C)$file$(W) it is set to $(O)$value$(W), which overrides the value of the .ini files"
@@ -1821,7 +1854,7 @@ check_nc_value_(){
             text+=" The file also applies to all other programs that run with php$pv on the command line. Each process has its own cache, which is gone when it ends."
         elif [[ -n $pool ]]; then
             text+=" It applies to everything that runs in this pool."
-        elif [[ $directive == opcache.* ]]; then
+        elif [[ $directive == @(opcache.*|output_buffering|disable_functions) ]]; then
             text+=" The file also applies to all other applications that use it."
         else
             text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
@@ -1839,6 +1872,7 @@ check_nc_value_(){
             opcache.interned_strings_buffer)
                 text+=" The value is in megabytes and is part of $(C)opcache.memory_consumption$(W)."
         esac
+        [[ $directive == disable_functions && $need != '""' ]] && text+=" All other functions in it stay disabled."
         [[ $directive == opcache.restrict_api ]] && text+=" With an empty value all of them may use these functions."
         if [[ -z $pool && ${used[$key]} == *'fpm pool'* ]] && (( ${#ignored[@]} )); then
             text+=" The value in the pool $(listify_ C W "${ignored[@]}") has no effect, php "
@@ -1853,7 +1887,10 @@ check_nc_value_(){
         bundle echo "$(ipfl; format_string "$text" 6; N)"
         f
         line="${new%%;*}"
-        if ! ask "$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) instead of $(O)$value$(N) into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)" "$default"; then
+        line="$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) instead of $(O)$value$(N) into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
+        # the list can be long
+        [[ $directive == disable_functions ]] && line="$(qpf)Do you want to remove $(Y)set_time_limit$(N) from $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
+        if ! ask "$line" "$default"; then
             bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
             continue
         fi
@@ -1890,7 +1927,7 @@ ext_config_fix(){
     case $ext in
         core)
             # the version has to run a Nextcloud
-            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time; do
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions; do
                 check_nc_value_ "$pv" $val
             done
             ;;
