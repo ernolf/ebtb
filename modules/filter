@@ -90,9 +90,12 @@ mask_auth_(){
 
 # mask the values of the directives on stdin that can be secret
 mask_secrets_(){
-    mask_auth_ "$(${X[gawk]} '
+    local lines
+    lines="$(${X[gawk]} '
         /^\s*Environment\s*=/ || tolower($0) ~ /^[^=]*(passw|_pw|secret|token|license|key|\.auth)[^=]*=/ {
             sub(/=.*/, /^[^=]*=\s/ ? "= ***" : "=***")
         }
         {print}')"
+    # often there is nothing to mask, but mask_auth_ needs an argument
+    [[ -z $lines ]] || mask_auth_ "$lines"
 }
