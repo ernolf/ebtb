@@ -154,7 +154,8 @@ change_sapi(){
             other=apache2 over="${active_a2_version:-$ver}"
             [[ -f /etc/php/$over/apache2/php.ini ]] || over="$ver"
             pkg="php$ver-fpm" other_pkg="libapache2-mod-php$over"
-            [[ -n $active_a2_version && -z $active_fpm_scope ]] && merge=:
+            # without any connection the php.ini of a removed module can still hold the values the server had
+            [[ -z $active_fpm_scope && ( -n $active_a2_version || $active_sapi == none ) ]] && merge=:
         else
             other=fpm over="${active_fpm_version:-$ver}"
             [[ -f /etc/php/$over/fpm/php.ini ]] || over="$ver"
@@ -186,6 +187,8 @@ change_sapi(){
         fi
         if ! pkg_installed_ "$pkg"; then
             apt_ install -y "$pkg"
+            # the checks that follow call the new binary
+            binaries_load_php
             # the package of the apache2 module switches apache2 by itself, but that comes later
             [[ $sapi == apache2 ]] && apache2_state_ restore
         fi
@@ -413,6 +416,121 @@ change_sapi(){
         done
     }
 
+    # Find out what keeps the webserver $1 (apache2 or nginx) from running php. Prints nothing if it can or if this cannot be told, otherwise:
+    #   none                                     no connection to php at all
+    #   gone TAB <version> TAB <socket> TAB <file>   the requests go to a socket of php-fpm, which is not installed,
+    #                                            version is "-" if the name of the socket does not tell it
+    httpd_php_gap_(){
+        required_args 1 "$@"
+        local use socket file version
+        local -a conffiles uses
+        if [[ $1 == apache2 ]]; then
+            populate_a2conffiles
+            conffiles=("${A2CONFFILES[@]}")
+            # php-cgi has no connection that could be recognized
+            [[ -z "$(apache2_php_module_)" ]] && ! is_sapi_true_ cgi || return 0
+        else
+            populate_ngxconffiles
+            conffiles=("${NGXCONFFILES[@]}")
+        fi
+        # the configuration cannot be read
+        (( ${#conffiles[@]} )) || return 0
+        mapfile -t uses< <(httpd_conf_scan_ "$1")
+        if (( ! ${#uses[@]} )); then
+            httpd_uses_php_ "$1" || echo none
+            return 0
+        fi
+        for use in "${uses[@]}"; do
+            # a FastCGI server on tcp can be in a container or on another host
+            [[ $use != /* || -S ${use%%$'\t'*} ]] && return 0
+        done
+        IFS=$'\t' read -r socket file _<<< "${uses[0]}"
+        if [[ $socket =~ /php([0-9]+\.[0-9]+)-fpm\.sock$ ]]; then
+            version="${BASH_REMATCH[1]}"
+        elif [[ $socket == */run/php/php-fpm.sock ]]; then
+            version="${PHP[v]}"
+        else
+            version='-'
+        fi
+        # it is installed, but does not run or listens somewhere else
+        if [[ $version == '-' ]]; then is_sapi_true_ fpm; else pkg_installed_ "php$version-fpm"; fi && return 0
+        printf 'gone\t%s\t%s\t%s\n' "$version" "$socket" "$file"
+    }
+
+    # Report an active webserver that cannot run php and offer php-fpm for it. Returns 1 if nothing has been changed.
+    sapi_missing_(){
+        local httpd gap version pv socket file text question default_answer active_a2_version active_fpm_version active_fpm_scope
+        local -i n ret=1
+        populate_httpd_ wk_active
+        for httpd in "${WK_HTTPD_ACTIVE[@]}"; do
+            gap=''
+            IFS=$'\t' read -r gap version socket file< <(httpd_php_gap_ "$httpd")
+            [[ -n $gap ]] || continue
+            mh "$(fn_ln) $httpd: $gap $version $socket"
+            default_answer="$NO" text=''
+            if tnh1_strg include_nc; then
+                populate_httpd_ nextcloud
+                [[ " ${HTTPD_NEXTCLOUD[*]} " == *" $httpd "* ]] && default_answer="$YES" text=" Nextcloud, which is served by $httpd, cannot work this way."
+            fi
+            if [[ $gap == none ]]; then
+                if [[ $httpd == nginx ]]; then
+                    # only the admin knows which server of nginx is meant for php
+                    [[ -n $text ]] || continue
+                    separator
+                    bundle echo "$(xpf; R; format_string "$(C)nginx$(R) is running without php, its configuration contains no $(B)fastcgi_pass$(R).$text The server block for Nextcloud has to be completed as described in the admin manual of Nextcloud." 3; N)"
+                    anykey
+                    continue
+                fi
+                # php-fpm of another version is better than a further package
+                version="${PHP[v]}"
+                pkg_installed_ "php$version-fpm" || for pv in $(${X[phpquery]} -V | ${X[sort]} -V); do
+                    pkg_installed_ "php$pv-fpm" && version="$pv"
+                done
+                [[ -n $text ]] || text=" If apache2 only delivers files or passes the requests on to other servers, this is as it should be."
+                separator
+                bundle echo "$(xpf; R; format_string "$(C)apache2$(R) is running without php: neither the apache2 module nor php-fpm is connected, so no php script can be executed.$text" 3; N)"
+                pkg_installed_ "php$version-fpm" && question='connect' || question="install $(B)php$version-fpm$(N) and connect"
+                if ask "$(qpf; format_string "Do you want to $question $(C)apache2$(N) to $(B)php$version-fpm$(N) for the whole server, with $(GRAYbg)mpm_event$(N) and $(C)${D[a2]}/conf-enabled/php$version-fpm.conf$(N)" 3; N)" "$default_answer"; then
+                    sapi_detect_
+                    sapi_switch_ fpm "$version" && ret=0
+                fi
+                continue
+            fi
+            separator
+            bundle echo "$(xpf; R; format_string "$(C)$httpd$(R) is running without php: it sends the requests to $(GRAYbg)$socket$(R) $(GRAY)($file)$(R), but $([[ $version == - ]] && echo php-fpm || echo "php$version-fpm") is not installed.$text" 3; N)"
+            # another version would listen on another socket
+            if [[ $version == '-' || -z "$(q2 ${X[phpquery]} -v "$version" -S)" ]]; then
+                [[ $version == '-' ]] && text="The name of the socket does not tell which php version is meant" || text="php$version is not installed"
+                bundle echo "$(ipf; format_string "$text, so the configuration of $httpd has to be changed by hand." 3; N)"
+                anykey
+                continue
+            fi
+            ask "$(qpf; format_string "Do you want to install $(B)php$version-fpm$(N), which listens on $(GRAYbg)$socket$(N)" 3; N)" "$YES" || continue
+            apt_need_update
+            if ! apt_exist "php$version-fpm"; then
+                bundle echo "$(xpf; R; format_string "The package $(B)php$version-fpm$(R) is not available. Nothing has been changed." 3; N)"
+                anykey
+                continue
+            fi
+            apt_ install -y "php$version-fpm"
+            binaries_load_php
+            ${X[systemctl]} --quiet enable php$version-fpm &> >(log_trace)
+            ${X[systemctl]} restart php$version-fpm &> >(log_trace)
+            for (( n = 0; n < 20; n++ )); do
+                [[ -S $socket ]] && break
+                ${X[sleep]} 0.5
+            done
+            if [[ -S $socket ]]; then
+                bundle echo "$(rpf; format_string "php$version-fpm now answers the requests of $httpd on $(GRAYbg)$socket$(N)." 3; N)"
+                ret=0
+            else
+                bundle echo "$(xpf; R; format_string "php$version-fpm is installed, but does not listen on $(GRAYbg)$socket$(R)." 3; N)"
+            fi
+            anykey
+        done
+        return $ret
+    }
+
     local active_sapi infostring modstring modsubstring webserver active_webserver
     local -a without_php
     cursor_ hide
@@ -522,6 +640,9 @@ change_sapi(){
         esac
         kill_spinner keep
         return 1
+    elif sapi_missing_; then
+        kill_spinner keep
+        return 0
     elif [[ $A2_MPM == @(prefork|worker) ]] && (( ${HTTPD[apache2]} > 2 )) && $(is_sapi_true_ fpm); then
         sapi_check_apache2 fpm_only
         kill_spinner keep
