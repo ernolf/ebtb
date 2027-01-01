@@ -96,7 +96,7 @@ nc_missing_exts_(){
 add_missing_exts_(){
     required_args 1 "$@"
     local pv line ext pkg sapi effects plu info
-    local -a missing disabled broken absent changed sapis exts still
+    local -a missing disabled broken absent changed sapis exts still packages
     local -A in_sapis pkg_of exts_of info_of
     pv="$1"
     cursor_ hide
@@ -167,7 +167,8 @@ add_missing_exts_(){
         fi
         [[ $effects == *update/* ]] && bundle echo "$(es3; format_string "The installation also updates: $(listify_ C N $(sed_ 's/^update\///p' "$effects"))" 3; N)"
         ask "$(qpf)Do you want to install the package $(C)$pkg$(N)" "$YES" || continue
-        apt_ install --yes "$pkg"
+        mapfile -t packages< <(without_other_php_ "$pkg")
+        apt_ install --yes "${packages[@]}"
         changed+=("${exts[@]}")
     done
 
