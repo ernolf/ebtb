@@ -30,6 +30,16 @@ no_php(){
     fi
 }
 
+# print the php versions that can run, one per line. phpquery -V also lists a version of which only parts are left, such as
+# php8.6-common and php8.6-xml after the removal of a dependency package. Without a SAPI nothing can use it
+usable_php_versions_(){
+    local pv
+    for pv in $(${X[phpquery]} -V | ${X[sort]}); do
+        [[ -n $(q2 ${X[phpquery]} -v "$pv" -S) ]] && echo "$pv"
+    done
+    return 0
+}
+
 # usage: versions_iterate <function> [keep], see kill_spinner for keep
 versions_iterate(){
     local job php_version

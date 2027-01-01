@@ -370,10 +370,19 @@ classify_packages_(){
     mapfile -t lines< <(q2 ${X[dpkg-query]} -f'${Package}\t${binary:Synopsis}\t${Depends}\t${Description}\r' -W '*php*' | ${X[gawk]} -F'\t' -v RS='\r' '
         BEGIN {IGNORECASE = 1}
         {
-            class = ""; name = $1; target = $3
-            # a dependency package without the usual description depends on the same extension of one php version
-            versioned = sub(/^php-/, "", name) && sub(/^(.*[^[:alnum:]_])?php'${PHP[vregex]}'-/, "", target)
-            if (/\<this package is a dependency package\>/ || (versioned && target == name)) class = "dependency"
+            class = ""; name = $1; versioned = 0
+            # a dependency package without the usual description depends on the same extension of one php version,
+            # the order of its dependencies is not fixed
+            if (sub(/^php-/, "", name)) {
+                n = split($3, targets, /[,|]/)
+                for (i = 1; i <= n; i++) {
+                    target = targets[i]
+                    sub(/^[[:space:]]+/, "", target)
+                    sub(/[[:space:]:(].*$/, "", target)
+                    if (sub(/^php'${PHP[vregex]}'-/, "", target) && target == name) versioned = 1
+                }
+            }
+            if (/\<this package is a dependency package\>/ || versioned) class = "dependency"
             if ($2 ~ /metapackage/) class = class " meta"
             print $1 "/" class
         }')
@@ -404,6 +413,54 @@ extension_is_(){
             done
             return 1
     esac
+}
+
+# print the given packages as arguments for apt, followed by "<package>-" for each package of a php version that neither
+# has a SAPI installed nor is asked for. Dependency packages would bring it, because their update depends on the newest version.
+# Only dependency packages may be removed for that. If it is not possible, only the given packages are printed
+without_other_php_(){
+    required_args 1 "$@"
+    local pkg effect
+    local -a effects excluded removed others found
+    local -A allowed present
+    local -i round=0
+    for pkg in $(usable_php_versions_) "$@"; do
+        [[ $pkg =~ ^(.*php)?([0-9]+\.[0-9]+) ]] && allowed[${BASH_REMATCH[2]}]=:
+    done
+    mapfile -t effects< <(apt_install_effects_ "$@")
+    for effect in "${effects[@]}"; do
+        [[ $effect == remove/* ]] && present[${effect#*/}]=:
+    done
+    while :; do
+        found=()
+        for effect in "${effects[@]}"; do
+            [[ $effect =~ ^new/(.*php([0-9]+\.[0-9]+).*)$ && -z ${allowed[${BASH_REMATCH[2]}]:-} ]] && found+=("${BASH_REMATCH[1]}-")
+        done
+        (( ${#found[@]} )) || break
+        (( round++ < 5 )) || { others=(apt); break; }
+        excluded+=("${found[@]}")
+        # without these apt can choose the next version
+        mapfile -t effects< <(apt_install_effects_ "$@" "${excluded[@]}")
+        if (( ! ${#effects[@]} )); then
+            others=(apt)
+            break
+        fi
+    done
+    if (( ${#excluded[@]} )); then
+        for effect in "${effects[@]}"; do
+            pkg="${effect#*/}"
+            [[ $effect == remove/* && -z ${present[$pkg]:-} ]] || continue
+            extension_is_ dependency "$pkg" && removed+=("$pkg") || others+=("$pkg")
+        done
+        mh "$(fn_ln) excluded: ${excluded[*]}; removed: ${removed[*]:-none}; not possible because of: ${others[*]:-none}"
+        if (( ${#others[@]} )); then
+            excluded=()
+        elif (( ${#removed[@]} )); then
+            # stdout is the list for the caller
+            bundle echo "$(ipf; format_string "Dependency packages would also install another PHP version, so they are removed: $(listify_ C N "${removed[@]}")" 3; N)" >&2
+        fi
+    fi
+    printf '%s\n' "$@" "${excluded[@]}"
 }
 
 is_sapi_true_(){

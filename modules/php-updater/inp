@@ -52,6 +52,7 @@ install_new_php(){
         [ -z "${X[needrestart]}" ] || export NEEDRESTART_SUSPEND=1
         kill_spinner
         if (( ${#packages[@]} )); then
+            mapfile -t packages< <(without_other_php_ "${packages[@]}")
             apt_ install --yes ${packages[@]}
         fi
 # TODO 3 -->
