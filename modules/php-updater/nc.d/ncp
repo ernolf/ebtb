@@ -97,7 +97,7 @@ ncp_directives_(){
 }
 
 # print the versions of php which serve the Nextcloud of NextcloudPi, one line for each: <php version> TAB <pool>.
-# If php-fpm does not run, only the name of the socket says which one it should be, the pool is then "-"
+# If php-fpm does not run and no pool has the socket, only its name says which version it should be, the pool is then "-"
 ncp_versions_(){
     local line dir version pool socket
     local -a lines

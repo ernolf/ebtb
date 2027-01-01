@@ -18,17 +18,17 @@ NC_D_REDIS_BASHLIB=:
 # print the users php runs as for the Nextcloud in directory $1, one line for each: <php version> TAB <user> TAB <part of php>
 nc_php_users_(){
     required_args 1 "$@"
-    local server dir httpd version pool user pv
+    local server dir httpd version pool socket user pv
     user="$(${X[stat]} -L -c %U "$(nc_config_dir_ "$1")/config.php" 2>$NUL)"
     printf '%s\t%s\t%s\n' "${PHP[v]}" "${user:-UNKNOWN}" "cron and occ"
     mapfile -t servers < <(fpm_nc_servers_)
     for server in "${servers[@]}"; do
-        IFS=$'\t' read -r dir httpd version pool user <<< "$server"
+        IFS=$'\t' read -r dir httpd version pool socket user <<< "$server"
         [[ $dir -ef $1 ]] || continue
         if [[ $version != '-' && $pool != '-' ]]; then
             user="$(fpm_pool_values_ "$version" user | ${X[gawk]} -F'\t' -v pool="$pool" '$1 == pool {print $3}')"
             printf '%s\t%s\t%s\n' "$version" "${user:-UNKNOWN}" "fpm pool $pool"
-        elif [[ $version == '-' && $httpd == apache2 ]]; then
+        elif [[ $socket == '-' && $httpd == apache2 ]]; then
             user="$(q2 ${X[apache2ctl]} -t -D DUMP_RUN_CFG | ${X[gawk]} -F'"' '/^User:/ {print $2}')"
             for pv in "${!SAPI_A2[@]}"; do
                 [[ ${SAPI_A2[$pv]} == a ]] && printf '%s\t%s\t%s\n' "$pv" "${user:-UNKNOWN}" apache2
