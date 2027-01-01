@@ -43,6 +43,12 @@ change_sapi(){
         local -A asked
         # not "i": separator uses a variable of this name which is not local there
         local -i nr
+        # php-fpm gets all requests, so the values for the module have no effect and do not replace those of php-fpm
+        if [[ $active_fpm_scope == server ]]; then
+            for nr in "${!findings[@]}"; do
+                [[ ${findings[nr]} =~ ^[0-9]+$'\t'(phpini|userini)$'\t' ]] && findings[nr]="${findings[nr]/$'\t'${BASH_REMATCH[1]}$'\t'/$'\t'guard$'\t'}"
+            done
+        fi
         ver="$1" ini="/etc/php/$1/fpm/php.ini"
         # both files count, because the values of the one can be migrated into the other
         for path in "$ini" "/etc/php/${active_a2_version:-$ver}/apache2/php.ini"; do
@@ -107,6 +113,8 @@ change_sapi(){
                 done
                 present="$(php_ini_get_ "$ini" "$key")"
                 text="The value for \"$(Y)$key$(N)\" is $(GRAYbg)\"${value//\"/}\"$(N) in $(C)$place$(N)"
+                # php-fpm is in use with this php.ini
+                [[ $solution == phpini && -n $active_fpm_scope ]] && default_answer="$NO"
                 [[ -n $present ]] && text+=" and $(GRAYbg)\"$present\"$(N) in $(C)$ini$(N)" || text+=" and is not set in $(C)$ini$(N)"
                 if [[ $solution == userini && -f $file ]]; then
                     present="$(php_ini_get_ "$file" "$key")"
@@ -136,19 +144,22 @@ change_sapi(){
     # Switch apache2 to the SAPI $1 (apache2 or fpm) with php $2 and remove the packages $3 of the other one, if given.
     # The order matters: whatever can be refused comes before the first change, and no package is removed before php answers through the new SAPI.
     # The checks that follow in list_installed read php.ini and conf.d of the new SAPI, so php.ini has to be merged before.
+    # It is only merged if so far $other got the requests and $sapi did not: a php.ini in use is never changed from one that is not.
     sapi_switch_(){
         required_args 2 "$@"
-        local sapi ver over other remove pkg other_pkg ini other_ini preq default_answer
+        local sapi ver over other remove pkg other_pkg ini other_ini preq default_answer merge=_
         local -a findings
         sapi="$1" ver="$2" remove="${3:-}"
         if [[ $sapi == fpm ]]; then
             other=apache2 over="${active_a2_version:-$ver}"
             [[ -f /etc/php/$over/apache2/php.ini ]] || over="$ver"
             pkg="php$ver-fpm" other_pkg="libapache2-mod-php$over"
+            [[ -n $active_a2_version && -z $active_fpm_scope ]] && merge=:
         else
             other=fpm over="${active_fpm_version:-$ver}"
             [[ -f /etc/php/$over/fpm/php.ini ]] || over="$ver"
             pkg="libapache2-mod-php$ver" other_pkg="php$over-fpm"
+            [[ $active_fpm_scope == server || ( -n $active_fpm_scope && -z $active_a2_version ) ]] && merge=:
         fi
         ini="/etc/php/$ver/$sapi/php.ini" other_ini="/etc/php/$over/$other/php.ini"
 
@@ -179,12 +190,14 @@ change_sapi(){
             [[ $sapi == apache2 ]] && apache2_state_ restore
         fi
 
-        if [[ -f $ini && -f $other_ini ]] && ! ${X[cmp]} -s "$ini" "$other_ini"; then
+        if ! ${merge}; then
+            mh "$(fn_ln) $ini is not merged: a2=$active_a2_version fpm=$active_fpm_version scope=$active_fpm_scope"
+        elif [[ -f $ini && -f $other_ini ]] && ! ${X[cmp]} -s "$ini" "$other_ini"; then
             apache2_state_ add "$ini"
             separator O
             preq="$(qpf; P; format_string "Do you want to migrate the values for the $(B)${DESCR[$other]}$(P) from the$(C) php.ini$(P) for $(Y)$other_pkg$(P) into the corresponding$(C) php.ini$(P) for $(Y)$pkg$(P)" 3)"
-            # php-fpm is already in use with its own php.ini, if its conf file is enabled (the module of php 7 comes first, though)
-            [[ $sapi == fpm && $ver != 7.* && -e ${D[a2]}/conf-enabled/php$ver-fpm.conf ]] && default_answer="$NO" || default_answer="$YES"
+            # a php.ini that differs from the one of the package has been set up by someone
+            ${X[cmp]} -s "$ini" "/usr/lib/php/$ver/php.ini-production" && default_answer="$YES" || default_answer="$NO"
             if ask "$preq" "$default_answer"; then
                 separator O
                 merge_settings "$over" "$ver" "$other_pkg" "$other_ini" "$sapi" "$pkg" "$ini"
@@ -276,7 +289,8 @@ change_sapi(){
         sapi_done_
     }
 
-    # Find out which SAPI apache2 uses, $1 = 'fpm_only' if no package of the apache2 module is installed. Sets active_sapi:
+    # Find out which SAPI apache2 uses, $1 = 'fpm_only' if no package of the apache2 module is installed.
+    # Sets active_a2_version, active_fpm_version, active_fpm_scope (server, own or empty) and active_sapi:
     #   broken        the module is enabled with an MPM it does not work with
     #   inactive      apache2 is not running
     #   both_server   the module is loaded, but php-fpm gets all requests
@@ -285,12 +299,12 @@ change_sapi(){
     #   fpm_improve   php-fpm is in use, but not with mpm_event
     #   none          no connection found
     sapi_detect_(){
-        local pv scope=''
-        active_a2_version="$(apache2_php_module_)" active_fpm_version=''
+        local pv
+        active_a2_version="$(apache2_php_module_)" active_fpm_version='' active_fpm_scope=''
         for pv in $(p_sort ${!SAPI_FPM[@]}); do
             case "$(fpm_apache2_scope_ "$pv")" in
-                server) scope=server active_fpm_version="$pv" ;;
-                   own) [[ $scope == server || $active_fpm_version == "${PHP[v]}" ]] || { scope=own active_fpm_version="$pv"; }
+                server) active_fpm_scope=server active_fpm_version="$pv" ;;
+                   own) [[ $active_fpm_scope == server || $active_fpm_version == "${PHP[v]}" ]] || { active_fpm_scope=own active_fpm_version="$pv"; }
             esac
         done
         if [[ -n $active_a2_version && $A2_MPM != prefork ]]; then
@@ -298,8 +312,8 @@ change_sapi(){
         elif (( ${HTTPD[apache2]} < 3 )); then
             active_sapi=inactive
         elif [[ -n $active_a2_version ]]; then
-            [[ -n $scope ]] && active_sapi="both_$scope" || active_sapi=a2
-        elif [[ -z $scope ]]; then
+            [[ -n $active_fpm_scope ]] && active_sapi="both_$active_fpm_scope" || active_sapi=a2
+        elif [[ -z $active_fpm_scope ]]; then
             active_sapi=none
         elif [[ $A2_MPM == event ]]; then
             active_sapi=fpm
@@ -310,7 +324,7 @@ change_sapi(){
 
     sapi_check_apache2(){
         [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
-        local allowed_keys='q12' read_prompt key a2_pkg fpm_pkg text to_fpm to_a2 leave active_a2_version active_fpm_version
+        local allowed_keys='q12' read_prompt key a2_pkg fpm_pkg text to_fpm to_a2 leave active_a2_version active_fpm_version active_fpm_scope
         sapi_detect_
         kill_spinner keep
         [[ ${1:-} == fpm_only && $active_sapi != fpm_improve ]] && return 0

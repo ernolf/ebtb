@@ -248,13 +248,29 @@ php_ini_valid_(){
     ${X[php]} -n -r 'exit((int)(parse_ini_file($argv[1]) === false));' "$1" &> >(log_trace)
 }
 
-# Restart apache2 and ask it for a small script to see whether php $2 answers through the SAPI $1 (apache2 or fpm).
-# The script is served by a virtual host of its own on a free local port, so no website and no access rule of a website is involved.
+# Is apache2 running and set up for php $2 through the SAPI $1 (apache2 or fpm)?
+php_apache2_ready_(){
+    log_trace "$@"
+    required_args 2 "$@"
+    q0 ${X[systemctl]} --quiet is-active apache2 || return 1
+    if [[ $1 == fpm ]]; then
+        [[ -z "$(apache2_php_module_)" && -e ${D[a2]}/conf-enabled/php$2-fpm.conf ]] && apache2_module proxy_fcgi &&
+            q0 ${X[systemctl]} --quiet is-active php$2-fpm
+    else
+        [[ "$(apache2_php_module_)" == "$2" ]]
+    fi
+}
+
+# Restart apache2 and see whether php $2 works through the SAPI $1 (apache2 or fpm). Returns 1 only if it certainly does not.
+# A small script is served by a virtual host of its own on a free local port, no website is asked.
+# Rules for the whole server (access rules, redirects, filters) still apply there and can refuse the request although php works.
+# So only an answer that proves a fault counts as one, and an error only if a text file beside the script is delivered.
+# Without a proof the setup itself decides.
 php_apache2_answers_(){
     log_trace "$@"
     required_args 2 "$@"
-    local name parent dir conf answer=''
-    local -i port
+    local name parent dir conf answer='' control='' verdict=none
+    local -i port status=0
     [[ $1 == fpm ]] && name=fpm-fcgi || name=apache2handler
     # /tmp is private for the service, and with open_basedir php only reads below the given paths
     parent="$(php_ini_get_ "/etc/php/$2/$1/php.ini" open_basedir)"
@@ -273,18 +289,25 @@ php_apache2_answers_(){
     dir="$(${X[mktemp]} -d -p "$parent" "${M[p]}_XXXXXXXXXX")" || return 1
     ${X[chmod]} 755 "$dir"
     echo '<?php echo "php-updater ", PHP_SAPI, " ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, "\n";' > "$dir/probe.php"
-    ${X[chmod]} 644 "$dir/probe.php"
+    echo 'php-updater control' > "$dir/probe.txt"
+    ${X[chmod]} 644 "$dir/probe.php" "$dir/probe.txt"
     ${X[cat]} > "$conf" <<EOF
 # temporary file of php-updater, can be deleted
 Listen 127.0.0.1:$port
 <VirtualHost 127.0.0.1:$port>
     ServerName localhost
     DocumentRoot "$dir"
+    ErrorLog "$dir/error.log"
     <Directory "$dir">
         AllowOverride None
     </Directory>
     <Location "/">
         Require all granted
+        <IfModule access_compat_module>
+            # an old "Deny" for the whole server is not lifted by Require
+            Order allow,deny
+            Allow from all
+        </IfModule>
     </Location>
     <IfModule security2_module>
         SecRuleEngine Off
@@ -293,14 +316,25 @@ Listen 127.0.0.1:$port
 EOF
     if ${X[apache2ctl]} configtest &> >(log_trace); then
         [[ $1 == fpm ]] && ${X[systemctl]} restart php$2-fpm &> >(log_trace)
-        ${X[systemctl]} restart apache2 &> >(log_trace) &&
-            answer="$(q2 ${X[curl]} -s --noproxy '*' --max-time 20 "http://127.0.0.1:$port/probe.php")"
+        if ${X[systemctl]} restart apache2 &> >(log_trace); then
+            control="$(q2 ${X[curl]} -s --noproxy '*' --max-time 20 "http://127.0.0.1:$port/probe.txt")"
+            answer="$(q2 ${X[curl]} -s --noproxy '*' --max-time 20 -w '\n%{http_code}' "http://127.0.0.1:$port/probe.php")"
+            status="${answer##*$'\n'}" answer="${answer%$'\n'*}"
+        fi
     fi
-    ${X[rm]} -f -- "$conf" "$dir/probe.php"
+    case $answer in
+        *"php-updater $name $2"*)               verdict=works ;;
+        # the source code, or another SAPI or version
+        *'<?php echo "php-updater'*|*"php-updater "*) verdict=fails ;;
+        *)                                      (( status >= 500 )) && [[ $control == 'php-updater control' ]] && verdict=fails
+    esac
+    [[ $verdict == works ]] || mh "$(fn_ln) $1 $2: $verdict, status $status, control: ${control:0:80}, answer: ${answer:0:200}, $(q2 ${X[tail]} -n 3 "$dir/error.log")"
+    ${X[rm]} -f -- "$conf" "$dir/probe.php" "$dir/probe.txt" "$dir/error.log"
     ${X[rmdir]} "$dir"
-    q0 ${X[systemctl]} --quiet is-active apache2 && ${X[systemctl]} reload apache2 &> >(log_trace)
-    log_trace "answer: $answer"
-    [[ $answer == *"php-updater $name $2"* ]]
+    # without the virtual host apache2 may start, even if it did not with it
+    q0 ${X[systemctl]} --quiet is-active apache2 && ${X[systemctl]} reload apache2 &> >(log_trace) || ${X[systemctl]} restart apache2 &> >(log_trace)
+    [[ $verdict == none ]] && { php_apache2_ready_ "$@" && verdict=works || verdict=fails; mh "$(fn_ln) setup: $verdict"; }
+    [[ $verdict == works ]]
 }
 
 # print the files which send requests to php-fpm (or another FastCGI server)
