@@ -30,7 +30,8 @@ fpm_configfile(){
     local -i r
     ver="$1"
     [ -n "${X[php-fpm$ver]}" ] || return 1
-    conf="$(${X[php-fpm$ver]} -t 2>&1 | ${X[grep]} -o "/[^ ':]*\.conf" | ${X[sort]} -u)"
+    # without the ini files: a wrong value in them can end php-fpm before it names its own file
+    conf="$(${X[php-fpm$ver]} -n -t 2>&1 | ${X[grep]} -o "/[^ ':]*\.conf" | ${X[sort]} -u)"
     [ -f "$conf" ] && r=0 || r=1
     printf '%s' "$conf"
     return $r
@@ -181,13 +182,47 @@ fpm_socket_match_(){
     return 1
 }
 
+# While php-fpm does not run, print which pool has the socket $1 from the configuration of a webserver: <php version> TAB <pool>.
+# More than one version can have it: an enabled service goes first, then the newest version.
+fpm_configured_pool_(){
+    require_arg "$@"
+    local socket version pool file use
+    local -a versions pools
+    socket="$1"
+    # the file does not exist now, links that lead to it can still be there
+    [[ $socket == /* ]] && socket="$(${X[realpath]} -m "$socket")"
+    mapfile -t versions< <(for version in "${!X[@]}"; do
+        [[ $version =~ ^php-fpm([0-9]+\.[0-9]+)$ && -n ${X[$version]} ]] || continue
+        version="${BASH_REMATCH[1]}"
+        q0 ${X[systemctl]} is-enabled "php$version-fpm" && echo "1 $version" || echo "0 $version"
+    done | ${X[sort]} -Vr)
+    for version in "${versions[@]#* }"; do
+        mapfile -t pools< <(fpm_pool_values_ "$version" listen)
+        for pool in "${pools[@]}"; do
+            IFS=$'\t' read -r pool file use<<< "$pool"
+            if [[ $use == /* ]]; then
+                # Debian removes this link when php-fpm stops, it leads to the socket in www.conf
+                [[ $socket == /run/php/php-fpm.sock && $file == */www.conf || "$(${X[realpath]} -m "$use")" == "$socket" ]] || continue
+            else
+                # only a port means all addresses
+                [[ $use == *[!0-9]* ]] || use="*:$use"
+                fpm_socket_match_ "$use" "$socket" || fpm_socket_match_ "$socket" "$use" || continue
+            fi
+            printf '%s\t%s\n' "$version" "$pool"
+            return 0
+        done
+    done
+    return 1
+}
+
 # List who serves the Nextcloud directories, one line for each server and socket, "-" where something is missing:
-# <directory> TAB <webserver> TAB <php version> TAB <pool> TAB <socket> TAB <server name>
-# Without a php version php-fpm does not listen on the socket, without a socket php does not go to php-fpm at all.
+# <directory> TAB <webserver> TAB <php version> TAB <pool> TAB <socket> TAB <server name> TAB <"up" or "down">
+# With "down" nothing listens on the socket, version and pool then come from the configuration of php-fpm.
+# Without a socket php does not go to php-fpm at all.
 fpm_nc_servers_(){
     local httpd use dir server socket listen version pool
     local -a listening uses pools
-    local -A versions names
+    local -A versions names states
     populate_httpd_ nc-dir
     (( ${#HTTPD_NC_DIR[@]} )) || return 0
     mapfile -t listening< <(fpm_sockets all)
@@ -195,10 +230,10 @@ fpm_nc_servers_(){
         mapfile -t uses< <(httpd_conf_scan_ "$httpd" "${HTTPD_NC_DIR[@]}")
         for use in "${uses[@]}"; do
             IFS=$'\t' read -r dir server socket<<< "$use"
-            [[ $socket == '-' || -n ${versions[$socket]} ]] || for listen in "${listening[@]}"; do
+            [[ $socket == '-' || -n ${states[$socket]} ]] || for listen in "${listening[@]}"; do
                 fpm_socket_match_ "${listen#*$'\t'}" "$socket" || continue
                 version="${listen%%$'\t'*}" listen="${listen#*$'\t'}"
-                versions[$socket]="$version"
+                versions[$socket]="$version" states[$socket]=up
                 mapfile -t pools< <(fpm_pool_sockets_ "$version")
                 for pool in "${pools[@]}"; do
                     use="${pool#*$'\t'}"
@@ -208,7 +243,11 @@ fpm_nc_servers_(){
                 done
                 break
             done
-            printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$httpd" "${versions[$socket]:--}" "${names[$socket]:--}" "$socket" "$server"
+            if [[ $socket != '-' && -z ${states[$socket]} ]]; then
+                states[$socket]=down
+                IFS=$'\t' read -r version pool< <(fpm_configured_pool_ "$socket") && versions[$socket]="$version" names[$socket]="$pool"
+            fi
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$dir" "$httpd" "${versions[$socket]:--}" "${names[$socket]:--}" "$socket" "$server" "${states[$socket]:--}"
         done
     done
 }

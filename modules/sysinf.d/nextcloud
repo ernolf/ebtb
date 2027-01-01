@@ -40,7 +40,7 @@ sysinf_nextcloud(){
     mapfile -t fpm_servers< <(fpm_nc_servers_)
     # without the server names
     mapfile -t servers< <(p_nosort "${fpm_servers[@]}" | ${X[gawk]} -F '\t' 'NF {
-        print $1 ": " $2 ", " ($5 == "-" ? "not connected to php-fpm" : $3 == "-" ? "nothing listens on " $5 : "php" $3 "-fpm, pool " $4 ", " $5)
+        print $1 ": " $2 ", " ($5 == "-" ? "not connected to php-fpm" : ($3 == "-" ? "" : "php" $3 "-fpm, pool " $4 ", ") ($7 == "down" ? "nothing listens on " : "") $5)
     }' | ${X[sort]} -u)
     if (( ${#servers[@]} )); then
         SYSINF+=("title nextcloud directories with webserver and php-fpm pool:")

@@ -1580,6 +1580,9 @@ detect_nc_value_(){
         [[ -n $pool ]] && for line in "${pools[@]}"; do
             [[ ${line%%$'\t'*} == "$pool" ]] && IFS=$'\t' read -r line file value <<< "$line"
         done
+        # php makes an empty value of these words, in quotes they are a path
+        [[ $directive == opcache.restrict_api && -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[tail]} -n1 \
+            | ${X[grep]} -Eiqs '=\s*(off|no|false|none|null)\s*(;|$)' && value=''
         # the name of the file below can be changed, without one php does not read it
         if [[ -z $system && $sapi == fpm && -z ${user_ini+x} ]]; then
             user_ini="$(ini_value_ "$pv" fpm user_ini.filename)" && user_ini="${user_ini#*$'\t'}" || user_ini=".user.ini"
@@ -1587,6 +1590,8 @@ detect_nc_value_(){
         # a file of the application overrides everything but a php_admin_value
         if [[ -z $system && $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
             && [[ -n ${user_ini:-} && -f $dir/$user_ini ]] && line="$(ncp_ini_value_ "$dir/$user_ini" "$directive")" && [[ -n $line ]]; then
+            # it cannot switch OPcache on again if the pool switches it off
+            [[ $directive == opcache.enable && -n $file ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$file" "$pool" "$part" "$dir" "$value"
             file="$dir/$user_ini" value="$line" pool=''
         fi
         # every line of a pool disables its functions, not only the last one
@@ -1605,7 +1610,16 @@ detect_nc_value_(){
         [[ -z $start && $sapi == apache2 ]] && for file in "$dir/.htaccess" /etc/apache2/{conf,sites}-enabled/*.conf; do
             [[ -n $system && $file == "$dir/.htaccess" ]] && continue
             [[ -f $file ]] && ${X[gawk]} -v OFS='\t' -v dir="$dir" -v directive="$directive" '
-                tolower($1) ~ /^php_(admin_)?(value|flag)$/ && tolower($2) == directive { gsub(/["\047]/, "", $3); print FILENAME, "-", "apache2", dir, $3 }
+                tolower($1) ~ /^php_(admin_)?(value|flag)$/ && NF > 2 {
+                    name = $2
+                    gsub(/["\047]/, "", name)
+                    if (tolower(name) != directive) next
+                    value = $0
+                    sub(/^\s*\S+\s+\S+\s+/, "", value)
+                    if (value ~ /^["\047]/) { quote = substr(value, 1, 1); value = substr(value, 2); sub(quote ".*", "", value) } else sub(/\s.*/, "", value)
+                    # the only word apache2 makes an empty value of
+                    print FILENAME, "-", "apache2", dir, tolower(value) == "none" ? "" : value
+                }
                 ' "$file"
         done
     done
@@ -1762,7 +1776,7 @@ check_nc_value_(){
             # php only knows the names in lower case here
             disable_functions) [[ " ${value//,/ } " == *" set_time_limit "* ]] || continue ;;
                # php compares it with the beginning of the path of the script
-               opcache.restrict_api) [[ ${value,,} == @(|off|no|false|none|null) || "$dir/" == "$value"* ]] && continue
+               opcache.restrict_api) [[ -z $value || "$dir/" == "$value"* ]] && continue
         esac
         # php only reads the digits of these
         [[ $directive == opcache.@(memory|max|interned)_* ]] && bytes="$(ini_bytes_ "${value%%[!0-9]*}")" || bytes="$(ini_bytes_ "$value")"
@@ -1909,7 +1923,13 @@ check_nc_value_(){
         fi
     done
     (( ${#reload[@]} )) && for line in $(printf '%s\n' "${reload[@]}" | ${X[sort]} -u); do
-        ${X[systemctl]} try-reload-or-restart "$line" &> >(log_trace)
+        # the wrong value can have prevented the start, a service the admin has stopped stays stopped
+        if q0 ${X[systemctl]} is-failed "$line"; then
+            ${X[systemctl]} reset-failed "$line" &> >(log_trace)
+            ${X[systemctl]} restart "$line" &> >(log_trace) && { bundle echo "$(rpf; lG)$line runs again."; N; } || something_went_wrong "$line still does not start."
+        else
+            ${X[systemctl]} try-reload-or-restart "$line" &> >(log_trace)
+        fi
     done
     anykey
     cursor_ hide
