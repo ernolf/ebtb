@@ -1321,7 +1321,7 @@ redis_session_fix_(){
     local -A served pool_file pool_user works
     pv="$1" ini="$2" names="session.save_handler session.save_path"
     populate_nc_need_
-    mapfile -t dirs < <(nc_redis_dirs_)
+    mapfile -t dirs < <(nc_cache_dirs_ redis)
     (( ${#dirs[@]} )) || return 1
     # everyone who runs php for a Nextcloud has to be able to read redis.ini, whatever version is used now
     for dir in "${NC_DIRS[@]}"; do
@@ -1528,31 +1528,38 @@ ini_bytes_(){
 }
 
 # print where directive $3 is set for sapi $2 of php version $1 and the value php gets from the ini files: <file> TAB <value>. If several files
-# set it, the last one counts. If none does, it is the php.ini, and php uses its default. Returns 1 if php does not start
+# set it, the last one counts. If none does, it is the php.ini, or for a directive of extension $4 the file that loads it, and php uses its
+# default. Returns 1 if php does not start or does not know the directive, because the extension is not loaded
 ini_value_(){
     required_args 3 "$@"
     local dir file from value
     [[ -n ${X[php$1]:-} ]] || return 1
     dir="/etc/php/$1/$2" from="/etc/php/$1/$2/php.ini"
+    [[ -n ${4:-} && -z "$(ini_lines_ "$from" "$3" 2>$NUL)" ]] && for file in "$dir/conf.d/"*.ini; do
+        [[ -f $file ]] && ${X[grep]} -Eqs "^\s*(zend_)?extension\s*=[^;]*\b$4\b" "$file" && from="$(${X[realpath]} "$file")"
+    done
     for file in "$dir/conf.d/"*.ini; do
         # a file in mods-available is linked into conf.d
         [[ -f $file && -n "$(ini_lines_ "$file" "$3")" ]] && from="$(${X[realpath]} "$file")"
     done
     value="$(PHP_INI_SCAN_DIR="$dir/conf.d" ${X[timeout]} 30 ${X[php$1]} -c "$dir/php.ini" -d display_errors=0 -d display_startup_errors=0 \
-        -r 'echo "\n", ini_get($argv[1]);' -- "$3" 2>$NUL < $NUL)" || return 1
+        -r '$v = ini_get($argv[1]); echo "\n", $v; exit($v === false ? 1 : 0);' -- "$3" 2>$NUL < $NUL)" || return 1
     printf '%s\t%s\n' "$from" "${value##*$'\n'}"
 }
 
-# print the memory_limit a Nextcloud gets from php version $1. $2… are lines <part of php> TAB <directory>, as in nc_php_users_:
+# print the value of directive $2 a Nextcloud gets from php version $1. $3… are lines <part of php> TAB <directory>, as in nc_php_users_:
 # <file> TAB <pool, or "-"> TAB <part of php> TAB <directory> TAB <value>
-detect_memory_limit_(){
-    required_args 2 "$@"
-    local pv line part dir sapi pool file value
+detect_nc_value_(){
+    required_args 3 "$@"
+    local pv directive ext line part dir sapi pool file value
     local -a pools
     local -A ini
-    pv="$1"
-    shift
-    mapfile -t pools < <(fpm_pool_values_ "$pv" memory_limit)
+    pv="$1" directive="$2" ext=''
+    shift 2
+    # php reserves the memory of APCu when it starts, before there are pools: a value in a pool is shown by ini_get, but has no effect.
+    # An application cannot set it at all
+    [[ $directive == apc.* ]] && ext=apcu
+    [[ -n $ext ]] || mapfile -t pools < <(fpm_pool_values_ "$pv" "$directive")
     for line in "$@"; do
         IFS=$'\t' read -r part dir <<< "$line"
         pool='' file=''
@@ -1565,46 +1572,67 @@ detect_memory_limit_(){
             [[ ${line%%$'\t'*} == "$pool" ]] && IFS=$'\t' read -r line file value <<< "$line"
         done
         # a file of the application overrides everything but a php_admin_value
-        if [[ $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" memory_limit "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
-            && [[ -f $dir/.user.ini ]] && line="$(ncp_ini_value_ "$dir/.user.ini" memory_limit)" && [[ -n $line ]]; then
+        if [[ -z $ext && $sapi == fpm ]] && ! { [[ -n $file ]] && ini_lines_ "$file" "$directive" "$pool" | ${X[grep]} -qs '^\s*php_admin_'; } \
+            && [[ -f $dir/.user.ini ]] && line="$(ncp_ini_value_ "$dir/.user.ini" "$directive")" && [[ -n $line ]]; then
             file="$dir/.user.ini" value="$line" pool=''
         fi
         if [[ -z $file ]]; then
             pool=''
-            [[ -n ${ini[$sapi]:-} ]] || ini[$sapi]="$(ini_value_ "$pv" "$sapi" memory_limit)" || { mh "$(fn_ln) php$pv does not start with the files of $sapi"; continue; }
+            [[ -n ${ini[$sapi]:-} ]] || ini[$sapi]="$(ini_value_ "$pv" "$sapi" "$directive" "$ext")" || { mh "$(fn_ln) php$pv does not start with the files of $sapi or does not know $directive"; continue; }
             IFS=$'\t' read -r file value <<< "${ini[$sapi]}"
         fi
         printf '%s\t%s\t%s\t%s\t%s\n' "$file" "${pool:--}" "$part" "$dir" "$value"
         # the module can also get values from the configuration of apache2. Which of them apply to this directory is not known here
-        [[ $sapi == apache2 ]] && for file in "$dir/.htaccess" /etc/apache2/{conf,sites}-enabled/*.conf; do
-            [[ -f $file ]] && ${X[gawk]} -v OFS='\t' -v dir="$dir" '
-                tolower($1) ~ /^php_(admin_)?value$/ && tolower($2) == "memory_limit" { gsub(/["\047]/, "", $3); print FILENAME, "-", "apache2", dir, $3 }
+        [[ -z $ext && $sapi == apache2 ]] && for file in "$dir/.htaccess" /etc/apache2/{conf,sites}-enabled/*.conf; do
+            [[ -f $file ]] && ${X[gawk]} -v OFS='\t' -v dir="$dir" -v directive="$directive" '
+                tolower($1) ~ /^php_(admin_)?value$/ && tolower($2) == directive { gsub(/["\047]/, "", $3); print FILENAME, "-", "apache2", dir, $3 }
                 ' "$file"
         done
     done
 }
 
-# Nextcloud wants a memory_limit of at least 512M, lib/private/MemoryInfo.php: offer it for everything that runs a Nextcloud with php version $1
-check_memory_limit_(){
-    require_arg "$@"
-    local pv need dir line version part file pool value key old new text
+# offer the value of directive $2 a Nextcloud needs, for everything that runs one with php version $1:
+#   memory_limit    at least 512M, lib/private/MemoryInfo.php
+#   apc.enable_cli  on, if Nextcloud uses APCu: lib/private/Memcache/APCu.php is not available for cron and occ otherwise
+#   apc.shm_size    at least 128M for the webserver, if Nextcloud uses APCu: the manual recommends it to start with. On the command line
+#                   each process has its own cache, which starts empty
+check_nc_value_(){
+    required_args 2 "$@"
+    local pv directive need why dir line version part file pool value key old new text
     local -i shown=0 bytes
-    local -a parts lines keys reload
+    local -a parts lines keys reload ignored nc_dirs
     local -A low dirs used
-    pv="$1" need=512M
-    for dir in "${NC_DIRS[@]}"; do
+    pv="$1" directive="$2"
+    case "$directive" in
+          memory_limit) need=512M nc_dirs=("${NC_DIRS[@]}") ;;
+        apc.enable_cli) need=1 ;;
+          apc.shm_size) need=128M
+    esac
+    if [[ $directive == apc.* ]]; then
+        populate_nc_need_
+        mapfile -t nc_dirs < <(nc_cache_dirs_ apcu)
+    fi
+    for dir in "${nc_dirs[@]}"; do
         mapfile -t lines < <(nc_php_users_ "$dir")
         for line in "${lines[@]}"; do
             IFS=$'\t' read -r version line part <<< "$line"
+            case "$directive" in
+                apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
+                  apc.shm_size) [[ $part != "cron and occ" ]] || continue
+            esac
             [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
         done
     done
     (( ${#parts[@]} )) || return 0
-    mapfile -t lines < <(detect_memory_limit_ "$pv" "${parts[@]}")
+    mapfile -t lines < <(detect_nc_value_ "$pv" "$directive" "${parts[@]}")
     for line in "${lines[@]}"; do
         IFS=$'\t' read -r file pool part dir value <<< "$line"
-        mh "$(fn_ln) $dir: php$pv, $part: memory_limit $value, $file"
+        mh "$(fn_ln) $dir: php$pv, $part: $directive ${value:-off}, $file"
+        # php makes an empty value of off, a word in quotes stays
+        [[ $directive == apc.enable_cli ]] && case "${value,,}" in on|yes|true) value=1 ;; '') value=0; esac
         bytes="$(ini_bytes_ "$value")"
+        # APCu reads a size below 1M as a number of megabytes
+        [[ $directive == apc.shm_size ]] && (( bytes > 0 && bytes < 1024 ** 2 )) && bytes=$(( bytes * 1024 ** 2 ))
         # a negative value is no limit
         (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
         key="$file"$'\t'"$pool"
@@ -1614,6 +1642,7 @@ check_memory_limit_(){
     done
     (( ${#low[@]} )) || return 0
     kill_spinner
+    [[ $directive == apc.shm_size ]] && mapfile -t ignored < <(fpm_pool_values_ "$pv" "$directive" | ${X[gawk]} -F'\t' '{print "[" $1 "]"}')
     mapfile -t keys < <(printf '%s\n' "${!low[@]}" | ${X[sort]})
     for key in "${keys[@]}"; do
         IFS=$'\t' read -r file pool <<< "$key"
@@ -1626,36 +1655,46 @@ check_memory_limit_(){
             shown=1
         fi
         f
-        bundle echo "   - $(O)memory_limit$(N) ($(C)php$pv$(N), ${used[$key]})"
-        text="Nextcloud needs at least $(C)$need$(W), installed in $(listify_ C W "${lines[@]}"). "
+        bundle echo "   - $(O)$directive$(N) ($(C)php$pv$(N), ${used[$key]})"
+        why="$(listify_ C W "${lines[@]}")"
+        case "$directive" in
+              memory_limit) text="Nextcloud needs at least $(C)$need$(W), installed in $why. " ;;
+            apc.enable_cli) text="Nextcloud in $why uses APCu as cache. On the command line APCu is off by default, cron and occ then run without this cache. " ;;
+              apc.shm_size) text="Nextcloud in $why uses APCu as cache. The manual of Nextcloud recommends $(C)$need$(W) to start with, a smaller cache can run full. "
+        esac
         if [[ $file != /etc/php/* ]]; then
             text+="In $(C)$file$(W) it is set to $(O)$value$(W), which overrides the value of the .ini files"
             [[ $file == /etc/apache2/* ]] && text+=" if it applies to this directory"
             bundle echo "$(ipfl; format_string "$text. Please change or remove this line $(editor_of_choice_)." 6; N)"
             continue
         fi
-        old="$(ini_lines_ "$file" memory_limit "$pool" | ${X[tail]} -n1)"
+        old="$(ini_lines_ "$file" "$directive" "$pool" | ${X[tail]} -n1)"
         if [[ -z $old ]]; then
             text+="It is not set, php then uses $(O)$value$(W)."
-            new="memory_limit = $need"
+            new="$directive = $need"
         else
             # php keeps its default if it cannot use the value, then the file says something else
-            if [[ -z $pool ]] && line="$(ncp_ini_value_ "$file" memory_limit)" && [[ -n $line && $line != "$value" ]]; then
+            if [[ -z $pool ]] && line="$(ncp_ini_value_ "$file" "$directive")" && [[ -n $line && $line != "$value" && $directive != apc.enable_cli ]]; then
                 text+="It is set to $(O)$line$(W) in $(C)$file$(W), but php uses $(O)$value$(W)."
                 value="$line"
             else
+                [[ $directive == apc.enable_cli ]] && value="$line"
                 text+="It is set to $(O)$value$(W) in $(C)$file$(W)${pool:+, pool $(C)[$pool]$(W)}."
             fi
             # the name as it is, php_value or php_admin_value in a pool, and a comment behind the value stay
             [[ $old =~ ^([^=]*=[[:space:]]*)(\"[^\"]*\"|\'[^\']*\'|[^\;]*[^\;[:space:]])(.*)$ ]] && new="${BASH_REMATCH[1]}$need${BASH_REMATCH[3]}" || new="${old%%=*}= $need"
         fi
-        [[ $value =~ ^[0-9]+[KkMmGg]?$ ]] || text+=" The unit can only be $(C)K$(W), $(C)M$(W) or $(C)G$(W)."
-        if [[ -n $pool ]]; then
+        [[ $directive == apc.enable_cli || $value =~ ^-?[0-9]+[KkMmGg]?$ ]] || text+=" The unit can only be $(C)K$(W), $(C)M$(W) or $(C)G$(W)."
+        if [[ $directive == apc.enable_cli ]]; then
+            text+=" The file also applies to all other programs that run with php$pv on the command line. Each process has its own cache, which is gone when it ends."
+        elif [[ -n $pool ]]; then
             text+=" It applies to everything that runs in this pool."
         else
             text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
         fi
-        (( shown == 1 )) && text+=" The limit is the most a single request or command may use, no memory is reserved."
+        [[ $directive == apc.shm_size ]] && text+=" All applications in php-fpm or apache2 share this memory, the server needs to have that much available."
+        [[ ${used[$key]} == *'fpm pool'* ]] && (( ${#ignored[@]} )) && text+=" The value in the pool $(listify_ C W "${ignored[@]}") has no effect, php reserves the memory before it starts the pools."
+        [[ $directive == memory_limit ]] && (( shown == 1 )) && text+=" The limit is the most a single request or command may use, no memory is reserved."
         shown=2
         bundle echo "$(ipfl; format_string "$text" 6; N)"
         f
@@ -1667,10 +1706,10 @@ check_memory_limit_(){
         old="$(tf)"
         ${X[cat]} "$file" > "$old"
         # the value has to arrive, and php-fpm has to accept its files
-        if printf '%s\n' "$new" | ini_replace_ "$file" memory_limit "$pool" && { [[ ${used[$key]} != *'fpm pool'* ]] || q0 ${X[php-fpm$pv]} -t; } \
-            && detect_memory_limit_ "$pv" "${parts[@]}" | ${X[gawk]} -F'\t' -v key="$key" -v need="$need" '
+        if printf '%s\n' "$new" | ini_replace_ "$file" "$directive" "$pool" && { [[ ${used[$key]} != *'fpm pool'* ]] || q0 ${X[php-fpm$pv]} -t; } \
+            && detect_nc_value_ "$pv" "$directive" "${parts[@]}" | ${X[gawk]} -F'\t' -v key="$key" -v need="$need" '
                 $1 "\t" $2 == key { found = 1; if ($5 != need) exit failed = 1 } END { exit failed || !found }'; then
-            bundle echo "$(rpf; lG)memory_limit = $need successfully written in $file."; N
+            bundle echo "$(rpf; lG)$directive = $need successfully written in $file."; N
             [[ ${used[$key]} == *"fpm pool"* ]] && reload+=("php$pv-fpm")
             [[ ${used[$key]} == *apache2* ]] && reload+=(apache2)
         else
@@ -1697,7 +1736,7 @@ ext_config_fix(){
     case $ext in
         core)
             # the version has to run a Nextcloud
-            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && check_memory_limit_ "$pv"
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && check_nc_value_ "$pv" memory_limit
             ;;
         redis)
             local -a sessionsavehandler found pools unset_pools no_locking
@@ -1818,8 +1857,7 @@ ext_config_fix(){
                     php_inis+=("/etc/php/$pv/$sapi/php.ini")
                 fi
             done
-            [ -f "${php_inis[0]}" ] || return
-            mapfile -t inifiles1_< <(${X[grep]} -Eslix "$pattern" ${php_inis[@]})
+            [ -f "${php_inis[0]}" ] && mapfile -t inifiles1_< <(${X[grep]} -Eslix "$pattern" ${php_inis[@]})
             if (( ${#inifiles1_[@]} )); then
                 line=$(${X[grep]} -Eix "$pattern" ${inifiles1_[0]})
                 if (( ${#inifiles1_[@]} == 1 )); then
@@ -1864,6 +1902,10 @@ ext_config_fix(){
                 anykey
                 cursor_ hide
                 spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
+            fi
+            if tnh1_strg include_nc && (( ${#NC_DIRS[@]} )); then
+                check_nc_value_ "$pv" apc.enable_cli
+                check_nc_value_ "$pv" apc.shm_size
             fi
             ;;
         opcache)
