@@ -81,3 +81,18 @@ PERLSCRIPT
 filter_(){
     ${X[cat]} | ${X[ansifilter]} | filter_utf
 }
+
+# print the value $1 of session.save_path without the password
+mask_auth_(){
+    required_args 1 "$@"
+    ${X[gawk]} '{print gensub(/([?&]auth[^=&]*=)[^&"]*/, "\\1***", "g")}' <<< "$1"
+}
+
+# mask the values of the directives on stdin that can be secret
+mask_secrets_(){
+    mask_auth_ "$(${X[gawk]} '
+        /^\s*Environment\s*=/ || tolower($0) ~ /^[^=]*(passw|_pw|secret|token|license|key|\.auth)[^=]*=/ {
+            sub(/=.*/, /^[^=]*=\s/ ? "= ***" : "=***")
+        }
+        {print}')"
+}

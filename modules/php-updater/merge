@@ -213,12 +213,6 @@ has_auth_(){
     [[ ${1:-} =~ [?\&]auth[^=\&]*=[^\&\"] ]]
 }
 
-# print the value $1 of session.save_path without the password
-mask_auth_(){
-    required_args 1 "$@"
-    ${X[gawk]} '{print gensub(/([?&]auth[^=&]*=)[^&"]*/, "\\1***", "g")}' <<< "$1"
-}
-
 # print the active lines of the directives $2, separated by spaces, in file $1: an ini file, or with $3 the section of the pool $3
 ini_lines_(){
     required_args 2 "$@"

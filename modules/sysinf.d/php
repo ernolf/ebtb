@@ -10,6 +10,8 @@ __license__
 ${SYSINF_D_PHP_BASHLIB:-_} && return
 SYSINF_D_PHP_BASHLIB=:
 
+. <(lrequire filter)
+
 ## php
 # installed php packages
 sysinf_php_collect_pkgs_by_dpkg(){
@@ -232,8 +234,9 @@ sysinf_php_collect_config(){
             ini_file="/etc/php/$pv/$sapi/php.ini"
             if  [[ -f "$ini_file" || -L "$ini_file" ]]; then
                 if [[ "$sapi" == 'apache2' && -n "${X[apache2]}" ]] || [[ "$sapi" == 'fpm' && -n "${X[php-fpm$pv]}" ]] || [[ "$sapi" == 'cli' && -n "${X[php$pv]}" ]]; then
-                    wrong_extensions="$(output=$(sysinf_php_detect_wrong_extensions "$pv" "$sapi"); [[ -n "$output" ]] && printf "%s\n" "$output" || echo "";)"
-                    config="$(output=$(sysinf_php_ini_local $pv $sapi $err | ${X[sort]}); [[ -n "$output" ]] && printf "%s\n" "$output" || echo "";)"
+                    # the system informations can be sent, so they must not contain passwords
+                    wrong_extensions="$(output=$(sysinf_php_detect_wrong_extensions "$pv" "$sapi" | mask_secrets_); [[ -n "$output" ]] && printf "%s\n" "$output" || echo "";)"
+                    config="$(output=$(sysinf_php_ini_local $pv $sapi $err | ${X[sort]} | mask_secrets_); [[ -n "$output" ]] && printf "%s\n" "$output" || echo "";)"
                     if [ -s "$err" ]; then
                         SYSINF+=("title ${SAPI[$sapi]/@VER@/$pv} ERROR:")
                         SYSINF+=("true $(${X[cat]} $err)")
