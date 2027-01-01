@@ -72,6 +72,18 @@ nc_conf_(){
     ${X[jq]} -r "$2" <<< "${NC_CONF[$1]}"
 }
 
+# print the directories and files the Nextcloud in directory $1 uses according to its config.php, one per line. Not all of them have to exist
+nc_paths_(){
+    required_args 1 "$@"
+    local path
+    # a link can lead out of the directory, the ones inside are therefore named as well
+    printf '%s\n' "$1" "$(nc_config_dir_ "$1")" "$1/apps"
+    path="$(nc_conf_ "$1" '.datadirectory // empty')"
+    echo "${path:-$1/data}"
+    nc_conf_ "$1" '(.apps_paths // [] | .[] | .path? // empty),
+        (.tempdirectory, .logfile, .logfile_audit, .updatedirectory, .skeletondirectory, .templatedirectory, .cache_path | strings | select(. != ""))'
+}
+
 # print the json output of the occ command $2… of the Nextcloud in directory $1. It can contain private data: never in the log.
 # Returns 1 if there is none
 nc_occ_json_(){
