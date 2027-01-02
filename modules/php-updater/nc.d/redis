@@ -405,10 +405,16 @@ check_nc_redis(){
             done
             shown=1
             if [[ $result == old* ]]; then
+                for key in "${lines[@]}"; do
+                    note_nc_open_ "${key%%$'\t'*}"$'\tredis\t'"$dir"$'\tversion' open "${parts[$key]}" "at least ${result##*$'\t'}" "$dir" "$(${X[cut]} -f2 <<< "$result")"
+                done
                 IFS=$'\t' read -r line version line <<< "$result"
                 bundle echo "$(xpf; format_string "The extension $(O)redis$(N) is too old for Nextcloud in $(C)$dir$(N): version $(O)$version$(N), needed is at least $(C)$line$(N). Used by $text." 3; N)"
                 continue
             fi
+            for key in "${lines[@]}"; do
+                note_nc_open_ "${key%%$'\t'*}"$'\tredis\t'"$dir"$'\t'"${key#*$'\t'}" open "${parts[$key]}" "connection" "$dir" "none as ${key#*$'\t'}"
+            done
             bundle echo "$(xpf; format_string "Nextcloud in $(C)$dir$(N) is configured to use Redis, but cannot reach it: $(O)${result#*$'\t'}$(N). Tried with the values of config.php and $text." 3; N)"
             [[ -n $socket ]] || continue
             if [[ ! -S $socket ]]; then
@@ -432,6 +438,7 @@ check_nc_redis(){
                     version="${key%%$'\t'*}"
                     results[$key]="$(nc_redis_connect_ "$dir" "$version" "$user")"
                     if [[ ${results[$key]} == ok ]]; then
+                        NC_OPEN["$version"$'\tredis\t'"$dir"$'\t'"$user"]=''
                         bundle echo "$(rpf; lG; format_string "php$version as user $user now reaches Redis." 3; N)"
                     else
                         bundle echo "$(rpf; O; format_string "php$version as user $user still cannot reach Redis: ${results[$key]#*$'\t'}" 3; N)"
