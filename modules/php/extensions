@@ -118,6 +118,11 @@ extension_dir_of_(){
     echo "/usr/lib/php/${EXG[$pv]%%;*}"
 }
 
+# print the extensions every php version gets, without the prefix of the packages
+base_exts_(){
+    printf '%s\n' apcu bcmath bz2 curl gd gmp intl mbstring xml zip
+}
+
 # print the extensions sapi $2 of php version $1 loads, one per line in lower case. The cli binary reads the ini files of
 # the sapi, so it works for apache2 as well
 loaded_exts_(){

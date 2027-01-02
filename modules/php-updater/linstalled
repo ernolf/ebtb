@@ -472,6 +472,7 @@ list_installed(){
         remove_meta_packages
         # before check_config, which then also checks the ini files of the new extensions
         add_missing_exts
+        remove_unused_exts
         # with the extension, if it was missing
         check_nc_redis
         # before check_config, which then finds the repaired files

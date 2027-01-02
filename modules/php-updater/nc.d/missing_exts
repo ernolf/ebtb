@@ -12,6 +12,7 @@ NC_D_MISSING_EXTS_BASHLIB=:
 
 . <(lrequire php-updater/nc.d/include_nc)
 . <(lrequire php/extensions)
+. <(lrequire php-updater/decisions)
 
 # print the php versions the Nextcloud installations run with: the default version (cron and occ) and those of the webservers
 nc_php_versions_(){
@@ -216,6 +217,123 @@ add_missing_exts(){
     mapfile -t versions < <(nc_php_versions_)
     for pv in "${versions[@]}"; do
         add_missing_exts_ "$pv" && anykey
+    done
+    return 0
+}
+
+# print "package extension…" for each package of php version $1 with extensions none of the Nextcloud installations needs. Not among them:
+#   common, cli, readline  belong to php itself
+#   sodium                 depending on how php was built, nobody with an Argon2 password can log in without it
+#   redis                  the recommended cache
+# nor those every new version gets anyway and those another installed package depends on
+nc_unused_packages_(){
+    required_args 1 "$@"
+    local line pkg ext
+    local -a lines
+    local -A exts_of needed
+    # a dependency package only exists to install it
+    mapfile -t lines < <(${X[dpkg-query]} -W -f '${Package}\t${db:Status-Status}\t${Pre-Depends}, ${Depends}\n' | ${X[gawk]} -F'\t' -v pv="$1" '
+        $2 == "installed" { while (match($3, "php" pv "-[a-z0-9+.-]+")) { print substr($3, RSTART, RLENGTH), $1; $3 = substr($3, RSTART + RLENGTH) } }')
+    for line in "${lines[@]}"; do
+        extension_is_ dependency "${line#* }" || needed[${line% *}]=:
+    done
+    mapfile -t lines < <(q2 ${X[dpkg-query]} -S '/usr/lib/php/*/*.so' | ${X[gawk]} -F': ' -v prefix="php$1-" '
+        { sub(/:.*/, "", $1) }
+        index($1, prefix) == 1 { ext = tolower($2); sub(/.*\//, "", ext); sub(/\.so$/, "", ext); print $1, ext }')
+    for line in "${lines[@]}"; do
+        pkg="${line% *}" ext="${line#* }"
+        exts_of[$pkg]+=" $ext"
+        q0 nc_need_ "$ext"
+        (( $? == 1 )) || needed[$pkg]=:
+    done
+    for pkg in $(printf '%s\n' "${!exts_of[@]}" | ${X[grep]} -vFxf <(printf "php$1-%s\n" common cli readline sodium redis $(base_exts_)) | ${X[sort]}); do
+        [[ -n ${needed[$pkg]:-} ]] || echo "$pkg${exts_of[$pkg]}"
+    done
+}
+
+# offer to remove the packages of php version $1 no Nextcloud needs. Returns 1 if there was nothing to report
+remove_unused_exts_(){
+    required_args 1 "$@"
+    local pv line pkg ext descr effects text list
+    local -i asked=0
+    local -a lines packages check exts kept also
+    local -A exts_of also_of
+    pv="$1"
+    cursor_ hide
+    spinner C " . searching extensions your Nextcloud does not need in php$pv ." &
+    mapfile -t lines < <(nc_unused_packages_ "$pv")
+    for line in "${lines[@]}"; do
+        pkg="${line%% *}"
+        decision_kept_ "$pkg" "/etc/php/$pv/mods-available" - installed || packages+=("$pkg")
+        exts_of[$pkg]="${line#* }"
+    done
+    # apt needs seconds for each answer, so the packages are only asked for one by one if not all of them can just go
+    (( ${#packages[@]} )) && effects="$(apt_remove_effects_ "${packages[@]}")" && [[ -z $effects ]] || check=("${packages[@]}") packages=()
+    for pkg in "${check[@]}"; do
+        effects="$(apt_remove_effects_ "$pkg")" || continue
+        # a dependency package only exists to install it. If it stayed, apt would update it and install a newer php version
+        also=()
+        for line in $effects; do
+            extension_is_ dependency "$line" && also+=("$line")
+        done
+        (( ${#also[@]} )) && { effects="$(apt_remove_effects_ "$pkg" "${also[@]}")" || continue; }
+        [[ -z $effects ]] || { mh "$(fn_ln) $pkg stays, its removal would also change: "$effects; continue; }
+        packages+=("$pkg")
+        also_of[$pkg]="${also[*]}"
+    done
+    if (( ! ${#packages[@]} )); then
+        kill_spinner keep
+        mh "$(fn_ln) php$pv: nothing to offer"
+        return 1
+    fi
+    kill_spinner
+    mh "$(fn_ln) php$pv: not needed: ${packages[*]}"
+    list="$(ipf; format_string "No Nextcloud on this server needs these packages of php$pv:" 3; N)"
+    for pkg in "${packages[@]}"; do
+        read -ra exts <<< "${exts_of[$pkg]}"
+        text=''
+        for ext in "${exts[@]}"; do
+            descr="$(ext_descr_ "$ext")"
+            text+="${text:+; }$ext${descr:+: $descr}"
+        done
+        list+=$'\n'"$(es3; format_string "- $(C)$pkg$(N) ($text)" 5; N)"
+    done
+    bundle echo "$list"$'\n'"$(es3; format_string "Other PHP applications on this server and your own scripts can need them, this cannot be found out here. Some apps use an extension without declaring it. If you are not sure, keep them, they do no harm." 3; N)"
+    (( ${#packages[@]} == 1 )) || ask "$(qpf)Do you want to remove some of these packages, each of them is asked for" "$NO" || asked=1
+    for pkg in "${packages[@]}"; do
+        if (( ! asked )); then
+            [[ -n ${also_of[$pkg]} ]] && bundle echo "$(ipf; format_string "With $(C)$pkg$(N) the dependency package $(listify_ C N ${also_of[$pkg]}) is removed as well." 3; N)"
+            if ask "$(qpf)Do you want to remove (purge) the package $(C)$pkg$(N)" "$NO"; then
+                # one removed before can have been the alternative for another package
+                if effects="$(apt_remove_effects_ "$pkg" ${also_of[$pkg]})" && [[ -z $effects ]]; then
+                    apt_ purge --yes "$pkg" ${also_of[$pkg]}
+                    continue
+                fi
+                bundle echo "$(ipf; format_string "$(C)$pkg$(N) stays, another package needs it now." 3; N)"
+            fi
+        fi
+        kept+=("$pkg")
+    done
+    (( ${#kept[@]} )) || return 0
+    if ask "$(qpf; format_string "Do you want to keep $(listify_ C N "${kept[@]}") and not be asked about it again" 3)" "$NO"; then
+        for pkg in "${kept[@]}"; do
+            decision_keep_ "$pkg" "/etc/php/$pv/mods-available" - installed || { something_went_wrong "The decision could not be stored in ${F[decisions]}."; return 0; }
+        done
+        bundle echo "$(rpf; lG)This question does not come again. $(C)$ME --reset-decisions$(lG) deletes all such decisions."; N
+    fi
+}
+
+# offer to remove the extensions no Nextcloud needs from each php version the Nextcloud installations run with
+remove_unused_exts(){
+    local pv
+    local -a versions
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
+    populate_nc_need_
+    # without knowing everything about each Nextcloud no extension is certainly unused
+    (( ${#NC_NEED_UNKNOWN[@]} )) && { mh "$(fn_ln) not everything is known, nothing is offered"; return 0; }
+    mapfile -t versions < <(nc_php_versions_)
+    for pv in "${versions[@]}"; do
+        remove_unused_exts_ "$pv" && anykey
     done
     return 0
 }
