@@ -1913,6 +1913,35 @@ php_writes_(){
     [[ "$(${X[timeout]} 20 "${as[@]}" ${X[php$1]} -n -r 'echo is_dir($argv[1]) && is_writable($argv[1]) ? "yes" : "no";' -- "$3" 2>$NUL < $NUL)" != no ]]
 }
 
+# ask whether the setting $1, as the admin reads it, stays and is not asked about again. The other arguments are those of decision_keep_
+keep_setting_(){
+    required_args 4 "$@"
+    local setting pool
+    setting="$1"
+    shift
+    [[ $3 == '-' ]] && pool='' || pool="$3"
+    ask "$(qpf)Do you want to keep $setting in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$2$(N) and not be asked about it again" "$NO" || return 0
+    if decision_keep_ "$@"; then
+        bundle echo "$(rpf; lG)This question does not come again. $(C)$ME --reset-decisions$(lG) deletes all such decisions."; N
+    else
+        something_went_wrong "The decision could not be stored in ${F[decisions]}."
+    fi
+}
+
+# let the services read their changed files, each of them once
+reload_services_(){
+    local service
+    (( $# )) && for service in $(printf '%s\n' "$@" | ${X[sort]} -u); do
+        # the wrong value can have prevented the start, a service the admin has stopped stays stopped
+        if q0 ${X[systemctl]} is-failed "$service"; then
+            ${X[systemctl]} reset-failed "$service" &> >(log_trace)
+            ${X[systemctl]} restart "$service" &> >(log_trace) && { bundle echo "$(rpf; lG)$service runs again."; N; } || something_went_wrong "$service still does not start."
+        else
+            ${X[systemctl]} try-reload-or-restart "$service" &> >(log_trace)
+        fi
+    done
+}
+
 # offer the value of directive $2 a Nextcloud needs, for everything that runs one with php version $1:
 #   memory_limit    at least 512M, lib/private/MemoryInfo.php
 #   apc.enable_cli  on, if Nextcloud uses APCu: lib/private/Memcache/APCu.php is not available for cron and occ otherwise
@@ -2188,13 +2217,7 @@ check_nc_value_(){
             # the lists can be long
             [[ $directive == @(disable_functions|open_basedir) ]] && line="$(O)$directive$(N) as it is" || line="$(O)$directive = ${value:-\"\"}$(N)"
             [[ -z $old ]] && line="$(O)$directive$(N) unset"
-            if ask "$(qpf)Do you want to keep $line in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N) and not be asked about it again" "$NO"; then
-                if decision_keep_ "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "${low[$key]}" "${missing[$key]:-}"; then
-                    bundle echo "$(rpf; lG)This question does not come again. $(C)$ME --reset-decisions$(lG) deletes all such decisions."; N
-                else
-                    something_went_wrong "The decision could not be stored in ${F[decisions]}."
-                fi
-            fi
+            keep_setting_ "$line" "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "${low[$key]}" "${missing[$key]:-}"
             continue
         fi
         old="$(tf)"
@@ -2211,15 +2234,114 @@ check_nc_value_(){
             something_went_wrong "$file is as it was before."
         fi
     done
-    (( ${#reload[@]} )) && for line in $(printf '%s\n' "${reload[@]}" | ${X[sort]} -u); do
-        # the wrong value can have prevented the start, a service the admin has stopped stays stopped
-        if q0 ${X[systemctl]} is-failed "$line"; then
-            ${X[systemctl]} reset-failed "$line" &> >(log_trace)
-            ${X[systemctl]} restart "$line" &> >(log_trace) && { bundle echo "$(rpf; lG)$line runs again."; N; } || something_went_wrong "$line still does not start."
+    reload_services_ "${reload[@]}"
+    anykey
+    cursor_ hide
+    spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
+}
+
+# offer more processes for the fpm pools of php version $1 that run a Nextcloud, if the memory is sufficient. Three quarters of what is available
+# and what these pools already use is shared among them: 100 megabytes for each process, or what they really take on average if that is more.
+# More than 30 are never offered, and less than a quarter more is not worth a question, the available memory always varies a little.
+# With pm = dynamic php-fpm does not start if the other three values do not fit, so they belong to the same question
+check_fpm_processes_(){
+    required_args 1 "$@"
+    local pv dir line version user part key pool file mode name value text change old
+    local -i shown=0 processes=0 total=0 count size available fit need max
+    local -a lines pools names reload
+    local -A dirs children new divisor
+    pv="$1" divisor=([pm.max_children]=1 [pm.start_servers]=4 [pm.min_spare_servers]=8 [pm.max_spare_servers]=2)
+    for dir in "${NC_DIRS[@]}"; do
+        mapfile -t lines < <(nc_php_users_ "$dir")
+        for line in "${lines[@]}"; do
+            IFS=$'\t' read -r version user part <<< "$line"
+            [[ $part == 'fpm pool '* ]] || continue
+            key="$version"$'\t'"${part#fpm pool }"
+            [[ -v dirs["$key"] ]] || pools+=("$key")
+            [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
+        done
+    done
+    [[ $'\n'"$(printf '%s\n' "${pools[@]}")" == *$'\n'"$pv"$'\t'* ]] || return 0
+    for key in "${pools[@]}"; do
+        IFS=$'\t' read -r version pool <<< "$key"
+        IFS=$'\t' read -r count size < <(fpm_pool_memory_ "$version" "$pool")
+        (( processes += count, total += size ))
+        IFS=$'\t' read -r file value < <(fpm_pool_value_ "$version" "$pool" pm.max_children)
+        children[$key]="$(( 10#0${value//[!0-9]} ))"
+    done
+    available="$(${X[gawk]} '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)"
+    size="$(( processes && total / processes > 100 ? total / processes : 100 ))"
+    fit="$(( (available + total) * 3 / 4 / size ))"
+    mh "$(fn_ln) $available megabytes available, $processes processes use $total: $fit processes with $size each fit for ${#pools[@]} pools"
+    for key in "${pools[@]}"; do
+        IFS=$'\t' read -r version pool <<< "$key"
+        [[ $version == "$pv" ]] || continue
+        # the other pools keep what they have, even if it is more than their share
+        max="$fit" need="$(( fit / ${#pools[@]} ))"
+        for line in "${pools[@]}"; do
+            [[ $line == "$key" ]] || (( max -= children[$line] ))
+        done
+        (( need = need > max ? max : need, need = need > 30 ? 30 : need ))
+        max="${children[$key]}"
+        mh "$(fn_ln) php$pv, pool $pool: pm.max_children $max, possible $need"
+        (( max > 0 && need * 4 >= max * 5 )) || continue
+        IFS=$'\t' read -r line mode < <(fpm_pool_value_ "$pv" "$pool" pm)
+        IFS=$'\t' read -r file old < <(fpm_pool_value_ "$pv" "$pool" pm.max_children)
+        decision_kept_ pm.max_children "$file" "$pool" "$old" && continue
+        names=(pm.max_children) new=() text='' change=''
+        [[ $mode == dynamic ]] && names+=(pm.start_servers pm.min_spare_servers pm.max_spare_servers)
+        for name in "${names[@]}"; do
+            # php-fpm works out pm.start_servers itself if it is not set
+            IFS=$'\t' read -r line value < <(fpm_pool_value_ "$pv" "$pool" "$name") || continue
+            # the pool can continue in another file, what is set there also fits if it stays
+            [[ $line == "$file" && $value =~ ^[0-9]+$ ]] || continue
+            value="$(( 10#$value ))"
+            (( need / divisor[$name] > value )) || continue
+            new[$name]="$(( need / divisor[$name] ))"
+            change+="${change:+, }$(Y)$name = ${new[$name]}$(N)" text+="${text:+, }$(O)$name = $value$(N)"
+        done
+        kill_spinner
+        if (( ! shown )); then
+            separator
+            bundle echo "$(pf; P; format_string "$(message_ $pv good_to_be_fixed)" 3; N)"
+            shown=1
+        fi
+        mapfile -t lines <<< "${dirs[$key]%$'\n'}"
+        f
+        bundle echo "   - $(O)pm.max_children$(N) ($(C)php$pv$(N), fpm pool $pool)"
+        line="Nextcloud in $(listify_ C W "${lines[@]}") runs in this pool, which processes at most $(O)$max$(W) requests at the same time. All others have to wait. The server has $(C)$available$(W) megabytes available, that is sufficient for $(C)$need$(W) processes with about $size megabytes each, a quarter of the memory stays free."
+        (( ${#pools[@]} > 1 )) && line+=" The other pools that run a Nextcloud are taken into account."
+        (( ${#new[@]} > 1 )) && line+=" The other values determine how many processes wait for requests, they have to fit to $(C)pm.max_children$(W)."
+        [[ $file == /etc/php/* ]] || line+=" Please change it in the pool $(C)[$pool]$(W) in $(C)$file$(W) $(editor_of_choice_)."
+        bundle echo "$(ipfl; format_string "$line" 6; N)"
+        [[ $file == /etc/php/* ]] || continue
+        f
+        if ! ask "$(qpf)Do you want to write $change instead of $text into the pool $(C)[$pool]$(N) in $(C)$file$(N)" "$YES"; then
+            bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+            keep_setting_ "$(O)pm.max_children = $old$(N)" pm.max_children "$file" "$pool" "$old"
+            continue
+        fi
+        old="$(tf)"
+        ${X[cat]} "$file" > "$old"
+        for name in "${!new[@]}"; do
+            # a comment behind the value stays
+            line="$(ini_lines_ "$file" "$name" "$pool" | ${X[tail]} -n1)"
+            [[ $line =~ ^([^=]*=[[:space:]]*)[^\;]*[^\;[:space:]](.*)$ ]] && line="${BASH_REMATCH[1]}${new[$name]}${BASH_REMATCH[2]}" || line="$name = ${new[$name]}"
+            printf '%s\n' "$line" | ini_replace_ "$file" "$name" "$pool"
+            IFS=$'\t' read -r line value < <(fpm_pool_value_ "$pv" "$pool" "$name")
+            [[ $value == "${new[$name]}" ]] || { new=(); break; }
+        done
+        if (( ${#new[@]} )) && q0 ${X[php-fpm$pv]} -t; then
+            bundle echo "$(rpf; lG)$(${X[ansifilter]} <<< "$change") successfully written in $file."; N
+            children[$key]="$need"
+            reload+=("php$pv-fpm")
         else
-            ${X[systemctl]} try-reload-or-restart "$line" &> >(log_trace)
+            ${X[cat]} "$old" > "$file"
+            something_went_wrong "$file is as it was before."
         fi
     done
+    (( shown )) || return 0
+    reload_services_ "${reload[@]}"
     anykey
     cursor_ hide
     spinner C " . check_config() searching known configuration errors in php$pv: checking $am ." &
@@ -2239,6 +2361,7 @@ ext_config_fix(){
             tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions upload_tmp_dir open_basedir 'env[PATH]'; do
                 check_nc_value_ "$pv" $val
             done
+            tnh1_strg include_nc && check_fpm_processes_ "$pv"
             ;;
         redis)
             local -a sessionsavehandler found pools unset_pools no_locking
