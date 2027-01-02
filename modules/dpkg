@@ -294,6 +294,15 @@ apt_install_effects_(){
         $1 == "Remv" {print "remove/" $2}' <<< "$plan"
 }
 
+# print the packages apt would also remove, update or install with the removal of the given ones. Returns 1 if apt cannot
+# remove them
+apt_remove_effects_(){
+    required_args 1 "$@"
+    local plan
+    plan="$(${X[apt-get]} -s -q --ignore-hold --allow-change-held-packages remove "$@" 2> >(log_trace))" || return 1
+    ${X[gawk]} -v given=" $* " '($1 == "Remv" || $1 == "Inst") && !index(given, " " $2 " ") {print $2}' <<< "$plan"
+}
+
 # print what else the update of the given packages would do: "new/<package>" or "remove/<package>"
 apt_upgrade_side_effects_(){
     required_args 1 "$@"

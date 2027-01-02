@@ -38,7 +38,7 @@ packages_diff(){
     pvo="$1" pvn="$2"
     local -n C4EIBY4_pvo="C4EIBY4_${pvo//./}"
     # baseline modules vs. new-php defaults
-    x1=(apcu bcmath bz2 curl gd gmp intl mbstring xml zip)
+    mapfile -t x1 < <(base_exts_)
     # what the old version has is taken over anyway, these are only added blindly if the needs of Nextcloud are not known
     (( ${#NC_NEED[@]} && ! ${#NC_NEED_UNKNOWN[@]} )) || x1+=(igbinary redis smbclient)
     if (( ${#NC_NEED[@]} )); then
