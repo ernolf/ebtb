@@ -39,6 +39,7 @@ switch_default_version(){
     local key
     local -a selections php_versions sapis lost
     local -i i ret
+    local sysinf_started=_
     [ -f "${F[php]:="${D[vt]}/php"}" ] && . "${F[php]}"
     include_nc_task
     mapfile -t php_versions < <(usable_php_versions_)
@@ -154,6 +155,9 @@ switch_default_version(){
                             haul printf list_installed_sapi quiet
                             f
                             list_installed_sapi
+                            # everything is switched, so it can already run while the hints are read
+                            (q0 di ff) &
+                            sysinf_started=:
                             N
                             line '=' P 2/a b1
                             f
@@ -193,6 +197,6 @@ switch_default_version(){
             te0 8
         fi
     done
-    (q0 di ff) &
+    $sysinf_started || (q0 di ff) &
     contribute_
 }
