@@ -11,6 +11,7 @@ ${TASKS_D_EXT_CONFIG_BASHLIB:-_} && return
 TASKS_D_EXT_CONFIG_BASHLIB=:
 
 . <(lrequire php/ini_types)
+. <(lrequire php-updater/decisions)
 
 # sizes of OPcache and APCu that are too small: [<php version> <directive>]=<size php-fpm runs with>
 declare -gA CACHE_SMALL
@@ -2054,6 +2055,9 @@ check_nc_value_(){
         [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
         [[ ", ${used[$key]:-}, " == *", $part, "* ]] || used[$key]+="${used[$key]:+, }$part"
     done
+    for key in "${!low[@]}"; do
+        decision_kept_ "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "${low[$key]}" "${missing[$key]:-}" && unset -v 'low[$key]'
+    done
     (( ${#low[@]} )) || return 0
     kill_spinner
     [[ $directive == @(apc.shm_size|opcache.@(enable|file_cache_only|memory_*|max_*|interned_*)) ]] && mapfile -t ignored < <(fpm_pool_values_ "$pv" "$directive" \
@@ -2181,6 +2185,16 @@ check_nc_value_(){
         [[ $directive == open_basedir ]] && line="$(qpf)Do you want to add $(Y)$added$(N) to $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
         if ! ask "$line" "$default"; then
             bundle echo "$(rpf; R)you answered $(box no), nothing changed."; N
+            # the lists can be long
+            [[ $directive == @(disable_functions|open_basedir) ]] && line="$(O)$directive$(N) as it is" || line="$(O)$directive = ${value:-\"\"}$(N)"
+            [[ -z $old ]] && line="$(O)$directive$(N) unset"
+            if ask "$(qpf)Do you want to keep $line in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N) and not be asked about it again" "$NO"; then
+                if decision_keep_ "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "${low[$key]}" "${missing[$key]:-}"; then
+                    bundle echo "$(rpf; lG)This question does not come again. $(C)$ME --reset-decisions$(lG) deletes all such decisions."; N
+                else
+                    something_went_wrong "The decision could not be stored in ${F[decisions]}."
+                fi
+            fi
             continue
         fi
         old="$(tf)"

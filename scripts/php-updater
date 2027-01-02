@@ -35,7 +35,7 @@ declare flag bool
 declare -a flags bools args
 declare -A FLAG
 flags=(forceflag nc)
-bools=(help nopager force needforce checksury supported unsupported nolts distrib_to_old distrib_to_new distrib_unknown)
+bools=(help nopager force needforce checksury resetdecisions supported unsupported nolts distrib_to_old distrib_to_new distrib_unknown)
 for flag in ${flags[@]}; do FLAG[$flag]=_; done; unset -v flag flags
 for bool in ${bools[@]}; do B[$bool]=_; done; unset -v bool bools
 FLAG[forceflag]='' FLAG[nc]=''
@@ -46,6 +46,7 @@ for arg in "$@"; do
         --force)                     B[force]=: FLAG[forceflag]=' --force' ;;
         --no?([_-])pager)            B[nopager]=: ;;
         --check?([_-])sury)          B[checksury]=: ;;
+        --reset?([_-])decisions)     B[resetdecisions]=: ;;
         --include?([_-])nc)          FLAG[nc]=include_nc ;;
         --no?([_-])include?([_-])nc) FLAG[nc]=no_include_nc ;;
         *)                           args+=("$arg")
@@ -73,6 +74,7 @@ tnh1_strg unknown && { B[distrib_unknown]=: B[needforce]=:; ${B[force]} && B[sup
 tnh1_strg unsupported && B[unsupported]=:
 # not before the distribution is checked, the decision is kept in the same line
 [[ ${FLAG[nc]} ]] && mark_nc_ ${FLAG[nc]}
+${B[resetdecisions]} && decisions_reset_
 
 # messages
 call_help(){ o2; GRAY; echo "You can call the help with:$(o 35; B)$ME --help"; line '-' dP 2/78; }
