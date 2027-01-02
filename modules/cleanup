@@ -14,7 +14,7 @@ cleanup() {
     ${B[trace]:-_} && return 0 || :
     local x
     for x in "$@"; do
-        if [[ -d "$x" && "$x" != / && "$x" =~ ^(/tmp|/var/tmp|/dev/shm|/run/lock)(/|$) ]]; then
+        if [[ -d "$x" && "$x" != / && "$x" =~ ^(/tmp|/var/tmp|/dev/shm|/run/lock)(/|$)|^/run/tmp\.[^/]+$ ]]; then
             ${X[rm]} -fr -- "$x"
         elif [[ -f "$x" ]]; then
             ${X[rm]} -f -- "$x"
