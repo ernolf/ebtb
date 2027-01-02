@@ -1695,6 +1695,20 @@ detect_nc_value_(){
     local -A ini
     pv="$1" directive="$2" ext='' system='' start=''
     shift 2
+    # no directive of php but an environment variable of the pool, which goes before the one clear_env = no passes on: that is the same as $PATH
+    if [[ $directive == 'env[PATH]' ]]; then
+        for line in "$@"; do
+            IFS=$'\t' read -r part dir <<< "$line"
+            ${X[gawk]} -F'\t' -v OFS='\t' -v part="$part" -v dir="$dir" '
+                "fpm pool " $1 != part { next }
+                ARGIND == 1 { file = $2 }
+                ARGIND == 2 { value = tolower($3) ~ /^(0|no|off|false|none|null|)$/ ? "$PATH" : "" }
+                ARGIND == 3 { file = $2; value = $3 }
+                END { if (file) print file, substr(part, 10), part, dir, value }
+                ' <(fpm_pool_values_ "$pv" listen) <(fpm_pool_values_ "$pv" clear_env) <(fpm_pool_values_ "$pv" 'env[PATH')
+        done
+        return
+    fi
     [[ $directive == apc.* ]] && ext=apcu
     # an application cannot set these (PHP_INI_SYSTEM)
     [[ $directive == @(apc.*|opcache.@(save_comments|file_cache_only|restrict_api|memory_consumption|max_accelerated_files|interned_strings_buffer)|disable_functions|upload_tmp_dir|sys_temp_dir) ]] && system=1
@@ -1901,6 +1915,7 @@ php_writes_(){
 #                   without set_time_limit, apps/settings/lib/SetupChecks/PhpDisabledFunctions.php. All other functions stay in it
 #   upload_tmp_dir  if set, php can write into it, otherwise empty: php then uses its directory for temporary files
 #   open_basedir    if set, with all directories Nextcloud and php use for it. Those already in it stay
+#   env[PATH]       for php-fpm, if the pool does not get the variable PATH in another way: apps/settings/lib/SetupChecks/PhpGetEnv.php
 check_nc_value_(){
     required_args 2 "$@"
     local pv directive need why dir line version user part file pool value raw key old new text default added
@@ -1924,6 +1939,8 @@ check_nc_value_(){
             need=16G nc_dirs=("${NC_DIRS[@]}")
             ;;
         max_input_time|max_execution_time) need=3600 nc_dirs=("${NC_DIRS[@]}") ;;
+        # the example in the www.conf of php-fpm and in the manual of Nextcloud
+        'env[PATH]') need=/usr/local/bin:/usr/bin:/bin nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.*) need="$(opcache_size_ "$pv" "$directive")" && nc_dirs=("${NC_DIRS[@]}") || return 0
     esac
     if [[ $directive == apc.* ]]; then
@@ -1936,7 +1953,7 @@ check_nc_value_(){
             IFS=$'\t' read -r version user part <<< "$line"
             case "$directive" in
                 apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
-                opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
+                'env[PATH]'|opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
                   apc.shm_size|opcache.*|upload_*|post_*|max_*|output_*) [[ $part != "cron and occ" ]] || continue
             esac
             [[ $version == "$pv" ]] && users["$part"$'\t'"$dir"]="$user"
@@ -1957,6 +1974,7 @@ check_nc_value_(){
         raw="$value"
         [[ $directive == @(apc.enable_cli|opcache.@(enable|save_comments|file_cache_only)|output_buffering) ]] && case "${value,,}" in on|yes|true) value=1 ;; ''|off|no|false|none) value=0; esac
         case "$directive" in
+            'env[PATH]') [[ -n $value ]] && continue ;;
             opcache.file_cache_only) [[ $value == 0 ]] && continue ;;
             output_buffering)
                 [[ $value == 0 ]] && continue
@@ -2012,7 +2030,7 @@ check_nc_value_(){
             fi
         fi
         # a negative value is no limit
-        [[ $directive != @(opcache.@(file_cache_only|restrict_api)|output_buffering|disable_functions|open_basedir|upload_tmp_dir) ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
+        [[ $directive != @(opcache.@(file_cache_only|restrict_api)|output_buffering|disable_functions|open_basedir|upload_tmp_dir|'env[PATH]') ]] && (( bytes < 0 || bytes >= $(ini_bytes_ $need) )) && continue
         key="$file"$'\t'"$pool"
         low[$key]="${raw:-$value}"
         [[ $'\n'"${dirs[$key]:-}" == *$'\n'"$dir"$'\n'* ]] || dirs[$key]+="$dir"$'\n'
@@ -2062,13 +2080,17 @@ check_nc_value_(){
                 need="${need:-\"\"}"
                 ;;
             upload_tmp_dir) text="This directory does not exist or php cannot write into it. php then stores uploaded files in its default directory for temporary files, and Nextcloud in $why writes warnings into its log. " ;;
+            'env[PATH]') text="php-fpm does not pass its environment variables on to this pool, so $(C)PATH$(W) is missing there. Programs that Nextcloud in $why starts run without it, and its setup check can warn about it. The value $(C)$need$(W) is the example in the manual of Nextcloud. " ;;
             open_basedir)
                 mapfile -t functions < <(printf '%s' "${missing[$key]}" | ${X[gawk]} '!seen[$0]++')
                 text="php can only access the directories in this list. Nextcloud in $why also needs $(listify_ C W "${functions[@]}"). "
                 added="$(IFS=:; echo "${functions[*]}")"
                 need="\"${value%:}:$added\""
         esac
-        if [[ $file != /etc/php/* ]]; then
+        if [[ $file != /etc/php/* && $directive == 'env[PATH]' ]]; then
+            bundle echo "$(ipfl; format_string "${text}Please add the line $(C)$directive = $need$(W) to the pool $(C)[$pool]$(W) in $(C)$file$(W) $(editor_of_choice_)." 6; N)"
+            continue
+        elif [[ $file != /etc/php/* ]]; then
             line="overrides the value of the .ini files"
             [[ $directive == open_basedir && $file != /etc/apache2/* ]] && line="can only take away directories the .ini files allow"
             text+="In $(C)$file$(W) it is set to $(O)$value$(W), which $line"
@@ -2077,7 +2099,10 @@ check_nc_value_(){
             continue
         fi
         old="$(ini_lines_ "$file" "$directive" "$pool" | ${X[tail]} -n1)"
-        if [[ -z $old ]]; then
+        if [[ $directive == 'env[PATH]' ]]; then
+            text+="Neither $(C)$directive$(W) nor $(C)clear_env = no$(W) is set in the pool $(C)[$pool]$(W)."
+            new="$directive = $need"
+        elif [[ -z $old ]]; then
             text+="It is not set, php then uses $(O)$value$(W)."
             new="$directive = $need"
         else
@@ -2132,7 +2157,7 @@ check_nc_value_(){
         bundle echo "$(ipfl; format_string "$text" 6; N)"
         f
         line="${new%%;*}"
-        line="$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) instead of $(O)$value$(N) into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
+        line="$(qpf)Do you want to write $(Y)${line%"${line##*[![:space:]]}"}$(N) ${value:+instead of $(O)$value$(N) }into ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
         # the list can be long
         [[ $directive == disable_functions ]] && line="$(qpf)Do you want to remove $(Y)set_time_limit$(N) from $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
         [[ $directive == open_basedir ]] && line="$(qpf)Do you want to add $(Y)$added$(N) to $(O)$directive$(N) in ${pool:+the pool $(C)[$pool]$(N) in }$(C)$file$(N)"
@@ -2142,8 +2167,8 @@ check_nc_value_(){
         fi
         old="$(tf)"
         ${X[cat]} "$file" > "$old"
-        # the value has to arrive, and php-fpm has to accept its files
-        if printf '%s\n' "$new" | ini_replace_ "$file" "$directive" "$pool" && { [[ ${used[$key]} != *'fpm pool'* ]] || q0 ${X[php-fpm$pv]} -t; } \
+        # the value has to arrive, and php-fpm has to accept its files. ini_replace_ compares the name without the last bracket
+        if printf '%s\n' "$new" | ini_replace_ "$file" "${directive%]}" "$pool" && { [[ ${used[$key]} != *'fpm pool'* ]] || q0 ${X[php-fpm$pv]} -t; } \
             && detect_nc_value_ "$pv" "$directive" "${parts[@]}" | ${X[gawk]} -F'\t' -v key="$key" -v need="${need//\"}" '
                 $1 "\t" $2 == key { found = 1; if ($5 != need) exit failed = 1 } END { exit failed || !found }'; then
             bundle echo "$(rpf; lG)$directive = $need successfully written in $file."; N
@@ -2179,7 +2204,7 @@ ext_config_fix(){
     case $ext in
         core)
             # the version has to run a Nextcloud
-            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions upload_tmp_dir open_basedir; do
+            tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && for val in memory_limit upload_max_filesize post_max_size max_input_time max_execution_time output_buffering disable_functions upload_tmp_dir open_basedir 'env[PATH]'; do
                 check_nc_value_ "$pv" $val
             done
             ;;
