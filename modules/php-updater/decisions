@@ -1,0 +1,71 @@
+__bashlib__
+__path_and_modulename__
+__version_and_datestring__
+#
+__copyright__
+#
+__license__
+#
+
+${DECISIONS_BASHLIB:-_} && return
+DECISIONS_BASHLIB=:
+
+. <(lrequire fstring)
+
+# settings the admin wants to keep as they are, one object for each:
+# directive, file, pool ("-" without one), value, detail (what the question was about besides the value, mostly empty), since (unix time).
+# A decision is only valid as long as all of them are the same, another value is a new question
+D[decisions]="${D[vt]}/php-updater-data"
+F[decisions]="${D[decisions]}/decisions.json"
+# the help also runs without root. Scripts built before rootdir_ existed load this module before they update themselves
+${B[rt]} && q0 declare -F rootdir_ && rootdir_ 700 "${D[decisions]}"
+
+# print all decisions as a json array
+decisions_(){
+    if [[ -f ${F[decisions]} && ! -L ${F[decisions]} && $(${X[stat]} -c %u "${F[decisions]}") == 0 ]]; then
+        # systemd-tmpfiles can delete files in /var/tmp that were not used for 30 days
+        ${X[touch]} "${F[decisions]}"
+        ${X[jq]} -ce 'arrays' "${F[decisions]}" 2> >(log_trace) && return 0
+        mh "$(fn_ln) ${F[decisions]} cannot be read and is ignored"
+    fi
+    echo '[]'
+}
+
+# run jq with the filter $1 on all decisions, $this is the setting: $2=directive $3=file $4=pool $5=value $6=detail, both can be empty
+decisions_jq_(){
+    required_args 4 "$@"
+    decisions_ | ${X[jq]} -r --arg directive "$2" --arg file "$3" --arg pool "$4" --arg value "${5:-}" --arg detail "${6:-}" \
+        '{directive: $directive, file: $file, pool: $pool, value: $value, detail: $detail} as $this | '"$1"
+}
+
+# has the admin decided to keep this setting? $1=directive $2=file $3=pool $4=value $5=detail
+decision_kept_(){
+    required_args 3 "$@"
+    local since
+    since="$(decisions_jq_ 'map(select(del(.since) == $this) | .since)[0] // empty' "$@")"
+    [[ -n $since ]] || return 1
+    mh "$(fn_ln) $1 in $2${4:+ stays at $4}, decided on $(${X[date]} -d "@$since" '+%F %T')"
+}
+
+# keep this setting, same arguments
+decision_keep_(){
+    required_args 3 "$@"
+    decisions_jq_ '. + [$this + {since: now | floor}]' "$@" | fput_ "${F[decisions]}"
+}
+
+# forget all decisions
+decisions_reset_(){
+    local line
+    local -a lines
+    mapfile -t lines < <(decisions_ | ${X[jq]} -r '.[] | "\(.directive) = \(.value)\t\(.file)"')
+    f
+    if (( ! ${#lines[@]} )); then
+        bundle echo "$(ipf)There are no stored decisions."; N
+        return 0
+    fi
+    ${X[rm]} -f -- "${F[decisions]}"
+    bundle echo "$(ipf)These decisions are deleted, the questions are asked again:"; N
+    for line in "${lines[@]}"; do
+        bundle echo "   - $(O)${line%%$'\t'*}$(N) ($(C)${line#*$'\t'}$(N))"
+    done
+}

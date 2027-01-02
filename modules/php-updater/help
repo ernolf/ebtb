@@ -31,6 +31,8 @@ brief_help(){
     echo "$(o 44; dY; format_string "Detailed information about php on this machine and a check of its configuration. Fixes are offered interactively. $(C)--list-installed$(dY) does the same." 44; N)"
     os; pf; B; echo -n "$ME $(C)--include-nc"; N
     echo "$(o 44; dY; format_string "Take the detected Nextcloud installations into account, $(C)--no-include-nc$(dY) ignores them. Both replace an earlier answer to that question and can be combined with any other call." 44; N)"
+    os; pf; B; echo -n "$ME $(C)--reset-decisions"; N
+    echo "$(o 44; dY; format_string "Delete all decisions to keep a setting, the script then asks about them again. Can be combined with any other call." 44; N)"
     f
     os; W; echo "Only if already multiple PHP versions are (at least partially) installed:"; N
     f
@@ -244,6 +246,10 @@ $(G;prompt -su;B) $ME
 
 $(G;prompt -su;B) $ME $(C)--include-nc
 $(G;prompt -su;B) $ME $(C)--no-include-nc
+
+  $(W; format_string "If you answer no when the script offers another value for a setting, you can decide to keep yours. The script then does not ask about it again until the value changes. With this option it forgets all these decisions:" 2)
+
+$(G;prompt -su;B) $ME $(C)--reset-decisions
 
   $(Y)an other possible call is:
 
