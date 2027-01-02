@@ -12,8 +12,8 @@ TASKS_D_EXT_CONFIG_BASHLIB=:
 
 . <(lrequire php/ini_types)
 
-# sizes of OPcache that are too small: [<php version> <directive>]=<size php-fpm runs with>
-declare -gA OPC_SMALL
+# sizes of OPcache and APCu that are too small: [<php version> <directive>]=<size php-fpm runs with>
+declare -gA CACHE_SMALL
 
 message_(){
     require_arg "$@"
@@ -1778,17 +1778,22 @@ detect_nc_value_(){
     done
 }
 
-# ask the running php-fpm of version $1 whether its OPcache is too small for the Nextcloud installations and fill OPC_SMALL. All pools of a
-# version share one OPcache, one answer is enough. This has to happen before php-fpm is reloaded, OPcache is empty afterwards.
-# The criteria are those of Nextcloud, apps/settings/lib/SetupChecks/PhpOpcacheSetup.php, and less than 5% free: a large script then does
-# not fit in any more, without php calling OPcache full. php empties a full OPcache now and then, it counts that as a restart
-populate_opcache_small_(){
+# ask the running php-fpm of version $1 whether its OPcache or APCu is too small for the Nextcloud installations and fill CACHE_SMALL. All pools
+# of a version share them, one answer for each is enough. This has to happen before php-fpm is reloaded, both are empty afterwards.
+# The criteria for OPcache are those of Nextcloud, apps/settings/lib/SetupChecks/PhpOpcacheSetup.php, and less than 5% free: a large script
+# then does not fit in any more, without php calling OPcache full. php empties a full OPcache now and then, it counts that as a restart.
+# Those for APCu are in PhpApcuConfig.php there: more than 90% used, or emptied because it was full within the first 8 hours. Here that is
+# more than once in 8 hours on average, a cache that is emptied all the time would otherwise count as large enough later
+populate_caches_small_(){
     required_args 1 "$@"
-    local pv code dir line version user part answer='' full oom hash keys max_keys used free free_mem all_mem memory files buffer since
+    local pv code dir line version user part answer='' apcu='' out full oom hash keys max_keys used free free_mem all_mem memory files buffer since size avail expunges
     local -a lines asked
     pv="$1"
-    unset -v "OPC_SMALL[$pv opcache.memory_consumption]" "OPC_SMALL[$pv opcache.max_accelerated_files]" "OPC_SMALL[$pv opcache.interned_strings_buffer]"
+    unset -v "CACHE_SMALL[$pv opcache.memory_consumption]" "CACHE_SMALL[$pv opcache.max_accelerated_files]" "CACHE_SMALL[$pv opcache.interned_strings_buffer]" "CACHE_SMALL[$pv apc.shm_size]"
     code='
+        $i = function_exists("apcu_cache_info") ? @apcu_cache_info(true) : false;
+        $m = $i ? @apcu_sma_info(true) : false;
+        if ($m) echo "\napcu ", implode(" ", array_map("intval", [$m["num_seg"] * $m["seg_size"], $m["avail_mem"], $i["expunges"], $i["start_time"]])), "\n";
         $s = function_exists("opcache_get_status") ? @opcache_get_status(false) : false;
         if (!$s || empty($s["opcache_enabled"]) || !isset($s["opcache_statistics"])) { echo "\nopcache none\n"; exit; }
         $c = $s["opcache_statistics"];
@@ -1802,41 +1807,53 @@ populate_opcache_small_(){
             IFS=$'\t' read -r version user part <<< "$line"
             [[ $version == "$pv" && $part == 'fpm pool '* && $'\n'"${asked[*]/%/$'\n'}" != *"$part"$'\n'* ]] || continue
             asked+=("$part")
-            answer="$(fpm_run_ "$pv" "${part#fpm pool }" "$code" | ${X[grep]} -Ex 'opcache( [0-9]+){13}')" && break 2
-            mh "$(fn_ln) php$pv, $part: no status of OPcache"
+            out="$(fpm_run_ "$pv" "${part#fpm pool }" "$code")"
+            [[ -n $apcu ]] || apcu="$(${X[grep]} -Ex 'apcu( [0-9]+){4}' <<< "$out")" || mh "$(fn_ln) php$pv, $part: no status of APCu"
+            [[ -n $answer ]] || answer="$(${X[grep]} -Ex 'opcache( [0-9]+){13}' <<< "$out")" || mh "$(fn_ln) php$pv, $part: no status of OPcache"
+            [[ -n $apcu && -n $answer ]] && break 2
         done
     done
+    if [[ -n $apcu ]]; then
+        read -r line size avail expunges since <<< "$apcu"
+        mh "$(fn_ln) php$pv: APCu since $(${X[date]} -d "@$since" '+%F %T'): $avail/$size free, emptied $expunges times"
+        # this size is a little smaller than apc.shm_size, APCu keeps its own data in the same memory
+        if (( (size - avail) * 10 > size * 9 || expunges * 8 * 3600 > EPOCHSECONDS - since )); then
+            CACHE_SMALL["$pv apc.shm_size"]="$(( (size + 1024 ** 2 - 1) / 1024 ** 2 ))"
+        fi
+    fi
     [[ -n $answer ]] || return 0
     read -r line full oom hash keys max_keys used free free_mem all_mem memory files buffer since <<< "$answer"
-    mh "$(fn_ln) php$pv, $part: OPcache since $(${X[date]} -d "@$since" '+%F %T'): full $full, restarts $oom/$hash, keys $keys/$max_keys, memory $free_mem/$all_mem free, strings $used used $free free, sizes $memory/$files/$buffer"
+    mh "$(fn_ln) php$pv: OPcache since $(${X[date]} -d "@$since" '+%F %T'): full $full, restarts $oom/$hash, keys $keys/$max_keys, memory $free_mem/$all_mem free, strings $used used $free free, sizes $memory/$files/$buffer"
     if (( keys * 20 > max_keys * 19 || hash )); then
-        OPC_SMALL["$pv opcache.max_accelerated_files"]="$files"
+        CACHE_SMALL["$pv opcache.max_accelerated_files"]="$files"
     fi
     if (( full && keys < max_keys || oom || free_mem * 20 < all_mem )); then
-        OPC_SMALL["$pv opcache.memory_consumption"]="$memory"
+        CACHE_SMALL["$pv opcache.memory_consumption"]="$memory"
     fi
     if (( used > 9 * free )); then
-        OPC_SMALL["$pv opcache.interned_strings_buffer"]="$buffer"
+        CACHE_SMALL["$pv opcache.interned_strings_buffer"]="$buffer"
     fi
 }
 
-# print the next larger value for the size $2 of OPcache in php version $1, if it is too small. Returns 1 if there is nothing to raise
-opcache_size_(){
+# print the next larger value for the size $2 of OPcache or APCu in php version $1, if it is too small. Returns 1 if there is nothing to raise
+cache_size_(){
     required_args 2 "$@"
     local file value memory
     local -i size max running
-    [[ -v OPC_SMALL["$1 $2"] ]] || return 1
-    running="${OPC_SMALL["$1 $2"]}"
+    [[ -v CACHE_SMALL["$1 $2"] ]] || return 1
+    running="${CACHE_SMALL["$1 $2"]}"
     IFS=$'\t' read -r file value < <(ini_value_ "$1" fpm "$2")
     [[ $value =~ ^[0-9]+ ]] || return 1
     size="$(( 10#${BASH_REMATCH[0]} ))"
+    # APCu reads a size below 1M as a number of megabytes
+    [[ $2 == apc.shm_size ]] && (( $(ini_bytes_ "$value") >= 1024 ** 2 )) && size="$(( ($(ini_bytes_ "$value") + 1024 ** 2 - 1) / 1024 ** 2 ))"
     # a value in a pool has no effect, but php-fpm reports it as the running one
     if (( size > running )) && [[ -z "$(fpm_pool_values_ "$1" "$2")" ]]; then
         mh "$(fn_ln) php$1: $2 is already raised from $running to $size, php-fpm was not reloaded since"
         return 1
     fi
     case "$2" in
-              opcache.memory_consumption) max=1048576 ;;
+              opcache.memory_consumption|apc.shm_size) max=1048576 ;;
            opcache.max_accelerated_files) max=1000000 ;;
         # it is taken from the memory of OPcache, Nextcloud recommends a quarter of it at most
         opcache.interned_strings_buffer)
@@ -1847,7 +1864,8 @@ opcache_size_(){
         mh "$(fn_ln) php$1: $2 is too small with $size, but not raised above $max"
         return 1
     fi
-    echo "$(( size * 2 < max ? size * 2 : max ))"
+    (( size = size * 2 < max ? size * 2 : max ))
+    [[ $2 == apc.shm_size ]] && echo "${size}M" || echo "$size"
 }
 
 # print the directories php version $1 may not access with the open_basedir $2, of the directories and files on stdin. Those that do not
@@ -1897,12 +1915,12 @@ php_writes_(){
 # offer the value of directive $2 a Nextcloud needs, for everything that runs one with php version $1:
 #   memory_limit    at least 512M, lib/private/MemoryInfo.php
 #   apc.enable_cli  on, if Nextcloud uses APCu: lib/private/Memcache/APCu.php is not available for cron and occ otherwise
-#   apc.shm_size    at least 128M for the webserver, if Nextcloud uses APCu: the manual recommends it to start with. On the command line
-#                   each process has its own cache, which starts empty
+#   apc.shm_size    twice as much for php-fpm, if Nextcloud uses APCu and populate_caches_small_ found it too small. The manual recommends 128M
+#                   to start with, but a smaller one is large enough for many. On the command line each process has its own cache
 #   opcache.enable, opcache.save_comments, opcache.file_cache_only, opcache.restrict_api
 #                   for the webserver, apps/settings/lib/SetupChecks/PhpOpcacheSetup.php
 #   opcache.memory_consumption, opcache.max_accelerated_files, opcache.interned_strings_buffer
-#                   twice as much for php-fpm, if populate_opcache_small_ found them too small. The module of apache2 cannot be asked
+#                   twice as much for php-fpm, if populate_caches_small_ found them too small. The module of apache2 cannot be asked
 #   upload_max_filesize, post_max_size
 #                   at least 16G for the webserver, apps/settings/lib/SetupChecks/PhpMaxFileSize.php
 #   max_input_time  at least 3600 for the webserver, same file
@@ -1926,7 +1944,7 @@ check_nc_value_(){
     case "$directive" in
           memory_limit) need=512M nc_dirs=("${NC_DIRS[@]}") ;;
         apc.enable_cli) need=1 ;;
-          apc.shm_size) need=128M ;;
+        apc.shm_size) need="$(cache_size_ "$pv" "$directive")" || return 0 ;;
         opcache.enable|opcache.save_comments) need=1 nc_dirs=("${NC_DIRS[@]}") ;;
         opcache.file_cache_only|output_buffering) need=0 nc_dirs=("${NC_DIRS[@]}") ;;
         # what remains of disable_functions and is added to open_basedir depends on the file
@@ -1941,7 +1959,7 @@ check_nc_value_(){
         max_input_time|max_execution_time) need=3600 nc_dirs=("${NC_DIRS[@]}") ;;
         # the example in the www.conf of php-fpm and in the manual of Nextcloud
         'env[PATH]') need=/usr/local/bin:/usr/bin:/bin nc_dirs=("${NC_DIRS[@]}") ;;
-        opcache.*) need="$(opcache_size_ "$pv" "$directive")" && nc_dirs=("${NC_DIRS[@]}") || return 0
+        opcache.*) need="$(cache_size_ "$pv" "$directive")" && nc_dirs=("${NC_DIRS[@]}") || return 0
     esac
     if [[ $directive == apc.* ]]; then
         populate_nc_need_
@@ -1953,8 +1971,8 @@ check_nc_value_(){
             IFS=$'\t' read -r version user part <<< "$line"
             case "$directive" in
                 apc.enable_cli) [[ $part == "cron and occ" ]] || continue ;;
-                'env[PATH]'|opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
-                  apc.shm_size|opcache.*|upload_*|post_*|max_*|output_*) [[ $part != "cron and occ" ]] || continue
+                'env[PATH]'|apc.shm_size|opcache.memory_*|opcache.max_*|opcache.interned_*) [[ $part == "fpm pool "* ]] || continue ;;
+                  opcache.*|upload_*|post_*|max_*|output_*) [[ $part != "cron and occ" ]] || continue
             esac
             [[ $version == "$pv" ]] && users["$part"$'\t'"$dir"]="$user"
             [[ $version == "$pv" && " ${parts[*]} " != *" $part"$'\t'"$dir "* ]] && parts+=("$part"$'\t'"$dir")
@@ -2057,7 +2075,7 @@ check_nc_value_(){
         case "$directive" in
               memory_limit) text="Nextcloud needs at least $(C)$need$(W), installed in $why. " ;;
             apc.enable_cli) text="Nextcloud in $why uses APCu as cache. On the command line APCu is off by default, cron and occ then run without this cache. " ;;
-              apc.shm_size) text="Nextcloud in $why uses APCu as cache. The manual of Nextcloud recommends $(C)$need$(W) to start with, a smaller cache can run full. " ;;
+              apc.shm_size) text="The memory of APCu is nearly full or was full, APCu then deletes everything in it. Nextcloud in $why uses it as cache. " ;;
             opcache.enable) text="Nextcloud in $why runs without OPcache, php then compiles every script again on each request. " ;;
             opcache.save_comments) text="Nextcloud in $why does not work without the comments in the scripts, OPcache removes them with this setting. " ;;
             opcache.file_cache_only) text="OPcache keeps the compiled scripts only in files and not in the memory, this slows down Nextcloud in $why. If $(C)opcache.file_cache$(W) is not set either, php-fpm does not start at all. " ;;
@@ -2127,15 +2145,15 @@ check_nc_value_(){
         else
             text+=" The file also applies to all other applications that use it, if one of them needs more, a higher value can be set there."
         fi
-        [[ $directive == apc.shm_size ]] && text+=" All applications in php-fpm or apache2 share this memory, the server needs to have that much available."
         [[ $directive == upload_max_filesize ]] && text+=" php stores the files in its temporary directory until the upload is complete, they have to fit in there. The webserver can have a limit of its own."
         default="$YES"
         case "$directive" in
-            opcache.memory_consumption)
+            opcache.memory_consumption|apc.shm_size)
                 available="$(${X[gawk]} '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)"
-                text+=" The value is in megabytes, all pools of php$pv share this memory. The server has $(C)$available$(W) megabytes available."
+                [[ $directive == apc.* ]] || text+=" The value is in megabytes."
+                text+=" All pools of php$pv share this memory. The server has $(C)$available$(W) megabytes available."
                 # php-fpm shall not take the last memory
-                (( available < need )) && default="$NO" text+=" That is too little for a larger OPcache."
+                (( available < ${need%M} )) && default="$NO" text+=" That is too little for a larger cache."
                 ;;
             opcache.interned_strings_buffer)
                 text+=" The value is in megabytes and is part of $(C)opcache.memory_consumption$(W)."
@@ -2582,7 +2600,7 @@ check_config(){
 #    spinner C " . check_config() searching known configuration errors in php$pv: ${FUNCNAME[0]} ." &
 
     # before the first change reloads php-fpm
-    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && populate_opcache_small_ "$pv"
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) && populate_caches_small_ "$pv"
 
     # get rid of invalid secions
     check_invalid_sections "$pv"
