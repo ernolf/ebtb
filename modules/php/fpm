@@ -283,6 +283,33 @@ fpm_pool_values_(){
         END { for (i = 1; i <= n; i++) { split(order[i], o, "\t"); print order[i] "\t" found[o[1], o[2]] } }' $glob
 }
 
+# Print the value of the directive $3 in pool $2 of php version $1: <file> TAB <value>. Returns 1 if the pool does not have it.
+fpm_pool_value_(){
+    required_args 3 "$@"
+    fpm_pool_values_ "$1" "$3" | ${X[gawk]} -F'\t' -v pool="$2" '$1 == pool { line = $2 "\t" $3 } END { if (line == "") exit 1; print line }'
+}
+
+# Print how many processes pool $2 of php version $1 has and how many megabytes they use: <processes> TAB <megabytes>.
+# The memory all processes share, such as OPcache and APCu, is not included.
+fpm_pool_memory_(){
+    required_args 2 "$@"
+    local pid
+    local -a pids
+    mapfile -t pids < <(${X[ps]} -eo pid=,args= | ${X[gawk]} -v title="php-fpm: pool $2" '{ pid = $1; sub(/^\s*[0-9]+\s+/, ""); sub(/\s+$/, ""); if ($0 == title) print pid }')
+    for pid in "${!pids[@]}"; do
+        # the title does not name the version, and after an update the file has the suffix " (deleted)"
+        [[ "$(q2 ${X[realpath]} "/proc/${pids[pid]}/exe")" =~ /php-fpm${1/./\\.}($|[^0-9]) ]] || unset -v 'pids[pid]'
+    done
+    ${X[gawk]} 'BEGIN {
+        for (i = 1; i < ARGC; i++) {
+            file = "/proc/" ARGV[i] "/smaps_rollup"
+            while ((getline < file) > 0) if (/^(Anonymous|Swap):/) size += $2
+            close(file)
+        }
+        print ARGC - 1 "\t" int(size / 1024)
+    }' "${pids[@]}"
+}
+
 fpm_socket(){
     require_arg $@
     local ver qpool pool
