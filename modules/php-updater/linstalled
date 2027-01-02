@@ -482,10 +482,12 @@ list_installed(){
         spinner C " . check_config() searching known configuration errors ." &
         if (( ${#updates[@]} )); then
             versions_iterate check_config keep
+            show_nc_overview
             # last, so that the update meets a clean configuration
             patch_upgrade_task "${updates[@]}"
         else
             versions_iterate check_config
+            show_nc_overview
         fi
     fi
 }

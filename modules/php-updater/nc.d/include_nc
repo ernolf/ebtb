@@ -22,6 +22,10 @@ declare -gA NC_NEED
 declare -ga NC_NEED_UNKNOWN
 # names that apps declare as a php extension though there is none: name, app and directory of the Nextcloud, separated by tabs
 declare -ga NC_LIB_ERRORS
+# settings that are not as a Nextcloud needs them, filled by note_nc_open_. The key is <php version> TAB <directive> TAB <file> TAB <pool, or "-">,
+# the value <open or kept> TAB <parts of php> TAB <needed> TAB <present>, followed by the directories of the Nextcloud, one per line.
+# It is empty if the setting was corrected
+declare -gA NC_OPEN
 
 # fill NC_DIRS with the directories of the Nextcloud installations: the one the nc scripts use, then those the webservers are configured for
 populate_nc_dirs_(){
@@ -53,7 +57,7 @@ nc_config_dir_(){
 # fill NC_CONF with the configuration of each Nextcloud in NC_DIRS, one that cannot be read has no entry
 populate_nc_conf_(){
     local dir cdir json
-    NC_CONF=() NC_NEED=() NC_NEED_UNKNOWN=() NC_LIB_ERRORS=()
+    NC_CONF=() NC_NEED=() NC_NEED_UNKNOWN=() NC_LIB_ERRORS=() NC_OPEN=()
     for dir in "${NC_DIRS[@]}"; do
         cdir="$(nc_config_dir_ "$dir")"
         if [[ -d $cdir ]] && json="$(config2json "$cdir" 2> >(log_trace))"; then
@@ -344,6 +348,98 @@ include_nc_task(){
         mark_nc_ no_include_nc
         return 1
     fi
+}
+
+# note for show_nc_overview that a setting is not as a Nextcloud needs it. The key and the fields of the value are those of NC_OPEN:
+# $1=key $2=open or kept $3=parts of php $4=needed $5=directories, one per line $6=present
+note_nc_open_(){
+    required_args 5 "$@"
+    NC_OPEN[$1]="$2"$'\t'"$3"$'\t'"$4"$'\t'"${6:-not set}"$'\n'"${5%$'\n'}"
+}
+
+# print what php lacks for the Nextcloud in directory $1, one line for each: <name> TAB <php version and parts> TAB <needed> TAB <present> TAB <result>.
+# check_config has to be called before for each php version, populate_nc_need_ as well
+nc_deviations_(){
+    required_args 1 "$@"
+    local line pv part sapi key state need value ext
+    local -a lines missing
+    local -A parts found
+    mapfile -t lines < <(nc_php_users_ "$1")
+    for line in "${lines[@]}"; do
+        IFS=$'\t' read -r pv value part <<< "$line"
+        case "$part" in
+            "fpm pool "*) parts["$pv fpm"]=: ;;
+                 apache2) parts["$pv apache2"]=: ;;
+                       *) parts["$pv cli"]=:
+        esac
+    done
+    for pv in $(printf '%s\n' "${!parts[@]}" | ${X[gawk]} '{print $1}' | ${X[sort]} -uV); do
+        mapfile -t missing < <(nc_missing_exts_ "$pv" || echo "- -")
+        # php does not start with the files of this sapi, or there is no php of this version
+        [[ " ${missing[*]} " == *" - - "* ]] && printf '%s\t%s\t%s\t%s\t%s\n' "extensions" "php$pv" "-" "not known" "open"
+        found=()
+        for line in "${missing[@]}"; do
+            ext="${line% *}" sapi="${line#* }"
+            [[ $ext != - && -n ${parts["$pv $sapi"]:-} ]] && found[$ext]+="${found[$ext]:+, }$sapi"
+        done
+        for ext in $(p_sort "${!found[@]}"); do
+            need="$(nc_need_ "$ext" | ${X[gawk]} -F'\t' -v dir="$1" '
+                $2 == dir { if ($1 == "required") need = $1; else if ($1 == "app" && need !~ /^(required|app )/) need = "app " $3; else if (!need) need = $1 }
+                END { print need }')"
+            [[ -n $need ]] && printf '%s\t%s\t%s\t%s\t%s\n' "$ext" "php$pv ${found[$ext]}" "$need" "not loaded" "open"
+        done
+        mapfile -t lines < <(printf '%s\n' "${!NC_OPEN[@]}" | ${X[sort]})
+        for key in "${lines[@]}"; do
+            [[ $key == "$pv"$'\t'* && -n ${NC_OPEN[$key]:-} && $'\n'"${NC_OPEN[$key]#*$'\n'}"$'\n' == *$'\n'"$1"$'\n'* ]] || continue
+            IFS=$'\t' read -r state part need value <<< "${NC_OPEN[$key]%%$'\n'*}"
+            line="${key#*$'\t'}"
+            printf '%s\t%s\t%s\t%s\t%s\n' "${line%%$'\t'*}" "php$pv ${part//cron and occ/cli}" "$need" "$value" "$state"
+        done
+    done
+}
+
+# show for each Nextcloud whether php has what it needs: one line if so, otherwise a table of what is missing
+show_nc_overview(){
+    local dir line text list='' row
+    local -i i kept=0
+    local -a lines cells width=(30 26 24 24 6)
+    tnh1_strg include_nc && (( ${#NC_DIRS[@]} )) || return 0
+    populate_nc_need_
+    cursor_ hide
+    spinner C " . comparing php with what your Nextcloud needs ." &
+    for dir in "${NC_DIRS[@]}"; do
+        mapfile -t lines < <(nc_deviations_ "$dir")
+        text=''
+        [[ $'\n'"$(printf '%s\n' "${NC_NEED_UNKNOWN[@]}")"$'\n' == *$'\n'"$dir"$'\n'* ]] && text=" Not all extensions it needs could be determined, the reason is in the log."
+        if (( ! ${#lines[@]} )); then
+            [[ -n $text ]] && line="$(ipf; format_string "Nextcloud in $(C)$dir$(N): no deviations found.$text" 3; N)" \
+                || line="$(pf; lG; format_string "Nextcloud in $(C)$dir$(lG): php has all extensions and settings it needs." 3; N)"
+            list+="${list:+$'\n'}$line"
+            continue
+        fi
+        list+="${list:+$'\n'}$(xpf; format_string "Nextcloud in $(C)$dir$(N): this differs from what it needs or what is recommended for it.$text" 3; N)"
+        for line in $'extension or setting\tphp\tneeded\tpresent\tresult' "${lines[@]}"; do
+            mh "$(fn_ln) $dir: ${line//$'\t'/ | }"
+            IFS=$'\t' read -r -a cells <<< "$line"
+            row=''
+            for i in "${!width[@]}"; do
+                text="${cells[i]}"
+                (( ${#text} <= width[i] )) || text="${text:0:width[i] - 3}..."
+                printf -v text '%-*s' "${width[i]}" "$text"
+                row+="$text "
+            done
+            case "${cells[4]}" in
+                result) row="$(W)$row$(N)" ;;
+                  kept) row="$(C)$row$(N)" kept=1 ;;
+                     *) row="$(O)$row$(N)"
+            esac
+            list+=$'\n'"$(es3)$row"
+        done
+    done
+    (( kept )) && list+=$'\n'"$(es3; format_string "$(C)kept$(N): your decision, $(C)$ME --reset-decisions$(N) deletes it." 3; N)"
+    separator
+    bundle echo "$list"
+    anykey
 }
 
 # name the Nextcloud installations that do not support php version $1, $2 is the indentation

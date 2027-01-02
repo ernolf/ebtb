@@ -2085,7 +2085,18 @@ check_nc_value_(){
         [[ ", ${used[$key]:-}, " == *", $part, "* ]] || used[$key]+="${used[$key]:+, }$part"
     done
     for key in "${!low[@]}"; do
-        decision_kept_ "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "${low[$key]}" "${missing[$key]:-}" && unset -v 'low[$key]'
+        text="$need" value="${low[$key]}"
+        case "$directive" in
+              disable_functions) text="no set_time_limit" ;;
+                   open_basedir) text="$(${X[gawk]} 'NF && !seen[$0]++ {printf "%s%s", n++ ? ":" : "also ", $0}' <<< "${missing[$key]}")" ;;
+                 upload_tmp_dir) text="writable directory" ;;
+           opcache.restrict_api) text="empty" ;;
+            apc.*|opcache.*|output_buffering) ;;
+                    'env[PATH]') text="a value" ;;
+                              *) text="at least $need"
+        esac
+        decision_kept_ "$directive" "${key%$'\t'*}" "${key##*$'\t'}" "$value" "${missing[$key]:-}" && unset -v 'low[$key]' && line=kept || line=open
+        note_nc_open_ "$pv"$'\t'"$directive"$'\t'"$key" $line "${used[$key]}" "$text" "${dirs[$key]}" "$value"
     done
     (( ${#low[@]} )) || return 0
     kill_spinner
@@ -2227,6 +2238,7 @@ check_nc_value_(){
             && detect_nc_value_ "$pv" "$directive" "${parts[@]}" | ${X[gawk]} -F'\t' -v key="$key" -v need="${need//\"}" '
                 $1 "\t" $2 == key { found = 1; if ($5 != need) exit failed = 1 } END { exit failed || !found }'; then
             bundle echo "$(rpf; lG)$directive = $need successfully written in $file."; N
+            NC_OPEN["$pv"$'\t'"$directive"$'\t'"$key"]=''
             [[ ${used[$key]} == *"fpm pool"* ]] && reload+=("php$pv-fpm")
             [[ ${used[$key]} == *apache2* ]] && reload+=(apache2)
         else
@@ -2287,7 +2299,9 @@ check_fpm_processes_(){
         (( max > 0 && need * 4 >= max * 5 )) || continue
         IFS=$'\t' read -r line mode < <(fpm_pool_value_ "$pv" "$pool" pm)
         IFS=$'\t' read -r file old < <(fpm_pool_value_ "$pv" "$pool" pm.max_children)
-        decision_kept_ pm.max_children "$file" "$pool" "$old" && continue
+        decision_kept_ pm.max_children "$file" "$pool" "$old" && line=kept || line=open
+        note_nc_open_ "$pv"$'\t'"pm.max_children"$'\t'"$file"$'\t'"$pool" $line "fpm pool $pool" "$need possible" "${dirs[$key]}" "$old"
+        [[ $line == open ]] || continue
         names=(pm.max_children) new=() text='' change=''
         [[ $mode == dynamic ]] && names+=(pm.start_servers pm.min_spare_servers pm.max_spare_servers)
         for name in "${names[@]}"; do
@@ -2334,6 +2348,7 @@ check_fpm_processes_(){
         if (( ${#new[@]} )) && q0 ${X[php-fpm$pv]} -t; then
             bundle echo "$(rpf; lG)$(${X[ansifilter]} <<< "$change") successfully written in $file."; N
             children[$key]="$need"
+            NC_OPEN["$pv"$'\t'"pm.max_children"$'\t'"$file"$'\t'"$pool"]=''
             reload+=("php$pv-fpm")
         else
             ${X[cat]} "$old" > "$file"
