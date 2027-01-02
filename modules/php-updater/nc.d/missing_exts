@@ -225,6 +225,7 @@ add_missing_exts(){
 #   common, cli, readline  belong to php itself
 #   sodium                 depending on how php was built, nobody with an Argon2 password can log in without it
 #   redis                  the recommended cache
+#   smbclient              external storage is part of Nextcloud and needs it as soon as an admin or a user adds an SMB share
 # nor those every new version gets anyway and those another installed package depends on
 nc_unused_packages_(){
     required_args 1 "$@"
@@ -246,7 +247,7 @@ nc_unused_packages_(){
         q0 nc_need_ "$ext"
         (( $? == 1 )) || needed[$pkg]=:
     done
-    for pkg in $(printf '%s\n' "${!exts_of[@]}" | ${X[grep]} -vFxf <(printf "php$1-%s\n" common cli readline sodium redis $(base_exts_)) | ${X[sort]}); do
+    for pkg in $(printf '%s\n' "${!exts_of[@]}" | ${X[grep]} -vFxf <(printf "php$1-%s\n" common cli readline sodium redis smbclient $(base_exts_)) | ${X[sort]}); do
         [[ -n ${needed[$pkg]:-} ]] || echo "$pkg${exts_of[$pkg]}"
     done
 }
