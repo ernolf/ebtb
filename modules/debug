@@ -154,10 +154,14 @@ something_went_wrong(){
 
 # log_trace: prefix each stderr line with full call trace in one line
 log_trace(){
-    local trace msg
+    local trace msg re
     trace="$(trace 1 1)"
-    trace=${trace/my_update_check():4:->q0():25:->di():4:/before}
-    trace=${trace/switch_default_version():197:->q0():25:->di():4:/afterwards}
+    # without the line numbers, they change with every change of these modules
+    re='(my_update_check|switch_default_version)\(\):[0-9]+:->q0\(\):[0-9]+:->di\(\):[0-9]+:'
+    if [[ $trace =~ $re ]]; then
+        [[ ${BASH_REMATCH[1]} == my_update_check ]] && re=/before || re=/afterwards
+        trace=${trace/"${BASH_REMATCH[0]}"/$re}
+    fi
     if (( $# )); then
         # if arguments are provided, treat them as a single message
         mh "$trace $*"
